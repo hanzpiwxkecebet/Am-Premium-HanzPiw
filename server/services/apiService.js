@@ -17,12 +17,23 @@ const MAX_RETRIES = 2;
 /** Ambil pesan error asli dari respons API pihak ketiga (format ellreyxml memakai field "why"). */
 function apiErrorMessage(error) {
   const d = error && error.response && error.response.data;
-  let msg = null;
+  let raw = null;
   if (d) {
-    if (typeof d === 'string') msg = d.slice(0, 200);
-    else msg = d.why || d.message || d.error || d.msg || d.reason || JSON.stringify(d).slice(0, 200);
+    if (typeof d === 'string') raw = d;
+    else raw = d.why || d.message || (typeof d.error === 'string' ? d.error : null) || d.msg || d.reason || JSON.stringify(d);
   }
-  return msg || (error && error.message) || 'Gagal menghubungi API';
+  raw = String(raw || (error && error.message) || 'Gagal menghubungi API');
+
+  // Pesan bisa berupa JSON string bersarang (mis. dari Firebase): ambil message paling dalam
+  try {
+    const j = JSON.parse(raw);
+    raw = (j.error && (j.error.message || (j.error.errors && j.error.errors[0] && j.error.errors[0].message))) || j.message || raw;
+  } catch (e) { /* bukan JSON */ }
+
+  if (/QUOTA_EXCEEDED/i.test(raw)) {
+    return 'Kuota harian API penyedia sedang habis. Coba lagi nanti (biasanya reset sekitar pukul 15.00 WIB). Limit kamu tidak terpotong.';
+  }
+  return raw.slice(0, 200);
 }
 
 const API_HEADERS = {
