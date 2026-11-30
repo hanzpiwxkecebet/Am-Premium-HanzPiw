@@ -1,6 +1,6 @@
 // Service worker AM Premium — membuat website bisa di-install (PWA) dan tetap menampilkan halaman dasar saat offline.
 // Strategi: network-first (selalu ambil terbaru; cache hanya cadangan saat offline). /api/ dan domain luar TIDAK di-cache.
-const CACHE = 'am-premium-v3';
+const CACHE = 'am-premium-v2';
 const PRECACHE = ['/shell.html', '/404.html', '/assets/css/main.css', '/favicon.svg', '/assets/icons/icon-192.png', '/assets/img/logo-full.png', '/assets/img/logo-mark.png'];
 
 self.addEventListener('install', (event) => {
@@ -60,30 +60,5 @@ self.addEventListener('fetch', (event) => {
       if (req.destination === 'iframe' || req.destination === 'document') return offlinePage();
       return Response.error();
     }
-  })());
-});
-
-// ─── Push notifikasi (tetap muncul walau website ditutup) ───
-self.addEventListener('push', (event) => {
-  let d = {};
-  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
-  const title = String(d.title || 'AM Premium').substring(0, 80);
-  event.waitUntil(self.registration.showNotification(title, {
-    body: String(d.body || '').substring(0, 200),
-    icon: '/assets/icons/icon-192.png',
-    badge: '/assets/icons/icon-192.png',
-    tag: d.tag || 'am-push',
-    renotify: true,
-    data: { url: typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/chat' },
-  }));
-});
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/chat';
-  event.waitUntil((async () => {
-    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of all) { if (new URL(c.url).origin === self.location.origin) { await c.focus(); try { c.navigate(url); } catch (e) { /* abaikan */ } return; } }
-    await self.clients.openWindow(url);
   })());
 });

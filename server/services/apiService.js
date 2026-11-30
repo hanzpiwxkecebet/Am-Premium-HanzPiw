@@ -13,29 +13,6 @@ const TIMEOUT = parseInt(process.env.API_TIMEOUT) || 40000;
 const TOTAL_BUDGET_MS = 50000;
 const MAX_RETRIES = 2;
 
-
-/** Ambil pesan error asli dari respons API pihak ketiga (format ellreyxml memakai field "why"). */
-function apiErrorMessage(error) {
-  const d = error && error.response && error.response.data;
-  let raw = null;
-  if (d) {
-    if (typeof d === 'string') raw = d;
-    else raw = d.why || d.message || (typeof d.error === 'string' ? d.error : null) || d.msg || d.reason || JSON.stringify(d);
-  }
-  raw = String(raw || (error && error.message) || 'Gagal menghubungi API');
-
-  // Pesan bisa berupa JSON string bersarang (mis. dari Firebase): ambil message paling dalam
-  try {
-    const j = JSON.parse(raw);
-    raw = (j.error && (j.error.message || (j.error.errors && j.error.errors[0] && j.error.errors[0].message))) || j.message || raw;
-  } catch (e) { /* bukan JSON */ }
-
-  if (/QUOTA_EXCEEDED/i.test(raw)) {
-    return 'Kuota harian API penyedia sedang habis. Coba lagi nanti (biasanya reset sekitar pukul 15.00 WIB). Limit kamu tidak terpotong.';
-  }
-  return raw.slice(0, 200);
-}
-
 const API_HEADERS = {
   Accept: 'application/json',
   'User-Agent': 'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36',
@@ -64,16 +41,19 @@ async function sendVerification(email) {
       return { success: true, data: response.data, attempt };
     } catch (error) {
       lastError = error;
-      const status = error.response?.status;
-      console.error(`[API] sendVerification attempt ${attempt} failed: status=${status} body=${JSON.stringify(error.response?.data)} msg=${error.message}`);
-      // 4xx = request ditolak API (email/parameter salah): mengulang tidak ada gunanya
-      if (status && status >= 400 && status < 500 && status !== 429) break;
+      const msg = error.response?.data?.message || error.response?.data?.error || error.message;
+      console.error(`[API] sendVerification attempt ${attempt} failed: ${msg}`);
       if (attempt < MAX_RETRIES) {
         await delay(2000 * attempt);
       }
     }
   }
-  throw new Error(apiErrorMessage(lastError) || 'Gagal mengirim verifikasi ke API');
+  throw new Error(
+    lastError?.response?.data?.message ||
+    lastError?.response?.data?.error ||
+    lastError?.message ||
+    'Gagal mengirim verifikasi ke API'
+  );
 }
 
 /**
@@ -102,8 +82,12 @@ async function verifyLink(email, link) {
 
     return { success: isSuccess, data, raw: data };
   } catch (error) {
-    console.error(`[API] verifyLink failed: status=${error.response?.status} body=${JSON.stringify(error.response?.data)}`);
-    throw new Error(apiErrorMessage(error) || 'Verifikasi gagal');
+    throw new Error(
+      error.response?.data?.message ||
+      error.response?.data?.error ||
+      error.message ||
+      'Verifikasi gagal'
+    );
   }
 }
 

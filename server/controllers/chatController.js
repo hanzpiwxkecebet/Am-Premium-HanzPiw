@@ -5,21 +5,8 @@ const axios = require('axios');
 const { getDb } = require('../config/firebase');
 const { readPlaylist } = require('../services/playlistService');
 const chat = require('../services/chatService');
-const push = require('../services/pushService');
 
 const ONLINE_WINDOW_MS = 45 * 1000;
-
-// Anti-spam: teks yang sama dikirim berulang (3x dalam 60 detik) ditolak. Per instance; cukup untuk menahan flood sederhana.
-const recentText = new Map();
-function isRepeatSpam(uid, text) {
-  if (!text || text.length < 3) return false;
-  const now = Date.now(), key = uid + '|' + text.toLowerCase();
-  const arr = (recentText.get(key) || []).filter((t) => now - t < 60 * 1000);
-  arr.push(now);
-  recentText.set(key, arr);
-  if (recentText.size > 3000) recentText.clear();
-  return arr.length > 2;
-}
 
 function newId() { return crypto.randomBytes(8).toString('hex'); }
 function fail(res, status, message) { return res.status(status).json({ success: false, message }); }
@@ -40,20 +27,13 @@ async function getIdentity(db, user) {
   return v;
 }
 
-const tgt = (req) => chat.parseTarget(Object.assign({}, req.query, req.body), req.user.uid);
-const mpath = (t) => chat.messagesPath(t);
-
 // ─── Pesan ───────────────────────────────────────────────────
 async function sendMessage(req, res) {
   const db = getDb();
-  const { reply, img, st, song, voice } = req.body || {};
-  const target = tgt(req);
-  if (!target) return fail(res, 400, 'Tujuan chat tidak valid');
-  if (target.dm && !(await db.ref(`users/${target.to}/name`).once('value')).exists()) return fail(res, 404, 'User tujuan tidak ditemukan');
+  const { reply, img, st, song } = req.body || {};
   const text = chat.cleanText(req.body && req.body.text);
-  if (!text && !img && !st && !song && !voice) return fail(res, 400, 'Pesan kosong');
-  if (isRepeatSpam(req.user.uid, text)) return fail(res, 429, 'Jangan mengirim pesan yang sama berulang-ulang.');
-  if ((img && st) || (song && (img || st)) || (voice && (img || st || song)) || ((img || st || song || voice) && text.length > 200)) return fail(res, 400, 'Kirim gambar/stiker/suara dengan teks singkat saja');
+  if (!text && !img && !st && !song) return fail(res, 400, 'Pesan kosong');
+  if ((img && st) || (song && (img || st)) || ((img || st || song) && text.length > 200)) return fail(res, 400, 'Kirim gambar/stiker dengan teks singkat saja');
 
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role || 'user', ts: Date.now() };
@@ -71,13 +51,6 @@ async function sendMessage(req, res) {
     if (!m.exists()) return fail(res, 400, 'Stiker tidak ditemukan');
     msg.st = st;
   }
-  if (voice) {
-    if (!chat.validMediaId(voice)) return fail(res, 400, 'Pesan suara tidak valid');
-    const m = (await db.ref(`chatMedia/${voice}`).once('value')).val();
-    if (!m || m.uid !== req.user.uid || !m.voice) return fail(res, 400, 'Pesan suara tidak ditemukan, rekam ulang');
-    msg.voice = voice;
-    msg.dur = Math.max(1, Math.min(chat.MAX_VOICE_SEC, Math.round(Number(req.body.dur) || 1)));
-  }
   if (song) {
     // Lagu harus benar-benar ada di playlist owner; judul/kategori diambil dari server, bukan dari klien
     const url = String(song.url || '');
@@ -89,54 +62,35 @@ async function sendMessage(req, res) {
     msg.song = { url: found.url, title: String(found.title).substring(0, 60), cat: String(found.cat || '').substring(0, 20) };
   }
   if (reply) {
-    const rs = await db.ref(`${mpath(target)}/${String(reply).replace(/[.#$\[\]\/]/g, '')}`).once('value');
+    const rs = await db.ref(`chat/messages/${String(reply).replace(/[.#$\[\]\/]/g, '')}`).once('value');
     const r = rs.val();
     if (r) msg.reply = { id: rs.key, uid: r.uid, name: r.name, text: chat.snippet(r) };
   }
 
-  const ref = db.ref(mpath(target)).push();
+  const ref = db.ref('chat/messages').push();
   await ref.set(msg);
   // Notifikasi HANYA untuk yang di-tag (@username) atau @semua (khusus owner). Pesan biasa tidak membuat notifikasi.
   // Ditunggu (bukan fire-and-forget) karena di Vercel proses dihentikan begitu balasan terkirim.
-  if (target.dm) { try { await notifyDm(db, req.user, ident, target, msg, ref.key); } catch (e) { console.warn('[chat] notif DM gagal:', e.message); } }
-  else if (text) { try { await notifyMentions(db, req.user, ident, msg, ref.key); } catch (e) { console.warn('[chat] notif gagal:', e.message); } }
-  trimOld(db, mpath(target)).catch(() => {});
+  if (text) { try { await notifyMentions(db, req.user, ident, msg, ref.key); } catch (e) { console.warn('[chat] notif gagal:', e.message); } }
+  trimOld(db).catch(() => {});
   return res.json({ success: true, data: { id: ref.key, ts: msg.ts } });
-}
-
-// DM: catatan notifikasi untuk penerima + indeks percakapan (daftar DM) untuk kedua pihak
-async function notifyDm(db, user, ident, target, msg, msgId) {
-  const snip = chat.snippet(msg, 90) || (msg.voice ? '[suara]' : '');
-  const toName = (await db.ref(`users/${target.to}/name`).once('value')).val() || 'User';
-  const toUser = (await db.ref(`users/${target.to}/username`).once('value')).val() || '';
-  await db.ref('/').update({
-    [`chatMentions/${target.to}/${msgId}`]: { from: ident.name, role: msg.role, text: snip, ts: msg.ts, dm: user.uid },
-    [`chatDm/${target.to}/${user.uid}`]: { name: ident.name, username: ident.username, text: snip, ts: msg.ts, unread: true },
-    [`chatDm/${user.uid}/${target.to}`]: { name: String(toName).substring(0, 40), username: String(toUser).substring(0, 30), text: snip, ts: msg.ts },
-  });
-  await push.sendToUser(target.to, { title: 'DM dari ' + ident.name, body: snip, url: '/chat', tag: 'dm-' + user.uid });
 }
 
 async function notifyMentions(db, user, ident, msg, msgId) {
   const men = chat.extractMentions(msg.text);
   const note = { from: ident.name, role: msg.role, text: chat.snippet(msg, 90), ts: msg.ts };
   const updates = {};
-  const pushTo = [];
-  let pushAll = false;
   if (men.all && user.role === 'owner') {
     // satu catatan untuk semua orang (tanpa menulis ke tiap user)
     updates['chat/allMention'] = { id: msgId, uid: user.uid, ...note };
-    pushAll = true;
   }
   if (men.handles.length) {
     const uids = await Promise.all(men.handles.map((h) => db.ref(`usernames/${h}/uid`).once('value').then((s) => s.val()).catch(() => null)));
     uids.forEach((uid) => {
-      if (typeof uid === 'string' && /^[A-Za-z0-9_-]{2,128}$/.test(uid) && uid !== user.uid) { updates[`chatMentions/${uid}/${msgId}`] = note; pushTo.push(uid); }
+      if (typeof uid === 'string' && /^[A-Za-z0-9_-]{2,128}$/.test(uid) && uid !== user.uid) updates[`chatMentions/${uid}/${msgId}`] = note;
     });
   }
   if (Object.keys(updates).length) await db.ref('/').update(updates);
-  if (pushAll) await push.sendToAll({ title: ident.name + ' (owner) memanggil semua', body: note.text, url: '/chat', tag: 'mention-all' }, { exceptUid: user.uid });
-  await Promise.all(pushTo.map((u) => push.sendToUser(u, { title: ident.name + ' menyebutmu', body: note.text, url: '/chat', tag: 'mention' })));
 }
 
 // ─── Daftar anggota (untuk popup @) + notifikasi tag ─────────
@@ -175,19 +129,17 @@ async function clearMentions(req, res) {
 }
 
 // Buang pesan lama (+ media-nya) supaya database tidak membengkak. Dijalankan acak, tidak menahan balasan.
-async function trimOld(db, path) {
+async function trimOld(db) {
   if (Math.random() > 0.12) return;
-  const snap = await db.ref(path).orderByChild('ts').limitToLast(chat.KEEP_MESSAGES + 60).once('value');
+  const snap = await db.ref('chat/messages').orderByChild('ts').limitToLast(chat.KEEP_MESSAGES + 60).once('value');
   const all = [];
-  snap.forEach((c) => { all.push({ id: c.key, img: c.val().img, voice: c.val().voice, poll: !!c.val().poll }); });
+  snap.forEach((c) => { all.push({ id: c.key, img: c.val().img }); });
   const extra = all.length - chat.KEEP_MESSAGES;
   if (extra <= 0) return;
   const updates = {};
   all.slice(0, extra).forEach((m) => {
-    updates[`${path}/${m.id}`] = null;
+    updates[`chat/messages/${m.id}`] = null;
     if (m.img) updates[`chatMedia/${m.img}`] = null;
-    if (m.voice) updates[`chatMedia/${m.voice}`] = null;
-    if (m.poll) updates[`chat/polls/${m.id}`] = null;
   });
   await db.ref('/').update(updates);
 }
@@ -196,92 +148,15 @@ async function deleteMessage(req, res) {
   const db = getDb();
   const id = String(req.params.id || '').replace(/[.#$\[\]\/]/g, '');
   if (!id) return fail(res, 400, 'ID pesan tidak valid');
-  const target = tgt(req);
-  if (!target) return fail(res, 400, 'Tujuan chat tidak valid');
-  const snap = await db.ref(`${mpath(target)}/${id}`).once('value');
+  const snap = await db.ref(`chat/messages/${id}`).once('value');
   const m = snap.val();
   if (!m) return res.json({ success: true });
-  // di DM hanya pemilik pesan yang boleh menghapus (staff tidak mengintip DM)
-  if (m.uid !== req.user.uid && (target.dm || !isStaff(req.user.role))) return fail(res, 403, 'Kamu hanya bisa menghapus pesanmu sendiri');
-  const updates = { [`${mpath(target)}/${id}`]: null };
+  if (m.uid !== req.user.uid && !isStaff(req.user.role)) return fail(res, 403, 'Kamu hanya bisa menghapus pesanmu sendiri');
+  const updates = { [`chat/messages/${id}`]: null };
   if (m.img) updates[`chatMedia/${m.img}`] = null;
-  if (m.voice) updates[`chatMedia/${m.voice}`] = null;
-  if (m.poll) updates[`chat/polls/${id}`] = null;
-  if (!target.dm && target.room === 'umum') {
-    const pin = (await db.ref('chat/pin/msgId').once('value')).val();
-    if (pin === id) updates['chat/pin'] = null;
-  }
+  const pin = (await db.ref('chat/pin/msgId').once('value')).val();
+  if (pin === id) updates['chat/pin'] = null;
   await db.ref('/').update(updates);
-  return res.json({ success: true });
-}
-
-// ─── Reaksi emoji (toggle) ───────────────────────────────────
-async function reactMessage(req, res) {
-  const db = getDb();
-  const id = String((req.body && req.body.id) || '').replace(/[.#$\[\]\/]/g, '');
-  const key = String((req.body && req.body.emoji) || '');
-  if (!id) return fail(res, 400, 'ID pesan tidak valid');
-  if (!chat.validReaction(key)) return fail(res, 400, 'Reaksi tidak valid');
-  const target = tgt(req);
-  if (!target) return fail(res, 400, 'Tujuan chat tidak valid');
-  const base = `${mpath(target)}/${id}`;
-  if (!(await db.ref(`${base}/ts`).once('value')).exists()) return fail(res, 404, 'Pesan tidak ditemukan');
-  const ref = db.ref(`${base}/reactions/${key}/${req.user.uid}`);
-  const had = (await ref.once('value')).exists();
-  if (had) await ref.remove(); else await ref.set(true);
-  const all = (await db.ref(`${base}/reactions`).once('value')).val() || {};
-  return res.json({ success: true, on: !had, reactions: all });
-}
-
-// ─── Polling (owner membuat, semua user memilih) ─────────────
-async function createPoll(req, res) {
-  const db = getDb();
-  const poll = chat.cleanPoll(req.body);
-  if (!poll) return fail(res, 400, 'Isi pertanyaan dan 2–6 pilihan');
-  const target = tgt(req);
-  if (!target || target.dm) return fail(res, 400, 'Polling hanya untuk room');
-  const ident = await getIdentity(db, req.user);
-  const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role, ts: Date.now(), poll };
-  const ref = db.ref(mpath(target)).push();
-  await ref.set(msg);
-  return res.json({ success: true, data: { id: ref.key } });
-}
-async function votePoll(req, res) {
-  const db = getDb();
-  const id = String((req.body && req.body.id) || '').replace(/[.#$\[\]\/]/g, '');
-  const opt = Number(req.body && req.body.opt);
-  const target = tgt(req);
-  if (!id || !target || target.dm) return fail(res, 400, 'Permintaan tidak valid');
-  const m = (await db.ref(`${mpath(target)}/${id}`).once('value')).val();
-  if (!m || !m.poll) return fail(res, 404, 'Polling tidak ditemukan');
-  if (!Number.isInteger(opt) || opt < 0 || opt >= m.poll.opts.length) return fail(res, 400, 'Pilihan tidak valid');
-  const ref = db.ref(`chat/polls/${id}/${req.user.uid}`);
-  const cur = (await ref.once('value')).val();
-  if (cur === opt) await ref.remove(); else await ref.set(opt);   // ketuk lagi = batalkan pilihan
-  const votes = (await db.ref(`chat/polls/${id}`).once('value')).val() || {};
-  return res.json({ success: true, votes });
-}
-
-// ─── Pesan suara ─────────────────────────────────────────────
-async function uploadVoice(req, res) {
-  const parsed = chat.parseAudioDataUrl(req.body && req.body.data);
-  if (!parsed) return fail(res, 400, 'Rekaman tidak valid atau terlalu besar (maks 60 detik)');
-  const id = newId();
-  await getDb().ref(`chatMedia/${id}`).set({ d: parsed.buf.toString('base64'), m: parsed.mime, uid: req.user.uid, ts: Date.now(), voice: true });
-  return res.json({ success: true, data: { id } });
-}
-
-// ─── Daftar DM ───────────────────────────────────────────────
-async function getDms(req, res) {
-  const v = (await getDb().ref(`chatDm/${req.user.uid}`).once('value')).val() || {};
-  const items = Object.keys(v).map((uid) => ({ uid, ...v[uid] })).sort((a, b) => b.ts - a.ts).slice(0, 50);
-  return res.json({ success: true, data: items });
-}
-async function readDm(req, res) {
-  const other = String((req.body && req.body.uid) || '');
-  if (!chat.UID_RE.test(other)) return fail(res, 400, 'UID tidak valid');
-  const ref = getDb().ref(`chatDm/${req.user.uid}/${other}/unread`);
-  if ((await ref.once('value')).exists()) await ref.remove();
   return res.json({ success: true });
 }
 
@@ -358,17 +233,12 @@ async function getState(req, res) {
     const ident = await getIdentity(db, req.user);
     db.ref(`chat/presence/${req.user.uid}`).set({ name: ident.name, ts: now }).catch(() => {});
   }
-  const target = chat.parseTarget(req.query, req.user.uid);
-  if (!target) return fail(res, 400, 'Tujuan chat tidak valid');
-  let q = db.ref(mpath(target)).orderByChild('ts');
+  let q = db.ref('chat/messages').orderByChild('ts');
   q = since > 0 ? q.startAt(since + 1).limitToLast(100) : q.limitToLast(60);
-  const [msgs, pin, stk, pres, polls, typ, rds] = await Promise.all([
+  const [msgs, pin, stk, pres] = await Promise.all([
     q.once('value'), db.ref('chat/pin').once('value'),
     since > 0 && req.query.stk !== '1' ? Promise.resolve(null) : db.ref('chat/stickers').once('value'),
     db.ref('chat/presence').once('value'),
-    db.ref('chat/polls').once('value'),
-    db.ref(`chat/typing/${target.dm ? target.pair : target.room}`).once('value'),
-    db.ref(`chat/reads/${target.dm ? target.pair : target.room}`).once('value'),
   ]);
   const messages = [];
   msgs.forEach((c) => { messages.push({ id: c.key, ...c.val() }); });
@@ -380,7 +250,7 @@ async function getState(req, res) {
     else if (now - ts > 10 * 60 * 1000) stale.push(c.key);
   });
   stale.slice(0, 20).forEach((k) => db.ref(`chat/presence/${k}`).remove().catch(() => {}));
-  return res.json({ success: true, data: { messages, pin: pin.val() || null, stickers: stk ? (stk.val() || {}) : undefined, polls: polls.val() || {}, typing: typ.val() || {}, reads: rds.val() || {}, online, now } });
+  return res.json({ success: true, data: { messages, pin: pin.val() || null, stickers: stk ? (stk.val() || {}) : undefined, online, now } });
 }
 
 // ─── Stiker (owner) ──────────────────────────────────────────
@@ -514,23 +384,4 @@ async function deletePack(req, res) {
   return res.json({ success: true, data: { removed: Object.keys(updates).length / 2 } });
 }
 
-// ─── Mengetik & dilihat lewat server (untuk mode polling; mode realtime menulis langsung ke Firebase) ───
-const ctxOf = (t) => (t.dm ? t.pair : t.room);
-async function postTyping(req, res) {
-  const t = tgt(req);
-  if (!t) return fail(res, 400, 'Tujuan chat tidak valid');
-  const ident = await getIdentity(getDb(), req.user);
-  const ref = getDb().ref(`chat/typing/${ctxOf(t)}/${req.user.uid}`);
-  if (req.body && req.body.on === false) await ref.remove(); else await ref.set({ name: String(ident.name).substring(0, 40), ts: Date.now() });
-  return res.json({ success: true });
-}
-async function postRead(req, res) {
-  const t = tgt(req);
-  const ts = Number(req.body && req.body.ts);
-  if (!t || !Number.isFinite(ts) || ts <= 0 || ts > Date.now() + 60000) return fail(res, 400, 'Permintaan tidak valid');
-  const ident = await getIdentity(getDb(), req.user);
-  await getDb().ref(`chat/reads/${ctxOf(t)}/${req.user.uid}`).set({ name: String(ident.name).substring(0, 40), ts });
-  return res.json({ success: true });
-}
-
-module.exports = { postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };
+module.exports = { getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };

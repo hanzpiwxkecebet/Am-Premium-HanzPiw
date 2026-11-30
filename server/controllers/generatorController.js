@@ -1,7 +1,5 @@
 const { getDb } = require('../config/firebase');
 const { sendVerification, verifyLink } = require('../services/apiService');
-const stats = require('../services/statsService');
-const tg = require('../services/telegramService');
 const { consumeLimit, refundLimit, recordUsage, updateStats, bumpGlobalStat } = require('../services/limitService');
 const { v4: uuidv4 } = require('uuid');
 
@@ -32,10 +30,6 @@ async function sendVerify(req, res) {
 
   // (maintenance sudah diperiksa middleware checkMaintenance di route)
   const db = getDb();
-  {
-    const flag = (await db.ref(`users/${uid}`).once('value')).val() || {};
-    if (flag.multiBlocked && !flag.multiAllowed) return res.status(403).json({ success: false, message: 'Akun ini diblokir karena terdeteksi akun kembar di satu perangkat. Hubungi owner.' });
-  }
 
   // Satu proses /send per user pada satu waktu: cegah double-tap / request ganda yang memakai limit dua kali
   const inflight = await db.ref(`pendingRequests/${uid}`).transaction((cur) => {
@@ -99,8 +93,6 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
     if (!limitResult.success) {
       // Limit habis: lepas kunci email supaya tidak nyangkut "in_use" selamanya
       if (emailLocked) await unlockSystemEmail(email, db);
-      await stats.bump('limitOut');
-      await tg.notify('limitOut', `⛔ Limit habis: ${(req.user && req.user.name) || uid} mencoba generate`, { key: 'limit-' + uid, cooldownMs: 6 * 3600 * 1000 });
       return res.status(429).json({ success: false, message: limitResult.message, remaining: 0 });
     }
     limitConsumed = true;
@@ -228,8 +220,6 @@ async function submitVerify(req, res) {
 
   // Update global stats
   await bumpGlobalStat(isSuccess ? 'totalSuccess' : 'totalFailed', 1);
-  await stats.bump(isSuccess ? 'ok' : 'fail');
-  await stats.markActive(uid);
 
   return res.json({
     success: true,

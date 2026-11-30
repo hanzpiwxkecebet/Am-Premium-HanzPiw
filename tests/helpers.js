@@ -11,8 +11,6 @@ class Snap {
   constructor(key, val) { this.key = key; this._v = val === undefined ? null : val; }
   val() { return clone(this._v); }
   exists() { return this._v !== null && this._v !== undefined; }
-  numChildren() { return this._v && typeof this._v === 'object' ? Object.keys(this._v).length : 0; }
-  child(k) { return new Snap(k, this._v && typeof this._v === 'object' ? this._v[k] : null); }
   forEach(fn) { if (this._v && typeof this._v === 'object') for (const k of Object.keys(this._v)) fn(new Snap(k, this._v[k])); }
 }
 

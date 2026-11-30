@@ -66,10 +66,6 @@
     {
       "path": "/api/cron/cleanup",
       "schedule": "0 20 * * *"
-    },
-    {
-      "path": "/api/cron/daily",
-      "schedule": "30 20 * * *"
     }
   ]
 }

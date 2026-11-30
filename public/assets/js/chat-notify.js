@@ -11,8 +11,8 @@
 
   function badge(n) { try { if (window.Nav && Nav.setBadge) Nav.setBadge('chat', n); } catch (e) { /* abaikan */ } }
 
-  function toast(from, text, count, dm) {
-    var title = count > 1 ? count + ' notifikasi chat baru' : (dm ? 'DM dari ' : '') + (from || 'Seseorang') + (dm ? '' : ' menyebutmu');
+  function toast(from, text, count) {
+    var title = count > 1 ? count + ' tag baru di Global Chat' : (from || 'Seseorang') + ' menyebutmu';
     var msg = count > 1 ? 'Terakhir dari ' + (from || 'Seseorang') + ': ' + text : text;
     try {
       var t = window.Toast && Toast.info ? Toast.info(msg, title) : null;
@@ -42,7 +42,7 @@
         var list = fresh.slice(); if (allNew) list.push(allNew);
         list.sort(function (a, b) { return a.ts - b.ts; });
         var last = list[list.length - 1];
-        toast(last.from, last.text, list.length, !!last.dm);
+        toast(last.from, last.text, list.length);
         set('toast', last.ts);
       }
     } catch (e) { /* jaringan putus: coba lagi nanti */ }
