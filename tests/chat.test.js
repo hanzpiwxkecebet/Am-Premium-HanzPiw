@@ -225,3 +225,76 @@ test('chat: teruskan lagu - hanya lagu yang ada di playlist, judul dari server',
   const only = await call(ctrl.sendMessage, { user: user('u2'), body: { song: { url: '/api/public/song/0123456789abcdef' } } });
   assert.ok(only.body.success, 'lagu tanpa teks boleh');
 });
+
+test('chat: reaksi emoji — toggle per user, hanya daftar yang diizinkan, pesan harus ada', async () => {
+  seed({ chat: { messages: { m1: { uid: 'u2', name: 'Budi', text: 'hi', ts: 1 } } } });
+  let r = await call(ctrl.reactMessage, { user: user('u1'), body: { id: 'm1', emoji: 'love' } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.on, true);
+  assert.deepEqual(Object.keys(state.db.root.chat.messages.m1.reactions.love), ['u1']);
+  await call(ctrl.reactMessage, { user: user('u2'), body: { id: 'm1', emoji: 'love' } });
+  assert.equal(Object.keys(state.db.root.chat.messages.m1.reactions.love).length, 2);
+  r = await call(ctrl.reactMessage, { user: user('u1'), body: { id: 'm1', emoji: 'love' } });
+  assert.equal(r.body.on, false);
+  assert.deepEqual(Object.keys(r.body.reactions.love), ['u2']);
+  assert.equal((await call(ctrl.reactMessage, { user: user('u1'), body: { id: 'm1', emoji: '💩' } })).statusCode, 400);
+  assert.equal((await call(ctrl.reactMessage, { user: user('u1'), body: { id: 'zzz', emoji: 'like' } })).statusCode, 404);
+});
+
+test('chat: room terpisah + DM tersimpan di jalur masing-masing, DM bernotifikasi & ada indeks', async () => {
+  seed();
+  await call(ctrl.sendMessage, { user: user('u1'), body: { text: 'umum', room: 'umum' } });
+  await call(ctrl.sendMessage, { user: user('u1'), body: { text: 'jual', room: 'jualbeli' } });
+  assert.equal(Object.keys(state.db.root.chat.messages).length, 1);
+  assert.equal(Object.values(state.db.root.chat.rooms.jualbeli.messages)[0].text, 'jual');
+  assert.equal((await call(ctrl.sendMessage, { user: user('u1'), body: { text: 'x', room: 'ngawur' } })).statusCode, 400);
+  const d = await call(ctrl.sendMessage, { user: user('u1'), body: { text: 'halo bud', to: 'u2' } });
+  assert.equal(d.statusCode, 200);
+  const pair = 'u1:u2';
+  assert.equal(Object.values(state.db.root.chat.dm[pair].messages)[0].text, 'halo bud');
+  assert.equal(Object.keys(state.db.root.chatMentions.u2).length, 1);
+  assert.equal(state.db.root.chatDm.u2.u1.unread, true);
+  assert.equal(state.db.root.chatDm.u1.u2.name, 'Budi');
+  assert.equal((await call(ctrl.sendMessage, { user: user('u1'), body: { text: 'x', to: 'u1' } })).statusCode, 400, 'DM ke diri sendiri');
+  assert.equal((await call(ctrl.sendMessage, { user: user('u1'), body: { text: 'x', to: 'tidakada' } })).statusCode, 404);
+  // lawan bicara (walau staff) tidak bisa menghapus pesan DM orang lain
+  const id = Object.keys(state.db.root.chat.dm[pair].messages)[0];
+  const del = await call(ctrl.deleteMessage, { user: user('u2', 'admin'), params: { id }, query: { to: 'u1' }, body: {} });
+  assert.equal(del.statusCode, 403);
+  const dms = await call(ctrl.getDms, { user: user('u2') });
+  assert.equal(dms.body.data[0].uid, 'u1');
+  await call(ctrl.readDm, { user: user('u2'), body: { uid: 'u1' } });
+  assert.equal(state.db.root.chatDm.u2.u1.unread, undefined);
+});
+
+test('chat: polling — owner membuat, user memilih (satu suara, ketuk lagi = batal)', async () => {
+  seed();
+  const c = await call(ctrl.createPoll, { user: user('adm', 'owner'), body: { q: 'Fitur apa?', opts: ['A', 'B', ' ', 'C'] } });
+  assert.equal(c.statusCode, 200);
+  const id = c.body.data.id;
+  assert.deepEqual(state.db.root.chat.messages[id].poll.opts, ['A', 'B', 'C']);
+  assert.equal((await call(ctrl.createPoll, { user: user('adm', 'owner'), body: { q: 'x', opts: ['A'] } })).statusCode, 400);
+  let v = await call(ctrl.votePoll, { user: user('u1'), body: { id, opt: 1 } });
+  assert.deepEqual(v.body.votes, { u1: 1 });
+  v = await call(ctrl.votePoll, { user: user('u1'), body: { id, opt: 2 } });
+  assert.deepEqual(v.body.votes, { u1: 2 });
+  await call(ctrl.votePoll, { user: user('u2'), body: { id, opt: 2 } });
+  v = await call(ctrl.votePoll, { user: user('u1'), body: { id, opt: 2 } });
+  assert.deepEqual(v.body.votes, { u2: 2 });
+  assert.equal((await call(ctrl.votePoll, { user: user('u1'), body: { id, opt: 9 } })).statusCode, 400);
+  await call(ctrl.deleteMessage, { user: user('adm', 'owner'), params: { id }, query: {}, body: {} });
+  assert.equal(state.db.root.chat?.polls, undefined, 'suara ikut terhapus');
+});
+
+test('chat: pesan suara — hanya audio asli, milik pengirim', async () => {
+  seed();
+  const webm = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(100, 5)]);
+  const up = await call(ctrl.uploadVoice, { user: user('u1'), body: { data: 'data:audio/webm;codecs=opus;base64,' + webm.toString('base64') } });
+  assert.equal(up.statusCode, 200);
+  const id = up.body.data.id;
+  assert.equal((await call(ctrl.uploadVoice, { user: user('u1'), body: { data: 'data:audio/webm;base64,' + Buffer.alloc(100, 1).toString('base64') } })).statusCode, 400, 'bukan audio asli');
+  assert.equal((await call(ctrl.sendMessage, { user: user('u2'), body: { voice: id, dur: 5 } })).statusCode, 400, 'milik orang lain');
+  const s = await call(ctrl.sendMessage, { user: user('u1'), body: { voice: id, dur: 5 } });
+  assert.equal(s.statusCode, 200);
+  assert.equal(Object.values(state.db.root.chat.messages)[0].dur, 5);
+});

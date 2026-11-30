@@ -3,6 +3,8 @@ const router = express.Router();
 const { verifyToken, requireMinRole } = require('../middleware/auth');
 const ctrl = require('../controllers/adminController');
 const songs = require('../controllers/songController');
+const extras = require('../controllers/songExtrasController');
+const ops = require('../controllers/adminOpsController');
 
 const isAdmin = [verifyToken, requireMinRole('admin')];
 const isModerator = [verifyToken, requireMinRole('moderator')];
@@ -52,6 +54,22 @@ update('/system', ...isAdmin, ctrl.updateSystemSettings);
 // Danger zone (owner)
 router.post('/background', ...isOwner, ctrl.uploadBackground);
 // Upload lagu backsound (file audio langsung): start -> chunk (berulang) -> finish
+router.put('/lyrics', ...isOwner, extras.putLyrics);
+router.get('/stats/daily', ...isOwner, ops.getStats);
+router.get('/ops', ...isOwner, ops.getOps);
+router.put('/ops/alerts', ...isOwner, ops.putFlags);
+router.post('/ops/telegram-test', ...isOwner, ops.testTelegram);
+router.post('/ops/backup', ...isOwner, ops.backupNow);
+router.get('/ops/backup/download', ...isOwner, ops.backupDownload);
+router.post('/ops/restore', ...isOwner, ops.restoreBackup);
+router.post('/ops/health', ...isOwner, ops.healthNow);
+router.get('/ops/dupes', ...isOwner, ops.getDupes);
+router.put('/ops/max-accounts', ...isOwner, ops.putMaxAccounts);
+router.post('/ops/dupes/allow', ...isOwner, ops.allowDupe);
+router.post('/ops/revenue', ...isOwner, ops.addRevenue);
+router.get('/ops/revenue', ...isOwner, ops.revenueLog);
+router.get('/lyrics/search', ...isOwner, extras.searchLyrics);
+router.put('/ops/referral', ...isOwner, ops.putReferralBonus);
 router.post('/songs/start', ...isOwner, songs.startUpload);
 router.post('/songs/chunk', ...isOwner, songs.uploadChunk);
 router.post('/songs/finish', ...isOwner, songs.finishUpload);

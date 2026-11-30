@@ -87,6 +87,7 @@
       <button class="owner-tab" data-tab="redeem"><i class="ic ic-ticket"></i> Redeem</button>
       <button class="owner-tab" data-tab="emails"><i class="ic ic-mail"></i> Email Sistem</button>
       <button class="owner-tab" data-tab="announce"><i class="ic ic-bell"></i> Pengumuman</button>
+      <button class="owner-tab" data-tab="ops"><i class="ic ic-chart"></i> Statistik &amp; Backup</button>
       <button class="owner-tab" data-tab="stickers"><i class="ic ic-sticker"></i> Stiker Chat</button>
       <button class="owner-tab" data-tab="audio"><i class="ic ic-radio"></i> Audio</button>
       <button class="owner-tab" data-tab="system"><i class="ic ic-settings"></i> Sistem</button>
@@ -261,6 +262,76 @@
 
       <div class="section-title">Stiker Tersedia <span class="text-muted text-xs" id="stk-total"></span></div>
       <div id="stk-list"><div class="skeleton" style="height:80px;border-radius:var(--radius-md)"></div></div>
+    </div>
+
+    <!-- ===== STATISTIK, TELEGRAM, BACKUP ===== -->
+    <div class="tab-panel" id="tab-ops">
+      <div class="glass-card">
+        <div class="section-title" style="margin-top:0">Statistik 14 Hari <span class="text-muted text-xs">(WIB)</span></div>
+        <div id="ops-legend" class="text-xs text-muted" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#22c55e"></i> Berhasil</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ef4444"></i> Gagal</span></div>
+        <div id="ops-chart" style="display:flex;align-items:flex-end;gap:4px;height:120px;padding:4px 0"></div>
+        <div id="ops-table" style="margin-top:10px;overflow-x:auto"></div>
+        <div class="text-muted text-xs" style="margin-top:8px">Angka mulai terkumpul sejak update ini dipasang. "Aktif" = user yang membuka website atau generate pada hari itu.</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="section-title" style="margin-top:0">Pendapatan <span class="text-muted text-xs">(dicatat manual)</span></div>
+        <div id="ops-rev-total" class="text-sm" style="margin-bottom:8px">—</div>
+        <div style="display:flex;gap:8px;margin-bottom:8px"><input class="form-input" id="ops-rev-amount" type="number" inputmode="numeric" placeholder="Nominal (Rp)" style="flex:1;min-width:0"><input class="form-input" id="ops-rev-note" maxlength="80" placeholder="Catatan (opsional)" style="flex:1;min-width:0"></div>
+        <button class="btn btn-primary" id="ops-rev-add" type="button">Catat Pendapatan</button>
+        <div id="ops-rev-log" class="text-xs text-muted" style="margin-top:10px"></div>
+        <div class="text-muted text-xs" style="margin-top:6px">Belum ada data penjualan otomatis di database, jadi catat tiap ada pemasukan. Pakai angka negatif untuk koreksi. Total muncul di tabel statistik.</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="section-title" style="margin-top:0">Notifikasi Telegram ke Owner</div>
+        <div id="ops-tg-status" class="text-sm" style="margin-bottom:8px">Memuat…</div>
+        <div id="ops-flags" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
+        <button class="btn btn-secondary" id="ops-tg-test" type="button">Kirim Pesan Tes</button>
+        <div class="text-muted text-xs" style="margin-top:6px">Isi env <b>TELEGRAM_BOT_TOKEN</b> (dari @BotFather) dan <b>TELEGRAM_OWNER_CHAT_ID</b> (ID chat kamu; kirim /start ke bot, lalu cek lewat @userinfobot), kemudian Redeploy.</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="section-title" style="margin-top:0">Referral &amp; Akun Kembar</div>
+        <div class="form-group">
+          <label class="form-label">Bonus referral (limit untuk kedua pihak, 0 = nonaktif)</label>
+          <div style="display:flex;gap:8px"><input class="form-input" id="ops-ref-bonus" type="number" min="0" max="20" style="flex:1"><button class="btn btn-primary" id="ops-ref-save" type="button">Simpan</button></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Maks akun per perangkat (0 = tanpa batas)</label>
+          <div style="display:flex;gap:8px"><input class="form-input" id="ops-max-acc" type="number" min="0" max="20" style="flex:1"><button class="btn btn-primary" id="ops-max-save" type="button">Simpan</button></div>
+          <div class="text-muted text-xs" style="margin-top:4px">Akun terbaru di atas batas otomatis diblokir dari generator (owner dikabari via Telegram). Bisa diizinkan manual di daftar bawah.</div>
+        </div>
+        <div id="ops-push-status" class="text-xs text-muted" style="margin-bottom:10px"></div>
+        <div class="text-sm" style="font-weight:700;margin-bottom:6px">Akun terdeteksi kembar</div>
+        <div id="ops-dupes" class="text-xs text-muted">Memuat…</div>
+        <button class="btn btn-secondary" id="ops-dupes-reload" type="button" style="margin-top:8px">Muat Ulang</button>
+        <div class="text-muted text-xs" style="margin-top:6px">"Perangkat" = satu perangkat dipakai beberapa akun (indikasi kuat). "IP" = jaringan sama (bisa wajar, mis. satu WiFi). Referral otomatis ditolak untuk keduanya.</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="section-title" style="margin-top:0">Kesehatan Sistem</div>
+        <div id="ops-health" class="text-sm" style="margin-bottom:8px">—</div>
+        <button class="btn btn-secondary" id="ops-health-run" type="button">Cek Sekarang</button>
+        <div class="text-muted text-xs" style="margin-top:6px">Otomatis dicek tiap hari; kalau ada masalah, owner dikabari lewat Telegram.</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="section-title" style="margin-top:0">Backup &amp; Restore</div>
+        <div id="ops-backup-info" class="text-sm" style="margin-bottom:8px">—</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary" id="ops-backup-run" type="button">Backup &amp; Kirim ke Telegram</button>
+          <button class="btn btn-secondary" id="ops-backup-dl" type="button">Unduh Backup</button>
+        </div>
+        <div class="text-muted text-xs" style="margin-top:6px">Backup otomatis dikirim ke Telegram tiap hari. Isi: user, username, kode redeem, pengumuman, pengaturan sistem, email sistem (riwayat, foto, dan chat tidak ikut).</div>
+        <hr style="border:0;border-top:1px solid var(--border-glass);margin:14px 0">
+        <label class="form-label">Pulihkan dari file backup (.json.gz)</label>
+        <input type="file" id="ops-restore-file" accept=".gz,.json,application/gzip,application/json" class="form-input">
+        <div id="ops-restore-sections" style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0"></div>
+        <input class="form-input" id="ops-restore-confirm" placeholder="Ketik RESTORE untuk konfirmasi" autocomplete="off" style="margin-bottom:8px">
+        <button class="btn btn-danger" id="ops-restore-run" type="button">Pulihkan</button>
+        <div class="text-muted text-xs" style="margin-top:6px">Restore bersifat menggabung: data di backup menimpa data yang sama, data lain tidak dihapus.</div>
+      </div>
     </div>
 
     <!-- ===== AUDIO (backsound & playlist) ===== -->
@@ -1143,6 +1214,10 @@
       const url = document.createElement('input');
       url.className = 'form-input pl-url'; url.type = 'url'; url.placeholder = 'https://.../lagu.mp3'; url.style.gridColumn = '1 / -1'; url.value = (song && song.url) || '';
       row.append(title, cat, del, url);
+      const lyr = document.createElement('button');
+      lyr.type = 'button'; lyr.className = 'btn btn-secondary'; lyr.textContent = '🎤 Lirik'; lyr.style.cssText = 'grid-column:1 / -1;padding:6px';
+      lyr.addEventListener('click', () => openLyricsEditor(row));
+      row.appendChild(lyr);
       if (/^\/api\/public\/song\//.test(url.value)) {
         // Lagu hasil upload: link internal, tidak perlu diedit
         url.type = 'hidden';
@@ -1152,6 +1227,32 @@
         row.appendChild(tag);
       }
       box.appendChild(row);
+    }
+    // Lirik per lagu (boleh format LRC: [00:12.50]baris). Lagu harus sudah tersimpan di playlist.
+    async function openLyricsEditor(row) {
+      const url = row.querySelector('.pl-url').value.trim();
+      const name = row.querySelector('.pl-title').value.trim() || 'Lagu';
+      if (!url) return Toast.error('Isi sumber lagu dulu');
+      let cur = '';
+      try { const j = await fetch('/api/public/lyrics?u=' + encodeURIComponent(url)).then(r => r.json()); cur = (j && j.data && j.data.text) || ''; } catch (e) { /* kosong */ }
+      const m = Utils.createModal('Lirik: ' + Utils.escapeHtml(name),
+        '<div class="text-muted text-xs" style="margin-bottom:6px">Tempel lirik biasa, atau format LRC (<code>[00:12.50]baris</code>) supaya lirik ikut berjalan mengikuti lagu. Kosongkan lalu simpan untuk menghapus.</div><input class="form-input" id="owner-lyr-q" placeholder="Cari: judul + artis (kosong = nama lagu)" style="width:100%;margin-bottom:6px"><div id="owner-lyr-res" class="text-xs text-muted" style="margin-bottom:8px"></div><textarea class="form-input" id="owner-lyr-ta" rows="12" maxlength="12000" style="width:100%;font-family:var(--font-mono);font-size:.8rem"></textarea>',
+        [{ label: 'Batal', action: 'close', class: 'btn-secondary' }, { label: '🔎 Cari Otomatis', action: 'search', class: 'btn-secondary', close: false, onClick: async () => {
+          const q = (name + '').trim();
+          const box = m.overlay.querySelector('#owner-lyr-res'); box.textContent = 'Mencari…';
+          try {
+            const r = await AMApp.apiCall('GET', '/api/admin/lyrics/search?q=' + encodeURIComponent(m.overlay.querySelector('#owner-lyr-q').value.trim() || q), null, {}, 15000);
+            box.textContent = '';
+            if (!r.data.length) { box.textContent = 'Tidak ada hasil. Coba ubah kata kunci (judul + artis).'; return; }
+            r.data.forEach(x => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.style.cssText = 'display:block;width:100%;text-align:left;margin-top:4px;padding:6px 10px;font-size:.78rem'; b.textContent = `${x.title} — ${x.artist}${x.synced ? ' (berjalan/LRC)' : ' (teks biasa)'}`; b.addEventListener('click', () => { m.overlay.querySelector('#owner-lyr-ta').value = x.text; box.textContent = 'Terpilih. Klik Simpan Lirik.'; }); box.appendChild(b); });
+          } catch (e) { box.textContent = e.message || 'Gagal mencari'; }
+        } }, { label: 'Simpan Lirik', action: 'ok', class: 'btn-primary', close: false, onClick: async () => {
+          try {
+            await AMApp.apiCall('PUT', '/api/admin/lyrics', { url, text: m.overlay.querySelector('#owner-lyr-ta').value });
+            Toast.success('Lirik tersimpan'); m.close();
+          } catch (e) { Toast.error(e.message || 'Gagal menyimpan lirik'); }
+        } }]);
+      m.overlay.querySelector('#owner-lyr-ta').value = cur;
     }
     function renderPlaylistEditor(list) {
       document.getElementById('owner-pl-list').textContent = '';
@@ -1406,6 +1507,180 @@
       runImport({ urls, pack: document.getElementById('stk-pack').value.trim() || 'Custom' }, document.getElementById('stk-import-urls'));
     });
 
+    // ========== STATISTIK / TELEGRAM / BACKUP ==========
+    const FLAG_LABELS = { newUser: 'User baru mendaftar', error: 'Error server', limitOut: 'User kehabisan limit', health: 'Masalah kesehatan sistem & backup gagal' };
+    let restoreFile = null;
+    function drawStats(days) {
+      const chart = document.getElementById('ops-chart'); chart.textContent = '';
+      const max = Math.max(1, ...days.map(d => d.total));
+      days.forEach(d => {
+        const col = document.createElement('div');
+        col.style.cssText = 'flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0';
+        col.title = `${d.day}: ${d.ok} berhasil, ${d.fail} gagal`;
+        const f = document.createElement('div'); f.style.cssText = `background:#ef4444;height:${d.fail / max * 100}%;border-radius:3px 3px 0 0`;
+        const o = document.createElement('div'); o.style.cssText = `background:#22c55e;height:${d.ok / max * 100}%;border-radius:${d.fail ? '0' : '3px 3px'} 0 0`;
+        col.append(f, o); chart.appendChild(col);
+      });
+      const t = document.getElementById('ops-table'); t.textContent = '';
+      const tbl = document.createElement('table'); tbl.style.cssText = 'width:100%;font-size:.76rem;border-collapse:collapse;white-space:nowrap';
+      const head = ['Tanggal', 'Proses', 'Berhasil %', 'Aktif', 'Baru', 'Limit habis', 'Pendapatan'];
+      const hr = document.createElement('tr'); head.forEach(h => { const th = document.createElement('th'); th.textContent = h; th.style.cssText = 'text-align:left;padding:4px 8px;color:var(--text-muted);font-weight:700'; hr.appendChild(th); }); tbl.appendChild(hr);
+      days.slice().reverse().slice(0, 7).forEach(d => {
+        const tr = document.createElement('tr');
+        [d.day.slice(5), d.total, d.successRate == null ? '-' : d.successRate + '%', d.active, d.newUsers, d.limitOut, d.revenue ? 'Rp ' + d.revenue.toLocaleString('id-ID') : '-'].forEach(v => { const td = document.createElement('td'); td.textContent = v; td.style.cssText = 'padding:4px 8px;border-top:1px solid var(--border-glass)'; tr.appendChild(td); });
+        tbl.appendChild(tr);
+      });
+      t.appendChild(tbl);
+    }
+    function paintHealth(h) {
+      const box = document.getElementById('ops-health');
+      if (!h) { box.textContent = 'Belum pernah dicek.'; return; }
+      box.textContent = (h.ok ? '✅ Semua normal' : '⚠️ Bermasalah: ' + (h.bad || []).join(', ')) + ' • ' + new Date(h.ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+    }
+    function paintBackupInfo(b) {
+      document.getElementById('ops-backup-info').textContent = b ? `Backup terakhir: ${new Date(b.ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} (${Math.round((b.bytes || 0) / 1024)} KB)` : 'Belum ada backup.';
+    }
+    async function loadOps() {
+      try {
+        const [st, ops] = await Promise.all([AMApp.apiCall('GET', '/api/admin/stats/daily?days=14'), AMApp.apiCall('GET', '/api/admin/ops')]);
+        drawStats(st.data.days);
+        const o = ops.data;
+        document.getElementById('ops-tg-status').textContent = o.telegram.token && o.telegram.chatId ? '✅ Bot Telegram terhubung' : '⚠️ Belum lengkap: ' + [!o.telegram.token && 'TELEGRAM_BOT_TOKEN', !o.telegram.chatId && 'TELEGRAM_OWNER_CHAT_ID'].filter(Boolean).join(' & ') + ' belum diisi';
+        const fl = document.getElementById('ops-flags'); fl.textContent = '';
+        Object.keys(FLAG_LABELS).forEach(k => {
+          const lab = document.createElement('label'); lab.style.cssText = 'display:flex;gap:8px;align-items:center;font-size:.85rem;cursor:pointer';
+          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = o.flags[k] !== false;
+          cb.addEventListener('change', async () => {
+            try { await AMApp.apiCall('PUT', '/api/admin/ops/alerts', { flags: { [k]: cb.checked } }); Toast.success('Disimpan'); }
+            catch (e) { cb.checked = !cb.checked; Toast.error(e.message); }
+          });
+          lab.append(cb, document.createTextNode(FLAG_LABELS[k])); fl.appendChild(lab);
+        });
+        paintHealth(o.healthInfo); paintBackupInfo(o.backupInfo);
+        document.getElementById('ops-ref-bonus').value = o.referralBonus;
+        document.getElementById('ops-push-status').textContent = o.push ? '✅ Push notifikasi aktif di server' : '⚠️ Push belum aktif: isi VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY (buat dengan: node scripts/gen-vapid.js), lalu Redeploy';
+        document.getElementById('ops-max-acc').value = o.maxAccounts;
+        loadDupes(); loadRevenue();
+      } catch (e) { Toast.error(e.message || 'Gagal memuat statistik'); }
+    }
+    async function loadDupes() {
+      const box = document.getElementById('ops-dupes'); box.textContent = 'Memuat…';
+      try {
+        const r = await AMApp.apiCall('GET', '/api/admin/ops/dupes');
+        box.textContent = '';
+        if (!r.data.length) { box.textContent = 'Tidak ada akun kembar terdeteksi.'; return; }
+        r.data.forEach(g => {
+          const d = document.createElement('div'); d.style.cssText = 'padding:8px 10px;margin-bottom:6px;border-radius:10px;border:1px solid var(--border-glass);background:var(--bg-glass)';
+          const t = document.createElement('div'); t.style.cssText = 'font-weight:700;color:var(--text-primary);margin-bottom:2px'; t.textContent = (g.kind === 'perangkat' ? '📱 Perangkat sama' : '🌐 IP sama') + ` (${g.users.length} akun)`;
+          d.appendChild(t);
+          g.users.forEach(u => {
+            const l = document.createElement('div'); l.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px';
+            const tx = document.createElement('span'); tx.textContent = `${u.name} (@${u.username}${u.role !== 'user' ? ', ' + u.role : ''})${u.blocked ? ' — DIBLOKIR' : ''}`; tx.style.cssText = 'min-width:0;overflow-wrap:anywhere';
+            l.appendChild(tx);
+            if (g.kind === 'perangkat') {
+              const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.style.cssText = 'padding:3px 10px;font-size:.7rem;flex:0 0 auto'; b.textContent = u.blocked ? 'Izinkan' : 'Blokir';
+              b.addEventListener('click', async () => { try { await AMApp.apiCall('POST', '/api/admin/ops/dupes/allow', { uid: u.uid, allow: !!u.blocked }); Toast.success('Tersimpan'); loadDupes(); } catch (e) { Toast.error(e.message); } });
+              l.appendChild(b);
+            }
+            d.appendChild(l);
+          });
+          box.appendChild(d);
+        });
+      } catch (e) { box.textContent = e.message || 'Gagal memuat'; }
+    }
+    document.getElementById('ops-dupes-reload').addEventListener('click', loadDupes);
+    document.getElementById('ops-max-save').addEventListener('click', async () => {
+      try { const r = await AMApp.apiCall('PUT', '/api/admin/ops/max-accounts', { max: Number(document.getElementById('ops-max-acc').value) }); Toast.success('Batas akun per perangkat: ' + r.data.max); }
+      catch (e) { Toast.error(e.message); }
+    });
+    async function loadRevenue() {
+      try {
+        const r = await AMApp.apiCall('GET', '/api/admin/ops/revenue');
+        const box = document.getElementById('ops-rev-log'); box.textContent = '';
+        let sum = 0;
+        r.data.forEach(x => { const d = document.createElement('div'); d.textContent = `${x.day} • Rp ${x.amount.toLocaleString('id-ID')}${x.note ? ' • ' + x.note : ''}`; box.appendChild(d); });
+        const st = await AMApp.apiCall('GET', '/api/admin/stats/daily?days=30');
+        sum = st.data.days.reduce((a, d) => a + (d.revenue || 0), 0);
+        document.getElementById('ops-rev-total').textContent = '30 hari terakhir: Rp ' + sum.toLocaleString('id-ID');
+      } catch (e) { /* abaikan */ }
+    }
+    document.getElementById('ops-rev-add').addEventListener('click', async () => {
+      try {
+        await AMApp.apiCall('POST', '/api/admin/ops/revenue', { amount: Number(document.getElementById('ops-rev-amount').value), note: document.getElementById('ops-rev-note').value });
+        document.getElementById('ops-rev-amount').value = ''; document.getElementById('ops-rev-note').value = '';
+        Toast.success('Tercatat'); loadRevenue(); loadOps();
+      } catch (e) { Toast.error(e.message); }
+    });
+    document.getElementById('ops-ref-save').addEventListener('click', async () => {
+      try { const r = await AMApp.apiCall('PUT', '/api/admin/ops/referral', { bonus: Number(document.getElementById('ops-ref-bonus').value) }); Toast.success('Bonus referral: ' + r.data.bonus); }
+      catch (e) { Toast.error(e.message); }
+    });
+    document.getElementById('ops-tg-test').addEventListener('click', async () => {
+      try { await AMApp.apiCall('POST', '/api/admin/ops/telegram-test', {}); Toast.success('Pesan tes terkirim, cek Telegram'); } catch (e) { Toast.error(e.message); }
+    });
+    document.getElementById('ops-health-run').addEventListener('click', async (ev) => {
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const r = await AMApp.apiCall('POST', '/api/admin/ops/health', {}, {}, 40000);
+        const bad = r.data.checks.filter(c => !c.ok);
+        paintHealth({ ok: r.data.ok, ts: r.data.ts, bad: bad.map(c => c.name) });
+        Toast[r.data.ok ? 'success' : 'warning'](r.data.checks.map(c => `${c.ok ? '✓' : '✗'} ${c.name}: ${c.detail}`).join(' • '));
+      } catch (e) { Toast.error(e.message); }
+      b.disabled = false;
+    });
+    document.getElementById('ops-backup-run').addEventListener('click', async (ev) => {
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const r = await AMApp.apiCall('POST', '/api/admin/ops/backup', {}, {}, 60000);
+        paintBackupInfo({ ts: Date.now(), bytes: r.data.bytes });
+        if (r.data.telegram && r.data.telegram.ok) Toast.success('Backup terkirim ke Telegram');
+        else Toast.warning('Backup dibuat, tapi tidak terkirim: ' + ((r.data.telegram && r.data.telegram.reason) || '-'));
+      } catch (e) { Toast.error(e.message); }
+      b.disabled = false;
+    });
+    document.getElementById('ops-backup-dl').addEventListener('click', async () => {
+      try {
+        const token = await AMApp.getIdToken();
+        const r = await fetch('/api/admin/ops/backup/download', { headers: { Authorization: 'Bearer ' + token } });
+        if (!r.ok) throw new Error('Gagal mengunduh (' + r.status + ')');
+        const blob = await r.blob(); const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'am-backup.json.gz';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (e) { Toast.error(e.message); }
+    });
+    document.getElementById('ops-restore-file').addEventListener('change', async (ev) => {
+      restoreFile = null; const box = document.getElementById('ops-restore-sections'); box.textContent = '';
+      const f = ev.target.files[0]; if (!f) return;
+      try {
+        let text;
+        if (/\.gz$/i.test(f.name)) {
+          if (!('DecompressionStream' in window)) throw new Error('Browser tidak mendukung .gz, pakai Chrome terbaru');
+          text = await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        } else text = await f.text();
+        const j = JSON.parse(text);
+        if (!j || !j.data || typeof j.data !== 'object') throw new Error('Bukan file backup AM Premium');
+        restoreFile = j;
+        Object.keys(j.data).filter(k => ['users', 'usernames', 'redeem', 'announcements', 'system', 'emails'].includes(k)).forEach(k => {
+          const lab = document.createElement('label'); lab.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:.82rem';
+          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = k; cb.checked = k !== 'system';
+          lab.append(cb, document.createTextNode(`${k} (${Object.keys(j.data[k] || {}).length})`)); box.appendChild(lab);
+        });
+        Toast.info('File dibaca. Pilih bagian yang mau dipulihkan.');
+      } catch (e) { Toast.error(e.message || 'File backup tidak valid'); ev.target.value = ''; }
+    });
+    document.getElementById('ops-restore-run').addEventListener('click', async (ev) => {
+      if (!restoreFile) return Toast.warning('Pilih file backup dulu');
+      const sections = Array.from(document.querySelectorAll('#ops-restore-sections input:checked')).map(i => i.value);
+      if (!sections.length) return Toast.warning('Pilih minimal satu bagian');
+      const b = ev.currentTarget; b.disabled = true;
+      try {
+        const r = await AMApp.apiCall('POST', '/api/admin/ops/restore', { backup: restoreFile, sections, confirm: document.getElementById('ops-restore-confirm').value.trim() }, {}, 60000);
+        Toast.success('Dipulihkan: ' + Object.entries(r.data).map(([k, v]) => `${k} (${v})`).join(', '));
+        document.getElementById('ops-restore-confirm').value = '';
+      } catch (e) { Toast.error(e.message); }
+      b.disabled = false;
+    });
+
     function loadTab(tab) {
       if (loaded.has(tab)) return;
       loaded.add(tab);
@@ -1416,6 +1691,7 @@
       else if (tab === 'emails') loadEmails();
       else if (tab === 'announce') loadAnnouncements();
       else if (tab === 'stickers') loadStickerAdmin();
+      else if (tab === 'ops') loadOps();
       else if (tab === 'system' || tab === 'audio') loadOwnerSystem();
       else if (tab === 'logs') loadOwnerLogs();
     }
@@ -1445,6 +1721,6 @@
       loadTab('overview');
     });
   </script>
-  <script src="/assets/js/backsound.js?v=8"></script>
+  <script src="/assets/js/backsound.js?v=9"></script>
 </body>
 </html>

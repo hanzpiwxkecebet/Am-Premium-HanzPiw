@@ -55,6 +55,11 @@ async function createProfile(db, { uid, name, username, email, provider }) {
   updates[`users/${uid}`] = userData;
   updates[`usernames/${username}`] = { uid };
   await db.ref('/').update(updates);
+  // statistik + kabari owner (gagal tidak boleh mengganggu pendaftaran)
+  try {
+    await require('../services/statsService').bump('newUsers');
+    await require('../services/telegramService').notify('newUser', `👤 User baru: ${userData.name} (@${username}) via ${userData.provider}`);
+  } catch (e) { /* abaikan */ }
   return userData;
 }
 
@@ -231,6 +236,7 @@ async function getProfile(req, res) {
     data.role = 'owner';
     await db.ref(`users/${uid}/role`).set('owner');
   }
+  await require('../services/statsService').markActive(uid);
   // Never send sensitive fields
   delete data.usedToday;
   return res.json({ success: true, data: { ...data, photoURL, uid } });
