@@ -5,6 +5,7 @@ const { checkApiStatus } = require('../services/apiService');
 const { readPlaylist } = require('../services/playlistService');
 const { readTicker } = require('../services/tickerService');
 const { streamSong } = require('../controllers/songController');
+const extras = require('../controllers/songExtrasController');
 
 const DEFAULT_BACKSOUND_URL = 'https://u.pone.rs/lgqzjhof.mp3';
 
@@ -38,6 +39,7 @@ router.get('/background', async (req, res) => {
 
 // Lagu yang diupload owner (mendukung HTTP Range). Lihat controllers/songController.js
 router.get('/song/:id', streamSong);
+router.get('/lyrics', extras.getLyrics);
 
 // Public announcements (active only) — di-cache di edge Vercel supaya tidak kena cold start
 router.get('/announcements', async (req, res) => {
@@ -72,6 +74,8 @@ router.get('/status', async (req, res) => {
     data: {
       maintenance: sys.maintenance === true,
       maintenanceMessage: sys.maintenanceMessage || '',
+      genLock: sys.genLock === true,
+      genLockMessage: sys.genLockMessage || '',
       appVersion: sys.appVersion || process.env.APP_VERSION || require('../../package.json').version,
       apiStatus: sys.apiStatus || 'unknown',
       // Backsound: default aktif; owner bisa mengganti URL & default aktif/nonaktif

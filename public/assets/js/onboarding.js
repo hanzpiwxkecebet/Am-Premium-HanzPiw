@@ -9,9 +9,9 @@
 
   function steps() {
     return [
-      { icon: '⚡', title: t('Generate akun premium', 'Generate premium accounts'), text: t('Buka menu Generator, pilih email sistem atau email sendiri, lalu tekan Mulai Generate. Satu proses memakai 1 limit harian.', 'Open Generator, choose a system email or your own, then press Start Generating. Each run uses 1 daily limit.') },
-      { icon: '🎟️', title: t('Tambah limit dengan Redeem & Referral', 'Get more limit with Redeem & Referral'), text: t('Punya kode redeem? Masukkan di menu Redeem. Ajak teman lewat kode referral di Profil: kalian berdua dapat bonus limit.', 'Have a redeem code? Enter it in Redeem. Invite friends with your referral code in Profile: you both get bonus limit.') },
-      { icon: '💬', title: t('Ngobrol & dengar musik', 'Chat & listen to music'), text: t('Gabung Global Chat (ada room, DM, stiker, voice note). Tombol speaker di atas memutar playlist, bisa shuffle, favorit, dan lirik.', 'Join Global Chat (rooms, DMs, stickers, voice notes). The speaker button on top plays the playlist with shuffle, favorites and lyrics.') },
+      { icon: 'bolt', title: t('Generate akun premium', 'Generate premium accounts'), text: t('Buka menu Generator, pilih email sistem atau email sendiri, lalu tekan Mulai Generate. Satu proses memakai 1 limit harian.', 'Open Generator, choose a system email or your own, then press Start Generating. Each run uses 1 daily limit.') },
+      { icon: 'ticket', title: t('Tambah limit dengan Redeem & Referral', 'Get more limit with Redeem & Referral'), text: t('Punya kode redeem? Masukkan di menu Redeem. Ajak teman lewat kode referral di Profil: kalian berdua dapat bonus limit.', 'Have a redeem code? Enter it in Redeem. Invite friends with your referral code in Profile: you both get bonus limit.') },
+      { icon: 'chat', title: t('Ngobrol & dengar musik', 'Chat & listen to music'), text: t('Gabung Global Chat (ada room, DM, stiker, voice note). Tombol speaker di atas memutar playlist, bisa shuffle, favorit, dan lirik.', 'Join Global Chat (rooms, DMs, stickers, voice notes). The speaker button on top plays the playlist with shuffle, favorites and lyrics.') },
     ];
   }
 
@@ -35,7 +35,7 @@
     function close() { mark(); ov.remove(); }
     function paint() {
       var s = S[i];
-      ic.textContent = s.icon; h.textContent = s.title; p.textContent = s.text;
+      ic.textContent = ''; var ii = document.createElement('i'); ii.className = 'ic ic-' + s.icon; ic.appendChild(ii); h.textContent = s.title; p.textContent = s.text;
       next.textContent = i === S.length - 1 ? t('Mulai!', "Let's go!") : t('Lanjut', 'Next');
       dots.textContent = '';
       S.forEach(function (_, k) { var d = document.createElement('span'); d.style.cssText = 'width:' + (k === i ? 22 : 8) + 'px;height:8px;border-radius:8px;background:' + (k === i ? 'var(--neon-blue,#4da3ff)' : 'rgba(127,127,127,.4)') + ';transition:width .2s'; dots.appendChild(d); });

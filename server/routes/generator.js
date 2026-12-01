@@ -7,6 +7,7 @@ const { maintainEmailsThrottled, USED_RETENTION_MS } = require('../services/emai
 const mail = require('../services/mailService');
 const { sendVerify, submitVerify } = require('../controllers/generatorController');
 const { getDb } = require('../config/firebase');
+const { checkLock } = require('../middleware/genLock');
 const { checkLimit } = require('../services/limitService');
 const { checkApiStatus } = require('../services/apiService');
 
@@ -28,14 +29,14 @@ const sendPerUser = dbRateLimit({ name: 'gen-send', windowMs: 60 * 1000, max: 5,
 const verifyPerUser = dbRateLimit({ name: 'gen-verify', windowMs: 60 * 1000, max: 10, key: (req) => req.user.uid, message: 'Terlalu banyak percobaan verifikasi. Tunggu sebentar.' });
 const inboxPerUser = dbRateLimit({ name: 'gen-inbox', windowMs: 60 * 1000, max: 30, key: (req) => req.user.uid, message: 'Terlalu sering cek inbox. Tunggu sebentar.' });
 
-router.post('/send', verifyToken, generatorLimiter, sendPerUser, checkMaintenance, sendVerify);
-router.post('/verify', verifyToken, verifyPerUser, checkMaintenance, submitVerify);
+router.post('/send', verifyToken, checkLock, generatorLimiter, sendPerUser, checkMaintenance, sendVerify);
+router.post('/verify', verifyToken, checkLock, verifyPerUser, checkMaintenance, submitVerify);
 
 // Email otomatis (generator.email): buat alamat baru & cek isi inbox. Klien memanggil /inbox berulang (polling).
-router.post('/auto-email', verifyToken, checkMaintenance, async (req, res) => {
+router.post('/auto-email', verifyToken, checkLock, checkMaintenance, async (req, res) => {
   return res.json({ success: true, data: { email: mail.generateAddress(), domains: mail.DOMAINS } });
 });
-router.get('/inbox', verifyToken, inboxPerUser, async (req, res) => {
+router.get('/inbox', verifyToken, checkLock, inboxPerUser, async (req, res) => {
   const address = String(req.query.address || '').toLowerCase().trim();
   if (!mail.isAllowedAddress(address)) {
     return res.status(400).json({ success: false, message: 'Alamat email tidak diizinkan' });

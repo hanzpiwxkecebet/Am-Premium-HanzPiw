@@ -7,6 +7,7 @@ const ctrl = require('../controllers/chatController');
 
 const uid = (req) => req.user.uid;
 const sendLimit = dbRateLimit({ name: 'chat-send', windowMs: 20 * 1000, max: 8, key: uid, message: 'Pelan-pelan, kamu mengirim terlalu cepat.' });
+const reactLimit = dbRateLimit({ name: 'chat-react', windowMs: 20 * 1000, max: 20, key: uid, message: 'Terlalu cepat memberi reaksi.' });
 const uploadLimit = dbRateLimit({ name: 'chat-up', windowMs: 2 * 60 * 1000, max: 6, key: uid, message: 'Terlalu banyak unggah gambar. Coba lagi sebentar.' });
 const staff = [verifyToken, requireMinRole('moderator')];
 const owner = [verifyToken, requireMinRole('owner')];
@@ -22,6 +23,14 @@ router.get('/mentions', verifyToken, chatReadLimiter, ctrl.getMentions);
 router.post('/mentions/clear', verifyToken, chatReadLimiter, ctrl.clearMentions);
 router.post('/send', verifyToken, sendLimit, ctrl.sendMessage);
 router.post('/upload', verifyToken, uploadLimit, ctrl.uploadImage);
+router.post('/voice', verifyToken, uploadLimit, ctrl.uploadVoice);
+router.post('/poll', ...owner, ctrl.createPoll);
+router.post('/vote', verifyToken, reactLimit, ctrl.votePoll);
+router.get('/dms', verifyToken, chatReadLimiter, ctrl.getDms);
+router.post('/dms/read', verifyToken, chatReadLimiter, ctrl.readDm);
+router.post('/typing', verifyToken, dbRateLimit({ name: 'chat-typing', windowMs: 20 * 1000, max: 15, key: uid, message: 'Terlalu cepat.' }), ctrl.postTyping);
+router.post('/read', verifyToken, dbRateLimit({ name: 'chat-read', windowMs: 20 * 1000, max: 10, key: uid, message: 'Terlalu cepat.' }), ctrl.postRead);
+router.post('/react', verifyToken, reactLimit, ctrl.reactMessage);
 router.delete('/message/:id', verifyToken, ctrl.deleteMessage);
 
 router.post('/pin', ...staff, ctrl.setPin);

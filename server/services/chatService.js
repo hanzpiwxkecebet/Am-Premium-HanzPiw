@@ -128,7 +128,59 @@ function extractMentions(text) {
   return out;
 }
 
+// Reaksi emoji: hanya kunci yang ada di daftar ini (emoji dipetakan ke kunci aman untuk path Firebase)
+const REACTIONS = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', pray: '🙏' };
+const validReaction = (k) => Object.prototype.hasOwnProperty.call(REACTIONS, String(k));
+
+// ─── Room & DM ───────────────────────────────────────────────
+const ROOMS = { umum: 'Umum', jualbeli: 'Jual-Beli', bantuan: 'Bantuan' };
+const UID_RE = /^[A-Za-z0-9_-]{2,128}$/;
+const dmPair = (a, b) => [String(a), String(b)].sort().join(':');
+// Jalur penyimpanan pesan. umum = jalur lama (chat/messages) supaya data lama tetap terbaca.
+function messagesPath(target) {
+  if (target.dm) return `chat/dm/${target.pair}/messages`;
+  return target.room === 'umum' ? 'chat/messages' : `chat/rooms/${target.room}/messages`;
+}
+// Dari body/query -> {room} atau {dm, to, pair}; null kalau tidak valid
+function parseTarget(src, selfUid) {
+  const to = src && src.to ? String(src.to) : '';
+  if (to) {
+    if (!UID_RE.test(to) || to === selfUid) return null;
+    return { dm: true, to, pair: dmPair(selfUid, to) };
+  }
+  const room = src && src.room ? String(src.room) : 'umum';
+  return Object.prototype.hasOwnProperty.call(ROOMS, room) ? { room } : null;
+}
+
+// ─── Polling & voice note ────────────────────────────────────
+const MAX_VOICE_BYTES = 230 * 1024, MAX_VOICE_SEC = 60;
+function sniffAudio(buf) {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return 'audio/webm';
+  if (buf.toString('latin1', 0, 4) === 'OggS') return 'audio/ogg';
+  if (buf.toString('latin1', 4, 8) === 'ftyp') return 'audio/mp4';
+  return null;
+}
+function parseAudioDataUrl(str) {
+  if (typeof str !== 'string' || str.length > Math.ceil(MAX_VOICE_BYTES * 1.4) + 96) return null;
+  const m = /^data:(audio\/(?:webm|ogg|mp4))(?:;codecs=[A-Za-z0-9.,=-]+)?;base64,([A-Za-z0-9+/]+={0,2})$/.exec(str);
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.length || buf.length > MAX_VOICE_BYTES) return null;
+  if (sniffAudio(buf) !== m[1]) return null;
+  return { mime: m[1], buf };
+}
+// Poll: pertanyaan 2-6 pilihan, teks dibersihkan
+function cleanPoll(body) {
+  const q = cleanText(body && body.q).substring(0, 160).replace(/\n+/g, ' ');
+  const opts = (Array.isArray(body && body.opts) ? body.opts : []).map((o) => cleanText(o).replace(/\n+/g, ' ').substring(0, 60)).filter(Boolean).slice(0, 6);
+  if (!q || opts.length < 2) return null;
+  return { q, opts };
+}
+
 module.exports = {
+  ROOMS, UID_RE, dmPair, messagesPath, parseTarget, MAX_VOICE_SEC, MAX_VOICE_BYTES, sniffAudio, parseAudioDataUrl, cleanPoll,
+  REACTIONS, validReaction,
   extractMentions,
   MAX_TEXT, MAX_IMAGE_BYTES, MAX_STICKER_BYTES, MAX_STICKERS, KEEP_MESSAGES,
   cleanText, sniffMime, parseImageDataUrl, validMediaId, parseStickerLink, isSafePublicUrl,

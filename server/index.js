@@ -58,7 +58,10 @@ app.use('/api/admin/background', express.json({ limit: '2mb' }));
 //  - POST /api/admin/songs/chunk : potongan file lagu (512KB mentah ~ 683KB base64)
 app.use('/api/admin/songs/chunk', express.json({ limit: '1mb' }));
 //  - POST /api/chat/upload : gambar chat (data URL hasil kompres, maks ~230kb) | /api/chat/stickers/import : daftar link
+app.use('/api/admin/lyrics', express.json({ limit: '60kb' }));
+app.use('/api/admin/ops/restore', express.json({ limit: '4mb' }));
 app.use('/api/chat/upload', express.json({ limit: '400kb' }));
+app.use('/api/chat/voice', express.json({ limit: '400kb' }));
 app.use('/api/chat/stickers/import', express.json({ limit: '60kb' }));
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
@@ -72,7 +75,7 @@ app.use((req, res, next) => (req.path.startsWith('/api/chat/') ? next() : saniti
 // Pengecualian:
 //  - /api/health punya timeout sendiri per tahap diagnosa
 //  - /api/generator/send & /verify memanggil API pihak ketiga yang memang bisa makan puluhan detik
-const LONG_ROUTES = ['/api/generator/send', '/api/generator/verify', '/api/chat/stickers/import'];   // impor stiker mengunduh banyak file dari Telegram/sticker.ly
+const LONG_ROUTES = ['/api/generator/send', '/api/generator/verify', '/api/chat/stickers/import', '/api/admin/ops/backup', '/api/admin/ops/backup/download', '/api/admin/ops/restore', '/api/admin/ops/health'];   // impor stiker mengunduh banyak file dari Telegram/sticker.ly
 app.use('/api/', (req, res, next) => {
   const path = req.originalUrl.split('?')[0].replace(/\/+$/, '');
   if (path === '/api/health') return next();
@@ -241,6 +244,13 @@ app.use((err, req, res, next) => {
   }
 
   console.error('[Error]', err && err.stack ? err.stack : err);
+  // Kabari owner lewat Telegram (maks 1 pesan per jenis error per 10 menit)
+  try {
+    const msg = String((err && err.message) || err).substring(0, 160);
+    require('./services/telegramService').notify('error', `🔴 Error server
+${req.method} ${String(req.originalUrl || req.url).split('?')[0].substring(0, 80)}
+${msg}`, { key: 'err-' + msg.substring(0, 30), cooldownMs: 10 * 60 * 1000 }).catch(() => {});
+  } catch (e) { /* abaikan */ }
   res.status(500).json({ success: false, message: 'Terjadi kesalahan server' });
 });
 

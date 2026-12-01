@@ -125,6 +125,28 @@
       </div>
     </div>
 
+    <!-- Bahasa, push, panduan -->
+    <div class="glass-card" style="padding:4px 20px;margin-bottom:12px">
+      <div class="settings-item">
+        <div><span class="settings-icon"><i class="ic ic-globe"></i></span><span class="settings-label" data-i="lang">Bahasa / Language</span></div>
+        <select class="form-input" id="lang-select" style="width:auto;padding:6px 10px;font-size:.82rem"><option value="id">Indonesia</option><option value="en">English</option></select>
+      </div>
+      <div class="settings-item" id="push-row">
+        <div><span class="settings-icon"><i class="ic ic-bell"></i></span><span class="settings-label">Push Notification</span><div class="text-muted" style="font-size:.7rem;margin-left:34px" id="push-hint"></div></div>
+        <div class="toggle-switch" id="push-toggle"><div class="toggle-thumb"></div></div>
+      </div>
+      <div class="settings-item" style="cursor:pointer" id="onb-row">
+        <div><span class="settings-icon"><i class="ic ic-rocket"></i></span><span class="settings-label">Panduan Singkat</span></div>
+        <span class="settings-arrow">›</span>
+      </div>
+    </div>
+
+    <!-- Referral -->
+    <div class="glass-card" style="margin-bottom:12px" id="ref-card">
+      <div class="section-title" style="margin-top:0">Ajak Teman (Referral)</div>
+      <div id="ref-body" class="text-sm text-muted">Memuat…</div>
+    </div>
+
     <!-- Logout -->
     <button class="btn btn-danger btn-full btn-lg" id="logout-btn" style="margin-bottom:24px">
       <div class="btn-loader"></div>
@@ -178,6 +200,62 @@
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script>
+    // ===== Bahasa, push, panduan, referral =====
+    (function () {
+      const $ = id => document.getElementById(id);
+      const sel = $('lang-select'); sel.value = (window.I18n && I18n.lang()) || 'id';
+      sel.addEventListener('change', () => I18n.set(sel.value));
+      $('onb-row').addEventListener('click', () => { const go = () => AMOnboarding.show(); if (window.AMOnboarding) go(); else { const sc = document.createElement('script'); sc.src = '/assets/js/onboarding.js?v=1'; sc.onload = go; document.head.appendChild(sc); } });
+
+      async function paintPush() {
+        const sw = $('push-toggle'), hint = $('push-hint');
+        if (!window.AMAccount) return setTimeout(paintPush, 600);
+        const st = await AMAccount.pushState();
+        sw.classList.toggle('on', st === 'on');
+        hint.textContent = st === 'unsupported' ? 'Browser tidak mendukung' : st === 'denied' ? 'Izin diblokir di pengaturan browser' : 'Notifikasi tag & DM walau website ditutup';
+      }
+      $('push-toggle').addEventListener('click', async () => {
+        const st = await AMAccount.pushState();
+        try {
+          if (st === 'on') { await AMAccount.pushDisable(); Toast.info('Push dimatikan'); }
+          else { await AMAccount.pushEnable(); Toast.success('Push aktif di perangkat ini'); }
+        } catch (e) { Toast.error(e.message || 'Gagal mengatur push'); }
+        paintPush();
+      });
+      paintPush();
+
+      async function loadRef() {
+        const box = $('ref-body');
+        try {
+          const r = (await AMApp.apiCall('GET', '/api/auth/referral')).data;
+          box.textContent = '';
+          if (!r.bonus) { box.textContent = 'Program referral sedang tidak aktif.'; return; }
+          const link = location.origin + '/register?ref=' + encodeURIComponent(r.code);
+          const mk = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+          box.appendChild(mk('div', 'margin-bottom:8px;color:var(--text-secondary)', `Kamu dan temanmu masing-masing dapat +${r.bonus} limit harian saat teman mendaftar lewat linkmu.`));
+          const row = mk('div', 'display:flex;gap:8px;align-items:center;margin-bottom:8px');
+          const inp = mk('input'); inp.className = 'form-input'; inp.readOnly = true; inp.value = link; inp.style.cssText = 'flex:1;min-width:0;font-size:.78rem';
+          const cp = mk('button', null, 'Salin'); cp.className = 'btn btn-secondary'; cp.type = 'button';
+          cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(link); Toast.success('Link tersalin'); } catch (e) { inp.select(); document.execCommand('copy'); Toast.success('Link tersalin'); } });
+          row.append(inp, cp); box.appendChild(row);
+          box.appendChild(mk('div', 'font-size:.8rem;margin-bottom:8px', `Teman yang sudah bergabung: ${r.count} / ${r.max}`));
+          if (r.canApply) {
+            const row2 = mk('div', 'display:flex;gap:8px');
+            const code = mk('input'); code.className = 'form-input'; code.placeholder = 'Punya kode teman? Masukkan username-nya'; code.maxLength = 21; code.style.cssText = 'flex:1;min-width:0;font-size:.8rem';
+            const ok = mk('button', null, 'Pakai'); ok.className = 'btn btn-primary'; ok.type = 'button';
+            ok.addEventListener('click', async () => {
+              ok.disabled = true;
+              try { const x = await AMApp.apiCall('POST', '/api/auth/referral', { code: code.value }); Toast.success(x.message || 'Berhasil'); loadRef(); }
+              catch (e) { Toast.error(e.message || 'Gagal'); }
+              ok.disabled = false;
+            });
+            row2.append(code, ok); box.appendChild(row2);
+          } else if (r.referredBy) box.appendChild(mk('div', 'font-size:.75rem;color:var(--text-muted)', 'Kamu sudah memakai kode referral.'));
+        } catch (e) { box.textContent = 'Gagal memuat referral.'; }
+      }
+      document.addEventListener('DOMContentLoaded', () => setTimeout(loadRef, 800));
+    })();
+
     function toggleTheme(el) {
       el.classList.toggle('on');
       Theme.toggle();
@@ -485,6 +563,6 @@
       });
     });
   </script>
-  <script src="/assets/js/backsound.js?v=8"></script>
+  <script src="/assets/js/backsound.js?v=9"></script>
 </body>
 </html>

@@ -457,6 +457,8 @@ async function getSystemSettings(req, res) {
       ...d,
       maintenance: d.maintenance === true,
       maintenanceMessage: d.maintenanceMessage || '',
+      genLock: d.genLock === true,
+      genLockMessage: d.genLockMessage || '',
       defaultDailyLimit: d.defaultDailyLimit ?? d.dailyLimit ?? 20,
       version: d.version || d.appVersion || '',
       welcomeMessage: d.welcomeMessage || '',
@@ -483,6 +485,11 @@ async function updateSystemSettings(req, res) {
   const updates = {};
   if (maintenance !== undefined) updates['system/maintenance'] = maintenance === true || maintenance === 'true';
   if (maintenanceMessage !== undefined) updates['system/maintenanceMessage'] = String(maintenanceMessage).substring(0, 300);
+  // Lock create: hanya owner
+  if (actor.role === 'owner') {
+    if (req.body.genLock !== undefined) updates['system/genLock'] = req.body.genLock === true || req.body.genLock === 'true';
+    if (req.body.genLockMessage !== undefined) updates['system/genLockMessage'] = String(req.body.genLockMessage).substring(0, 300);
+  }
   const lim = defaultDailyLimit ?? dailyLimit;
   if (lim !== undefined && Number.isFinite(Number(lim)) && Number(lim) >= 0) {
     updates['system/defaultDailyLimit'] = Number(lim);

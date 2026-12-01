@@ -171,6 +171,52 @@
         ".read": "auth !== null",
         ".write": false
       },
+      "rooms": {
+        "$room": {
+          "messages": {
+            ".read": "auth !== null",
+            ".write": false,
+            ".indexOn": ["ts"]
+          }
+        }
+      },
+      "dm": {
+        "$pair": {
+          "messages": {
+            ".read": "auth !== null && ($pair.beginsWith(auth.uid + ':') || $pair.endsWith(':' + auth.uid))",
+            ".write": false,
+            ".indexOn": ["ts"]
+          }
+        }
+      },
+      "polls": {
+        ".read": "auth !== null",
+        ".write": false
+      },
+      "typing": {
+        ".read": "auth !== null",
+        "$ctx": {
+          "$uid": {
+            ".write": "auth !== null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['ts', 'name']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('ts').isNumber()",
+            "ts": { ".validate": "newData.isNumber()" },
+            "name": { ".validate": "newData.isString()" },
+            "$other": { ".validate": false }
+          }
+        }
+      },
+      "reads": {
+        ".read": "auth !== null",
+        "$ctx": {
+          "$uid": {
+            ".write": "auth !== null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['ts', 'name']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('ts').isNumber()",
+            "ts": { ".validate": "newData.isNumber()" },
+            "name": { ".validate": "newData.isString()" },
+            "$other": { ".validate": false }
+          }
+        }
+      },
       "presence": {
         ".read": "auth !== null",
         "$uid": {
@@ -180,6 +226,12 @@
           "name": { ".validate": "newData.isString()" },
           "$other": { ".validate": false }
         }
+      }
+    },
+    "chatDm": {
+      "$uid": {
+        ".read": "auth !== null && auth.uid === $uid",
+        ".write": false
       }
     },
     "chatMentions": {
