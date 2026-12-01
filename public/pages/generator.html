@@ -59,11 +59,26 @@
     .email-select-item.selected { border-color: var(--neon-red-dim); background: rgba(156, 156, 156,0.1); }
     .email-select-item.in-use, .email-select-item.in-use:hover { opacity: 0.6; cursor: not-allowed; border-color: var(--border-glass); background: var(--bg-glass); }
     body.gen-locked .page-content > *:not(#gen-lock) { display: none !important; }
-    #gen-lock { display: none; text-align: center; padding: 40px 20px; margin: 40px auto 0; max-width: 420px; }
-    body.gen-locked #gen-lock { display: block; }
-    #gen-lock .gl-ic { width: 72px; height: 72px; margin: 0 auto 16px; border-radius: 22px; background: var(--gradient-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
-    #gen-lock h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: 900; }
-    #gen-lock p { margin: 0 0 18px; color: var(--text-secondary); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+    /* Lock create: layar penuh bergaya maintenance */
+    #gen-lock { display: none; position: fixed; inset: 0; z-index: 2000; align-items: center; justify-content: center; background: var(--bg-primary, #0a0a0c); overflow-y: auto; }
+    body.gen-locked #gen-lock { display: flex; }
+    body.gen-locked #particles-canvas { z-index: 2001; pointer-events: none; }
+    body.gen-locked #bottom-nav { display: none; }
+    .gl-box { text-align: center; padding: 32px 24px; max-width: 400px; width: 100%; position: relative; z-index: 2002; }
+    .gl-logo { width: 80px; height: 80px; margin: 0 auto 24px; position: relative; }
+    .gl-ring { width: 80px; height: 80px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--neon-red); border-left-color: var(--neon-blue); animation: glspin 2s linear infinite; position: absolute; top: 0; left: 0; }
+    .gl-inner { width: 60px; height: 60px; border-radius: 50%; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; position: absolute; top: 10px; left: 10px; }
+    @keyframes glspin { to { transform: rotate(360deg); } }
+    .gl-title { font-size: 1.5rem; font-weight: 900; margin-bottom: 8px; }
+    .gl-sub { font-size: .88rem; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.6; }
+    .gl-msg { background: var(--bg-glass); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 24px; font-size: .88rem; color: var(--text-secondary); line-height: 1.7; min-height: 48px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .gl-dots { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+    .gl-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-glass); animation: glpulse 1.5s ease-in-out infinite; }
+    .gl-dot:nth-child(2) { animation-delay: .2s; } .gl-dot:nth-child(3) { animation-delay: .4s; }
+    @keyframes glpulse { 0%, 100% { opacity: .3; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); background: var(--neon-red); } }
+    .gl-timer { font-family: var(--font-mono); font-size: .75rem; color: var(--text-muted); margin-top: 8px; }
+    .gl-credit { font-size: .72rem; color: var(--text-muted); margin-top: 24px; }
+    .gl-credit a { color: var(--neon-blue); text-decoration: none; }
   </style>
 </head>
 <body>
@@ -71,11 +86,18 @@
   <div id="toast-container"></div>
 
   <div class="page-content">
-    <div class="glass-card" id="gen-lock" role="alert">
-      <div class="gl-ic"><i class="ic ic-lock"></i></div>
-      <h2>Generator Dikunci</h2>
-      <p id="gen-lock-msg"></p>
-      <a class="btn btn-secondary" href="/dashboard">Kembali ke Home</a>
+    <div id="gen-lock" role="alert">
+      <div class="gl-box">
+        <div class="gl-logo"><div class="gl-ring"></div><div class="gl-inner"><i class="ic ic-lock"></i></div></div>
+        <div class="gl-title gradient-text">Generator Dikunci</div>
+        <div class="gl-sub">Fitur Generate sedang ditutup sementara.<br>Silakan kembali lagi nanti.</div>
+        <div class="gl-msg" id="gen-lock-msg"></div>
+        <div class="gl-dots"><div class="gl-dot"></div><div class="gl-dot"></div><div class="gl-dot"></div></div>
+        <button class="btn btn-secondary" id="gen-lock-check" type="button"><span class="btn-text"><i class="ic ic-refresh"></i> Cek Status</span></button>
+        <div class="gl-timer">Auto-check dalam <span id="gen-lock-cd">30</span>s</div>
+        <div style="margin-top:14px"><a class="btn btn-secondary" href="/dashboard">Kembali ke Home</a></div>
+        <div class="gl-credit">Developed by <a href="https://instagram.com/itshanzpiw" target="_blank" rel="noopener">@itshanzpiw</a><br>AM Premium Generator V2.0 Beta</div>
+      </div>
     </div>
     <div class="page-header">
       <div>
@@ -351,7 +373,7 @@
       let lockOn = false;
       const applyLock = async () => {
         let st = null;
-        try { st = (await (await fetch('/api/status', { cache: 'no-store' })).json()).data; } catch (e) { return; }
+        try { st = (await (await fetch('/api/public/status', { cache: 'no-store' })).json()).data; } catch (e) { return; }
         const on = !!(st && st.genLock);
         if (on) {
           let prof = Auth.userData;
@@ -362,6 +384,11 @@
         document.body.classList.toggle('gen-locked', on);
         lockOn = on;
       };
+      let cd = 30;
+      const cdEl = document.getElementById('gen-lock-cd');
+      const checkNow = async () => { cd = 30; cdEl.textContent = cd; await applyLock(); };
+      document.getElementById('gen-lock-check').addEventListener('click', checkNow);
+      setInterval(() => { if (!document.body.classList.contains('gen-locked')) return; cd--; cdEl.textContent = cd; if (cd <= 0) checkNow(); }, 1000);
       applyLock();
       setInterval(applyLock, 20000);
 
