@@ -40,6 +40,65 @@ async function getIdentity(db, user) {
   return v;
 }
 
+// ─── Grup (room) buatan owner & penutupan room ──────────────
+// Daftar grup + status tutup di-cache 5 detik per instance (satu pembacaan DB untuk semua permintaan chat).
+let roomCache = { t: 0, closed: {} };
+async function refreshRooms(db, force) {
+  if (!force && Date.now() - roomCache.t < 5000) return;
+  const [rl, cl] = await Promise.all([db.ref('chat/roomList').once('value'), db.ref('chat/closed').once('value')]);
+  chat.setCustomRooms(rl.val() || {});
+  roomCache = { t: Date.now(), closed: cl.val() || {} };
+}
+async function loadRoomsMw(req, res, next) {
+  try { await refreshRooms(getDb()); } catch (e) { /* DB gagal: pakai cache terakhir */ }
+  next();
+}
+const isAdminUp = (role) => role === 'admin' || role === 'owner';
+const roomList = () => {
+  const out = Object.keys(chat.ROOMS).map((id) => ({ id, name: chat.ROOMS[id], custom: false, closed: !!roomCache.closed[id] }));
+  const c = chat.customRooms();
+  Object.keys(c).sort((a, b) => (c[a].ts || 0) - (c[b].ts || 0)).forEach((id) => out.push({ id, name: c[id].name, custom: true, closed: !!roomCache.closed[id] }));
+  return out;
+};
+
+// /closegc & /opengc (admin/owner): menutup/membuka satu room. Tanpa argumen = room yang sedang dibuka.
+async function runRoomCommand(db, req, res, target, cmd, arg) {
+  if (!isAdminUp(req.user.role)) return fail(res, 403, 'Perintah ini hanya untuk admin');
+  const room = arg ? chat.findRoom(arg) : (target.dm ? null : target.room);
+  if (!room) return fail(res, 400, target.dm && !arg ? 'Perintah ini hanya di room. Contoh: /closegc umum' : 'Room "' + arg + '" tidak ditemukan');
+  const close = cmd === 'closegc';
+  const ident = await getIdentity(db, req.user);
+  await db.ref(`chat/closed/${room}`).set(close ? { by: req.user.uid, name: ident.name, ts: Date.now() } : null);
+  roomCache.closed = Object.assign({}, roomCache.closed); if (close) roomCache.closed[room] = { by: req.user.uid, name: ident.name, ts: Date.now() }; else delete roomCache.closed[room];
+  return res.json({ success: true, data: { command: cmd, room, name: chat.roomLabel(room), closed: close } });
+}
+
+async function createRoom(req, res) {
+  const db = getDb();
+  await refreshRooms(db, true);
+  const name = chat.cleanRoomName(req.body && req.body.name);
+  if (name.length < 2) return fail(res, 400, 'Nama grup minimal 2 karakter');
+  let id = chat.slugRoom(name);
+  if (id.length < 2) return fail(res, 400, 'Nama grup harus memakai huruf atau angka');
+  if (chat.RESERVED_ROOMS.includes(id)) return fail(res, 400, 'Nama grup itu sudah dipakai');
+  const taken = (n) => chat.findRoom(n);
+  if (taken(name) || chat.isRoom(id)) return fail(res, 400, 'Grup dengan nama itu sudah ada');
+  if (Object.keys(chat.customRooms()).length >= chat.MAX_CUSTOM_ROOMS) return fail(res, 400, 'Maksimal ' + chat.MAX_CUSTOM_ROOMS + ' grup tambahan');
+  await db.ref(`chat/roomList/${id}`).set({ name, ts: Date.now(), by: req.user.uid });
+  await refreshRooms(db, true);
+  return res.json({ success: true, data: { id, name } });
+}
+async function deleteRoom(req, res) {
+  const db = getDb();
+  await refreshRooms(db, true);
+  const id = String(req.params.id || '');
+  if (!Object.prototype.hasOwnProperty.call(chat.customRooms(), id)) return fail(res, 404, 'Grup tidak ditemukan (grup bawaan tidak bisa dihapus)');
+  await db.ref('/').update({ [`chat/roomList/${id}`]: null, [`chat/closed/${id}`]: null, [`chat/rooms/${id}`]: null, [`chat/typing/${id}`]: null, [`chat/reads/${id}`]: null });
+  await refreshRooms(db, true);
+  return res.json({ success: true });
+}
+async function getRooms(req, res) { return res.json({ success: true, data: roomList() }); }
+
 const tgt = (req) => chat.parseTarget(Object.assign({}, req.query, req.body), req.user.uid);
 const mpath = (t) => chat.messagesPath(t);
 
@@ -52,6 +111,9 @@ async function sendMessage(req, res) {
   if (target.dm && !(await db.ref(`users/${target.to}/name`).once('value')).exists()) return fail(res, 404, 'User tujuan tidak ditemukan');
   const text = chat.cleanText(req.body && req.body.text);
   if (!text && !img && !st && !song && !voice) return fail(res, 400, 'Pesan kosong');
+  const cmdM = !img && !st && !song && !voice ? /^\/(closegc|opengc)(?:\s+(.{1,30}))?$/i.exec(text) : null;
+  if (cmdM) return runRoomCommand(db, req, res, target, cmdM[1].toLowerCase(), (cmdM[2] || '').trim());
+  if (!target.dm && roomCache.closed[target.room] && !isAdminUp(req.user.role)) return fail(res, 403, 'Room ' + chat.roomLabel(target.room) + ' sedang ditutup oleh admin');
   if (isRepeatSpam(req.user.uid, text)) return fail(res, 429, 'Jangan mengirim pesan yang sama berulang-ulang.');
   if ((img && st) || (song && (img || st)) || (voice && (img || st || song)) || ((img || st || song || voice) && text.length > 200)) return fail(res, 400, 'Kirim gambar/stiker/suara dengan teks singkat saja');
 
@@ -380,7 +442,7 @@ async function getState(req, res) {
     else if (now - ts > 10 * 60 * 1000) stale.push(c.key);
   });
   stale.slice(0, 20).forEach((k) => db.ref(`chat/presence/${k}`).remove().catch(() => {}));
-  return res.json({ success: true, data: { messages, pin: pin.val() || null, stickers: stk ? (stk.val() || {}) : undefined, polls: polls.val() || {}, typing: typ.val() || {}, reads: rds.val() || {}, online, now } });
+  return res.json({ success: true, data: { rooms: roomList().filter((r) => r.custom).map((r) => ({ id: r.id, name: r.name })), closed: roomCache.closed, messages, pin: pin.val() || null, stickers: stk ? (stk.val() || {}) : undefined, polls: polls.val() || {}, typing: typ.val() || {}, reads: rds.val() || {}, online, now } });
 }
 
 // ─── Stiker (owner) ──────────────────────────────────────────
@@ -533,4 +595,4 @@ async function postRead(req, res) {
   return res.json({ success: true });
 }
 
-module.exports = { postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };
+module.exports = { _resetRoomCache: () => { roomCache = { t: 0, closed: {} }; chat.setCustomRooms({}); }, loadRoomsMw, createRoom, deleteRoom, getRooms, postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };

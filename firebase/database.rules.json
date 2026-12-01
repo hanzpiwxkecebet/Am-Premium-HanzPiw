@@ -171,6 +171,14 @@
         ".read": "auth !== null",
         ".write": false
       },
+      "roomList": {
+        ".read": "auth !== null",
+        ".write": false
+      },
+      "closed": {
+        ".read": "auth !== null",
+        ".write": false
+      },
       "rooms": {
         "$room": {
           "messages": {

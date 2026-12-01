@@ -134,6 +134,24 @@ const validReaction = (k) => Object.prototype.hasOwnProperty.call(REACTIONS, Str
 
 // ─── Room & DM ───────────────────────────────────────────────
 const ROOMS = { umum: 'Umum', jualbeli: 'Jual-Beli', bantuan: 'Bantuan' };
+// Grup buatan owner disimpan di chat/roomList; cache diisi controller sebelum parseTarget dipakai.
+let CUSTOM = {};
+const MAX_CUSTOM_ROOMS = 12;
+const RESERVED_ROOMS = ['umum', 'jualbeli', 'bantuan', 'dm', 'general', 'semua'];
+const setCustomRooms = (obj) => { CUSTOM = obj && typeof obj === 'object' ? obj : {}; };
+const customRooms = () => CUSTOM;
+const isRoom = (room) => Object.prototype.hasOwnProperty.call(ROOMS, room) || Object.prototype.hasOwnProperty.call(CUSTOM, room);
+const roomLabel = (room) => ROOMS[room] || (CUSTOM[room] && CUSTOM[room].name) || room;
+const cleanRoomName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().substring(0, 24);
+const slugRoom = (name) => String(name || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').substring(0, 24);
+// Cari room dari ketikan admin: id, atau nama (tanpa spasi/strip, tak peduli huruf besar)
+function findRoom(arg) {
+  const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const a = norm(arg); if (!a) return null;
+  const all = Object.assign({}, Object.keys(ROOMS).reduce((o, k) => { o[k] = { name: ROOMS[k] }; return o; }, {}), CUSTOM);
+  for (const id of Object.keys(all)) if (norm(id) === a || norm(all[id].name) === a) return id;
+  return null;
+}
 const UID_RE = /^[A-Za-z0-9_-]{2,128}$/;
 const dmPair = (a, b) => [String(a), String(b)].sort().join(':');
 // Jalur penyimpanan pesan. umum = jalur lama (chat/messages) supaya data lama tetap terbaca.
@@ -149,7 +167,7 @@ function parseTarget(src, selfUid) {
     return { dm: true, to, pair: dmPair(selfUid, to) };
   }
   const room = src && src.room ? String(src.room) : 'umum';
-  return Object.prototype.hasOwnProperty.call(ROOMS, room) ? { room } : null;
+  return isRoom(room) ? { room } : null;
 }
 
 // ─── Polling & voice note ────────────────────────────────────
@@ -179,7 +197,7 @@ function cleanPoll(body) {
 }
 
 module.exports = {
-  ROOMS, UID_RE, dmPair, messagesPath, parseTarget, MAX_VOICE_SEC, MAX_VOICE_BYTES, sniffAudio, parseAudioDataUrl, cleanPoll,
+  ROOMS, setCustomRooms, customRooms, isRoom, roomLabel, cleanRoomName, slugRoom, findRoom, MAX_CUSTOM_ROOMS, RESERVED_ROOMS, UID_RE, dmPair, messagesPath, parseTarget, MAX_VOICE_SEC, MAX_VOICE_BYTES, sniffAudio, parseAudioDataUrl, cleanPoll,
   REACTIONS, validReaction,
   extractMentions,
   MAX_TEXT, MAX_IMAGE_BYTES, MAX_STICKER_BYTES, MAX_STICKERS, KEEP_MESSAGES,

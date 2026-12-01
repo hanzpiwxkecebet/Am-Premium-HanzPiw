@@ -6,6 +6,7 @@ const songs = require('../controllers/songController');
 const extras = require('../controllers/songExtrasController');
 const ops = require('../controllers/adminOpsController');
 
+// Admin hanya: kelola stok email + pengumuman. Statistik, log, user, redeem, dan pengaturan sistem khusus owner.
 const isAdmin = [verifyToken, requireMinRole('admin')];
 const isModerator = [verifyToken, requireMinRole('moderator')];
 const isOwner = [verifyToken, requireMinRole('owner')];
@@ -18,22 +19,22 @@ const update = (path, ...handlers) => {
 };
 
 // Stats
-router.get('/stats', ...isAdmin, ctrl.getAdminStats);
-router.get('/logs', ...isAdmin, ctrl.getAdminLogs);
+router.get('/stats', ...isOwner, ctrl.getAdminStats);
+router.get('/logs', ...isOwner, ctrl.getAdminLogs);
 
 // User management
-router.get('/users', ...isModerator, ctrl.getUsers);
-router.get('/users/:uid', ...isModerator, ctrl.getUserDetail);
-update('/users/:uid/role', ...isAdmin, ctrl.updateUserRole);
-update('/users/:uid/limit', ...isAdmin, ctrl.updateUserLimit);
-update('/users/:uid/suspend', ...isAdmin, ctrl.suspendUser);
-update('/users/:uid/activate', ...isAdmin, ctrl.activateUser);
+router.get('/users', ...isOwner, ctrl.getUsers);
+router.get('/users/:uid', ...isOwner, ctrl.getUserDetail);
+update('/users/:uid/role', ...isOwner, ctrl.updateUserRole);
+update('/users/:uid/limit', ...isOwner, ctrl.updateUserLimit);
+update('/users/:uid/suspend', ...isOwner, ctrl.suspendUser);
+update('/users/:uid/activate', ...isOwner, ctrl.activateUser);
 
 // Redeem management
-router.get('/redeem', ...isAdmin, ctrl.getRedeemCodes);
-router.post('/redeem', ...isAdmin, ctrl.createRedeemCode);
-router.delete('/redeem/:id', ...isAdmin, ctrl.deleteRedeemCode);
-update('/redeem/:id', ...isAdmin, ctrl.updateRedeemCode);
+router.get('/redeem', ...isOwner, ctrl.getRedeemCodes);
+router.post('/redeem', ...isOwner, ctrl.createRedeemCode);
+router.delete('/redeem/:id', ...isOwner, ctrl.deleteRedeemCode);
+update('/redeem/:id', ...isOwner, ctrl.updateRedeemCode);
 
 // Email management
 router.get('/emails', ...isAdmin, ctrl.getEmails);
@@ -48,8 +49,8 @@ update('/announcements/:id', ...isAdmin, ctrl.updateAnnouncement);
 router.delete('/announcements/:id', ...isAdmin, ctrl.deleteAnnouncement);
 
 // System settings
-router.get('/system', ...isAdmin, ctrl.getSystemSettings);
-update('/system', ...isAdmin, ctrl.updateSystemSettings);
+router.get('/system', ...isOwner, ctrl.getSystemSettings);
+update('/system', ...isOwner, ctrl.updateSystemSettings);
 
 // Danger zone (owner)
 router.post('/background', ...isOwner, ctrl.uploadBackground);

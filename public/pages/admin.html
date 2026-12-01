@@ -684,7 +684,18 @@
       }
 
       Nav.init('');
-      loadTab('stats');
+      // Admin/moderator tidak punya akses ke statistik, user, redeem, sistem, log (khusus owner)
+      let first = 'stats';
+      if (role !== 'owner') {
+        ['stats', 'users', 'redeem', 'system', 'logs'].forEach(t => {
+          const b = document.querySelector('.admin-tab[data-tab="' + t + '"]'); if (b) b.remove();
+          const pn = document.getElementById('tab-' + t); if (pn) pn.remove();
+        });
+        first = role === 'admin' ? 'emails' : 'announce';
+        document.querySelectorAll('.admin-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === first));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + first));
+      }
+      loadTab(first);
     });
   </script>
   <script src="/assets/js/backsound.js?v=9"></script>

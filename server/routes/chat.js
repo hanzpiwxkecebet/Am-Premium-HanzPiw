@@ -16,6 +16,8 @@ const owner = [verifyToken, requireMinRole('owner')];
 router.get('/media/:id', ctrl.serveMedia);
 router.get('/sticker/:id', ctrl.serveSticker);
 
+router.use(ctrl.loadRoomsMw);
+
 router.get('/state', verifyToken, chatReadLimiter, ctrl.getState);
 router.get('/avatars', verifyToken, chatReadLimiter, ctrl.getAvatars);
 router.get('/members', verifyToken, chatReadLimiter, ctrl.getMembers);
@@ -32,6 +34,10 @@ router.post('/typing', verifyToken, dbRateLimit({ name: 'chat-typing', windowMs:
 router.post('/read', verifyToken, dbRateLimit({ name: 'chat-read', windowMs: 20 * 1000, max: 10, key: uid, message: 'Terlalu cepat.' }), ctrl.postRead);
 router.post('/react', verifyToken, reactLimit, ctrl.reactMessage);
 router.delete('/message/:id', verifyToken, ctrl.deleteMessage);
+
+router.get('/rooms', verifyToken, chatReadLimiter, ctrl.getRooms);
+router.post('/rooms', ...owner, ctrl.createRoom);
+router.delete('/rooms/:id', ...owner, ctrl.deleteRoom);
 
 router.post('/pin', ...staff, ctrl.setPin);
 router.delete('/pin', ...staff, ctrl.clearPin);

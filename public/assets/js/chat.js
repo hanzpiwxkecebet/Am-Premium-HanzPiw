@@ -9,6 +9,7 @@
   var INITIAL = 60, OLDER = 40, POLL_MS = 3000, MAX_IMG_BYTES = 215 * 1024;
 
   var S = {
+    rooms: [], closed: {},
     uid: '', role: 'user', name: '', username: '',
     msgs: [], byId: {}, stickers: {}, pin: null,
     reply: null, img: null, sending: false,
@@ -25,6 +26,8 @@
   function tquery() { return isDm() ? 'to=' + encodeURIComponent(S.target.to) : 'room=' + encodeURIComponent(S.target.room); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function icon(name) { var i = el('i', 'ic ic-' + name); return i; }
+  function isAdminUp() { return S.role === 'admin' || S.role === 'owner'; }
+  function roomLabel(k) { if (ROOM_LABELS[k]) return ROOM_LABELS[k]; for (var i = 0; i < S.rooms.length; i++) if (S.rooms[i].id === k) return S.rooms[i].name; return k; }
   function isStaff() { return S.role === 'moderator' || S.role === 'admin' || S.role === 'owner'; }
   function isOwner() { return S.role === 'owner'; }
 
@@ -642,7 +645,13 @@
         var up = await AMApp.apiCall('POST', '/api/chat/upload', { data: S.img }, {}, 30000);
         payload.img = up.data.id;
       }
-      await post(payload);
+      var pr = await post(payload);
+      if (pr && pr.data && pr.data.command) {
+        Toast.success(pr.data.closed ? pr.data.name + ' ditutup' : pr.data.name + ' dibuka');
+        input.value = ''; grow(); closeMention();
+        if (S.mode === 'poll') pollOnce();
+        return;
+      }
       noteTyping(false);
       input.value = ''; grow(); closeMention(); clearReply(); setImage(null); toggleStickers(false); clearShare();
       S.stick = true;
@@ -714,6 +723,11 @@
     S.unsub.push(function () { dmRef.off(); });
 
     await subscribeMessages();
+
+    var rlRef = db.ref('chat/roomList'), clRef = db.ref('chat/closed'), rlVal = {}, clVal = {};
+    rlRef.on('value', function (snap) { rlVal = snap.val() || {}; setRoomState(rlVal, clVal); });
+    clRef.on('value', function (snap) { clVal = snap.val() || {}; setRoomState(rlVal, clVal); });
+    S.unsub.push(function () { rlRef.off(); clRef.off(); });
 
     var pinRef = db.ref('chat/pin');
     pinRef.on('value', function (snap) { S.pin = snap.val(); renderPin(); });
@@ -839,6 +853,45 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) markRead(); });
 
   // ─── Room & DM ────────────────────────────────────────────
+  // Tab dibangun dari daftar room: bawaan + grup buatan owner (+ tombol tambah untuk owner)
+  function renderTabs() {
+    var bar = $('chat-tabs'); if (!bar) return;
+    var keys = Object.keys(ROOM_LABELS).map(function (k) { return { id: k, name: ROOM_LABELS[k] }; }).concat(S.rooms);
+    bar.textContent = '';
+    keys.forEach(function (r) {
+      var b = el('button', 'ctab'); b.type = 'button'; b.setAttribute('data-k', r.id);
+      b.appendChild(el('span', null, r.name));
+      if (S.closed[r.id]) { var lk = icon('lock'); lk.classList.add('ctab-lock'); b.appendChild(lk); }
+      bar.appendChild(b);
+    });
+    var dmb = el('button', 'ctab'); dmb.type = 'button'; dmb.setAttribute('data-k', 'dm');
+    dmb.appendChild(document.createTextNode('DM ')); var dn = el('span', 'ctab-n', ''); dn.style.display = 'none'; dmb.appendChild(dn);
+    bar.appendChild(dmb);
+    if (isOwner()) { var add = el('button', 'ctab ctab-add'); add.type = 'button'; add.setAttribute('data-k', '+'); add.setAttribute('aria-label', 'Kelola grup'); add.appendChild(icon('plus')); bar.appendChild(add); }
+  }
+  function setRoomState(rooms, closed) {
+    S.rooms = (Array.isArray(rooms) ? rooms : Object.keys(rooms || {}).map(function (id) { return { id: id, name: rooms[id].name, ts: rooms[id].ts || 0 }; }).sort(function (a, b) { return a.ts - b.ts; }));
+    S.closed = closed || {};
+    renderTabs();
+    if (!isDm() && !S.dmPanel && S.target.room !== 'umum' && !ROOM_LABELS[S.target.room] && !S.rooms.some(function (r) { return r.id === S.target.room; })) { switchTarget({ room: 'umum' }); return; }
+    paintTabs();
+  }
+  function openRoomManager() {
+    function esc(x) { return Utils.escapeHtml(x); }
+    var rows = S.rooms.map(function (r) { return '<div class="rm-row"><span>' + esc(r.name) + '</span><button type="button" class="btn btn-secondary btn-sm" data-del="' + esc(r.id) + '">Hapus</button></div>'; }).join('') || '<div class="chat-empty">Belum ada grup tambahan.</div>';
+    var m = Utils.createModal('Kelola Grup', '<div class="rm-form"><input class="form-input" id="rm-name" maxlength="24" placeholder="Nama grup baru"><button type="button" class="btn btn-primary" id="rm-add">Buat</button></div><div class="rm-list">' + rows + '</div><div class="rm-hint">Maksimal 12 grup tambahan. Menghapus grup juga menghapus semua pesannya.</div>', [{ label: 'Tutup', action: 'close' }]);
+    m.overlay.querySelector('#rm-add').addEventListener('click', async function () {
+      var v = m.overlay.querySelector('#rm-name').value.trim();
+      if (v.length < 2) { Toast.warning('Nama grup minimal 2 karakter'); return; }
+      try { await AMApp.apiCall('POST', '/api/chat/rooms', { name: v }); Toast.success('Grup dibuat'); m.close(); if (S.mode === 'poll') pollOnce(); } catch (e) { Toast.error(e.message); }
+    });
+    m.overlay.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        if (!confirm('Hapus grup ini beserta semua pesannya?')) return;
+        try { await AMApp.apiCall('DELETE', '/api/chat/rooms/' + encodeURIComponent(b.getAttribute('data-del'))); Toast.success('Grup dihapus'); m.close(); if (S.mode === 'poll') pollOnce(); } catch (e) { Toast.error(e.message); }
+      });
+    });
+  }
   function paintTabs() {
     var bar = $('chat-tabs'); if (!bar) return;
     var unread = Object.keys(S.dms).filter(function (u) { return S.dms[u] && S.dms[u].unread; }).length;
@@ -849,11 +902,17 @@
     });
     var h = $('chat-dmhead');
     h.classList.toggle('show', isDm() && !S.dmPanel);
-    $('chat-compose').style.display = S.dmPanel ? 'none' : '';
+    var cl = !isDm() && !S.dmPanel && S.closed[S.target.room];
+    var cb = $('chat-closed');
+    if (cb) {
+      cb.classList.toggle('show', !!cl);
+      if (cl) { cb.textContent = ''; cb.appendChild(icon('lock')); cb.appendChild(el('span', null, isAdminUp() ? roomLabel(S.target.room) + ' sedang ditutup. Hanya admin yang bisa mengirim pesan.' : roomLabel(S.target.room) + ' sedang ditutup oleh admin. Kamu belum bisa mengirim pesan.')); }
+    }
+    $('chat-compose').style.display = (S.dmPanel || (cl && !isAdminUp())) ? 'none' : '';
     $('chat-typing').style.display = S.dmPanel ? 'none' : '';
     if (isDm()) $('chat-dmhead-name').textContent = S.target.name || 'User';
     var pb = $('chat-poll-btn'); if (pb) pb.style.display = isOwner() && !isDm() ? '' : 'none';
-    $('chat-input').placeholder = 'Ketik pesan...';
+    $('chat-input').placeholder = isAdminUp() && !isDm() ? 'Ketik pesan... (/closegc, /opengc)' : 'Ketik pesan...';
   }
   async function switchTarget(t) {
     if (!t.dm && !S.dmPanel && !isDm() && S.target.room === t.room) return;
@@ -902,11 +961,10 @@
     }
   }
   function bindTabs() {
-    $('chat-tabs').querySelectorAll('.ctab').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var k = b.getAttribute('data-k');
-        if (k === 'dm') openDmPanel(); else switchTarget({ room: k });
-      });
+    $('chat-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('.ctab'); if (!b) return;
+      var k = b.getAttribute('data-k');
+      if (k === 'dm') openDmPanel(); else if (k === '+') openRoomManager(); else switchTarget({ room: k });
     });
     $('chat-dmhead-x').addEventListener('click', openDmPanel);
     $('chat-dmq').addEventListener('input', renderDmPanel);
@@ -939,6 +997,7 @@
       if (d.stickers) S.stickers = d.stickers;
       (d.messages || []).forEach(addMsg);
       S.pin = d.pin || null; renderPin();
+      if (d.rooms) setRoomState(d.rooms, d.closed);
       if (d.polls) { S.polls = d.polls; repaintPolls(); }
       if (d.typing) { TY.others = d.typing; paintTyping(); }
       if (d.reads) { RD.reads = d.reads; updateSeen(); }
@@ -953,6 +1012,7 @@
     S.stickers = d.stickers || {};
     (d.messages || []).forEach(addMsg);
     S.pin = d.pin || null; renderPin();
+    setRoomState(d.rooms || [], d.closed || {});
     S.polls = d.polls || {};
     TY.others = d.typing || {}; RD.reads = d.reads || {};
     setOnline(d.online || 1, true);
