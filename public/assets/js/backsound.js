@@ -482,7 +482,7 @@
   }
 
   // ─── Progress & lirik ───────────────────────────────────────
-  var seeking = false, lyrOpen = false, lyr = { url: '', lines: null, timed: false, text: '', loading: false }, lyrCache = {};
+  var lyrHold = 0, seeking = false, lyrOpen = false, lyr = { url: '', lines: null, timed: false, text: '', loading: false }, lyrCache = {};
   function fmtTime(n) { n = Math.max(0, Math.floor(n || 0)); return Math.floor(n / 60) + ':' + ('0' + (n % 60)).slice(-2); }
   function parseLyrics(text) {
     var lines = [], timed = false;
@@ -514,6 +514,8 @@
       lyr = { url: want, lines: p.lines, timed: p.timed, loading: false };
       box.textContent = '';
       if (!p.lines.length) { box.textContent = 'Belum ada lirik untuk lagu ini.'; return; }
+      var hold = function () { lyrHold = Date.now() + 3500; };
+      box.onwheel = hold; box.ontouchstart = hold; box.ontouchmove = hold;
       p.lines.forEach(function (l, i) { var d = el('div', 'ln', l.text || ''); if (!l.text) d.appendChild(ic('music')); d.setAttribute('data-i', i); box.appendChild(d); });
       updateProgress();
     };
@@ -536,7 +538,18 @@
       var box = sheet.querySelector('.bgm-lyr'), prev = box.querySelector('.ln.cur'), node = idx >= 0 ? box.querySelector('.ln[data-i="' + idx + '"]') : null;
       if (prev !== node) {
         if (prev) prev.classList.remove('cur');
-        if (node) { node.classList.add('cur'); box.scrollTop = node.offsetTop - box.clientHeight / 2 + node.clientHeight / 2; }
+        if (node) {
+          node.classList.add('cur');
+          // Pusatkan baris aktif di kotak lirik (dihitung dari posisi layar, bukan offsetTop yang bergantung elemen induk)
+          if (Date.now() > lyrHold) {
+            var br = box.getBoundingClientRect(), nr = node.getBoundingClientRect();
+            var want = box.scrollTop + (nr.top - br.top) - (box.clientHeight - node.offsetHeight) / 2;
+            var max = box.scrollHeight - box.clientHeight;
+            want = Math.max(0, Math.min(max, want));
+            var far = Math.abs(want - box.scrollTop) > box.clientHeight * 1.2;   // lompat jauh (seek / buka pertama): langsung, bukan meluncur
+            try { box.scrollTo({ top: want, behavior: far ? 'auto' : 'smooth' }); } catch (e) { box.scrollTop = want; }
+          }
+        }
       }
     }
   }
@@ -580,7 +593,7 @@
     '.bgm-prog input{flex:1;min-width:0;accent-color:var(--neon-blue,#4da3ff);height:22px}' +
     '.bgm-prog span{min-width:34px;text-align:center}' +
     '.bgm-tools{display:flex;gap:8px}' +
-    '.bgm-lyr{max-height:30vh;overflow-y:auto;padding:10px 12px;border-radius:14px;border:1px solid var(--border-glass,rgba(255,255,255,.2));background:var(--bg-glass,rgba(255,255,255,.06));font-size:.88rem;line-height:1.7;text-align:center;white-space:pre-wrap;scroll-behavior:smooth}' +
+    '.bgm-lyr{position:relative;max-height:30vh;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;border-radius:14px;border:1px solid var(--border-glass,rgba(255,255,255,.2));background:var(--bg-glass,rgba(255,255,255,.06));font-size:.88rem;line-height:1.7;text-align:center;white-space:pre-wrap}' +
     '.bgm-lyr[hidden]{display:none}' +
     '.bgm-lyr .ln{opacity:.55;transition:opacity .2s,transform .2s}.bgm-lyr .ln.cur{opacity:1;font-weight:700;transform:scale(1.04)}' +
     '.bgm-fav{flex:0 0 40px;width:40px;height:40px;border-radius:50%;border:1px solid var(--border-glass,rgba(255,255,255,.2));background:var(--bg-glass,rgba(255,255,255,.08));color:inherit;cursor:pointer;font-size:1.05rem;display:flex;align-items:center;justify-content:center}.bgm-fav.on{color:#ff4d6d}.bgm-fav:active{transform:scale(.9)}' +
