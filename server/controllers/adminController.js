@@ -1,4 +1,5 @@
 const { getDb, getAuth } = require('../config/firebase');
+const { adsOf, cleanAds } = require('../services/adsService');
 const { invalidateUser } = require('../middleware/auth');
 const { logAction } = require('../services/auditService');
 const { getTodayJakarta, clearDefaultLimitCache } = require('../services/limitService');
@@ -457,6 +458,8 @@ async function getSystemSettings(req, res) {
       ...d,
       maintenance: d.maintenance === true,
       maintenanceMessage: d.maintenanceMessage || '',
+      adsEnabled: d.adsEnabled !== false,
+      ads: adsOf(d),
       genLock: d.genLock === true,
       genLockMessage: d.genLockMessage || '',
       defaultDailyLimit: d.defaultDailyLimit ?? d.dailyLimit ?? 20,
@@ -487,6 +490,8 @@ async function updateSystemSettings(req, res) {
   if (maintenanceMessage !== undefined) updates['system/maintenanceMessage'] = String(maintenanceMessage).substring(0, 300);
   // Lock create: hanya owner
   if (actor.role === 'owner') {
+    if (req.body.adsEnabled !== undefined) updates['system/adsEnabled'] = req.body.adsEnabled === true || req.body.adsEnabled === 'true';
+    if (req.body.ads !== undefined) updates['system/ads'] = cleanAds(req.body.ads);
     if (req.body.genLock !== undefined) updates['system/genLock'] = req.body.genLock === true || req.body.genLock === 'true';
     if (req.body.genLockMessage !== undefined) updates['system/genLockMessage'] = String(req.body.genLockMessage).substring(0, 300);
   }

@@ -6,6 +6,7 @@ const { readPlaylist } = require('../services/playlistService');
 const { readTicker } = require('../services/tickerService');
 const { streamSong } = require('../controllers/songController');
 const extras = require('../controllers/songExtrasController');
+const { adsOf } = require('../services/adsService');
 
 const DEFAULT_BACKSOUND_URL = 'https://u.pone.rs/lgqzjhof.mp3';
 
@@ -74,6 +75,8 @@ router.get('/status', async (req, res) => {
     data: {
       maintenance: sys.maintenance === true,
       maintenanceMessage: sys.maintenanceMessage || '',
+      adsEnabled: sys.adsEnabled !== false,
+      ads: sys.adsEnabled === false ? [] : adsOf(sys).filter((a) => a.enabled !== false).map((a) => ({ id: a.id, label: a.label, title: a.title, text: a.text, button: a.button, url: a.url })),
       genLock: sys.genLock === true,
       genLockMessage: sys.genLockMessage || '',
       appVersion: sys.appVersion || process.env.APP_VERSION || require('../../package.json').version,

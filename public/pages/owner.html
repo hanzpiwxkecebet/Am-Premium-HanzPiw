@@ -65,6 +65,10 @@
     .email-disabled { background: var(--text-error); }
     .code-wrap { font-family: var(--font-mono); font-size: 0.75rem; background: rgba(0,0,0,0.3); padding: 4px 8px; border-radius: var(--radius-sm); display: inline-block; }
     .btn-row { display: flex; gap: 4px; flex-wrap: wrap; }
+    .ads-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-bottom: 8px; border-radius: 12px; background: var(--bg-glass); border: 1px solid var(--border-glass); }
+    .ads-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .ads-line .ads-button { flex: 1 1 120px; min-width: 0; } .ads-line .ads-label { flex: 0 1 90px; min-width: 0; }
+    .ads-en { display: flex; align-items: center; gap: 4px; font-size: .8rem; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -380,6 +384,18 @@
         <div class="form-group">
           <label class="form-label">Pesan Maintenance</label>
           <input type="text" class="form-input" id="owner-maint-msg" placeholder="Sistem sedang dalam pemeliharaan">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Iklan Popup di Home (sekali sehari per user)</label>
+          <select class="form-input" id="owner-ads-on">
+            <option value="true">Aktif</option>
+            <option value="false">Nonaktif</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Daftar Iklan (maks 8, link harus https)</label>
+          <div id="owner-ads-list"></div>
+          <button type="button" class="btn btn-secondary btn-sm" id="owner-ads-add" style="margin-top:8px">Tambah iklan</button>
         </div>
         <div class="form-group">
           <label class="form-label">Lock Create (kunci menu Generator untuk semua user, owner tetap bisa)</label>
@@ -1005,6 +1021,37 @@
     });
 
     // ========== SYSTEM SETTINGS ==========
+    // Editor iklan popup
+    function renderAdsEditor(list) {
+      const box = document.getElementById('owner-ads-list'); box.textContent = '';
+      (list || []).forEach((a) => addAdRow(a));
+    }
+    function addAdRow(a) {
+      a = a || { id: '', label: 'IKLAN', title: '', text: '', button: 'BUKA', url: 'https://', enabled: true };
+      const box = document.getElementById('owner-ads-list');
+      if (box.children.length >= 8) { Toast.warning('Maksimal 8 iklan'); return; }
+      const row = document.createElement('div'); row.className = 'ads-row'; row.dataset.id = a.id || '';
+      const f = (cls, ph, val, max) => { const i = document.createElement('input'); i.className = 'form-input ' + cls; i.placeholder = ph; i.maxLength = max; i.value = val || ''; return i; };
+      row.appendChild(f('ads-title', 'Judul', a.title, 80));
+      const t = document.createElement('textarea'); t.className = 'form-input ads-text'; t.rows = 2; t.maxLength = 240; t.placeholder = 'Deskripsi'; t.value = a.text || ''; row.appendChild(t);
+      row.appendChild(f('ads-url', 'Link https://...', a.url, 500));
+      const line = document.createElement('div'); line.className = 'ads-line';
+      line.appendChild(f('ads-button', 'Tulisan tombol', a.button, 30));
+      line.appendChild(f('ads-label', 'Label', a.label, 14));
+      const en = document.createElement('label'); en.className = 'ads-en'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'ads-on'; cb.checked = a.enabled !== false; en.appendChild(cb); en.appendChild(document.createTextNode(' Aktif')); line.appendChild(en);
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-secondary btn-sm'; del.textContent = 'Hapus'; del.addEventListener('click', () => row.remove()); line.appendChild(del);
+      row.appendChild(line);
+      box.appendChild(row);
+    }
+    function collectAds() {
+      return Array.from(document.querySelectorAll('#owner-ads-list .ads-row')).map((r) => ({
+        id: r.dataset.id || '', title: r.querySelector('.ads-title').value.trim(), text: r.querySelector('.ads-text').value.trim(),
+        url: r.querySelector('.ads-url').value.trim(), button: r.querySelector('.ads-button').value.trim(), label: r.querySelector('.ads-label').value.trim(),
+        enabled: r.querySelector('.ads-on').checked,
+      }));
+    }
+    document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('owner-ads-add'); if (b) b.addEventListener('click', () => addAdRow()); });
+
     async function loadOwnerSystem() {
       try {
         const res = await AMApp.apiCall('GET', '/api/admin/system');
@@ -1012,6 +1059,8 @@
         document.getElementById('owner-maint').value = d.maintenance ? 'true' : 'false';
         document.getElementById('owner-maint-msg').value = d.maintenanceMessage || '';
         document.getElementById('owner-genlock').value = d.genLock ? 'true' : 'false';
+        document.getElementById('owner-ads-on').value = d.adsEnabled === false ? 'false' : 'true';
+        renderAdsEditor(d.ads || []);
         document.getElementById('owner-genlock-msg').value = d.genLockMessage || '';
         document.getElementById('owner-default-limit').value = d.defaultDailyLimit ?? 20;
         loadedDefaultLimit = Number(d.defaultDailyLimit ?? 20);
@@ -1345,6 +1394,8 @@
         await AMApp.apiCall('PUT', '/api/admin/system', {
           maintenance: document.getElementById('owner-maint').value === 'true',
           maintenanceMessage: document.getElementById('owner-maint-msg').value.trim(),
+          adsEnabled: document.getElementById('owner-ads-on').value === 'true',
+          ads: collectAds(),
           genLock: document.getElementById('owner-genlock').value === 'true',
           genLockMessage: document.getElementById('owner-genlock-msg').value.trim(),
           defaultDailyLimit: Number.isFinite(parseInt(document.getElementById('owner-default-limit').value)) ? parseInt(document.getElementById('owner-default-limit').value) : 10,
