@@ -203,8 +203,15 @@
     // ===== Bahasa, push, panduan, referral =====
     (function () {
       const $ = id => document.getElementById(id);
-      const sel = $('lang-select'); sel.value = (window.I18n && I18n.lang()) || 'id';
-      sel.addEventListener('change', () => I18n.set(sel.value));
+      const sel = $('lang-select');
+      const curLang = () => { try { return localStorage.getItem('am_lang') === 'en' ? 'en' : 'id'; } catch (e) { return 'id'; } };
+      sel.value = curLang();
+      sel.addEventListener('change', () => {
+        const v = sel.value === 'en' ? 'en' : 'id';
+        if (window.I18n) { I18n.set(v); return; }
+        try { localStorage.setItem('am_lang', v); } catch (e) { /* abaikan */ }
+        try { (window.top || window).location.reload(); } catch (e) { location.reload(); }
+      });
       $('onb-row').addEventListener('click', () => { const go = () => AMOnboarding.show(); if (window.AMOnboarding) go(); else { const sc = document.createElement('script'); sc.src = '/assets/js/onboarding.js?v=1'; sc.onload = go; document.head.appendChild(sc); } });
 
       async function paintPush() {
