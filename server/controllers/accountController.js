@@ -14,7 +14,10 @@ const ipHash = (req) => {
 };
 
 async function readBonus(db) {
-  const v = Number((await db.ref('system/referralBonus').once('value')).val());
+  const raw = (await db.ref('system/referralBonus').once('value')).val();
+  // Belum pernah diatur owner (null/kosong) = pakai bawaan 2. Angka 0 yang diatur owner = nonaktif.
+  if (raw === null || raw === undefined || raw === '') return 2;
+  const v = Number(raw);
   return Number.isFinite(v) ? Math.max(0, Math.min(20, Math.floor(v))) : 2;
 }
 

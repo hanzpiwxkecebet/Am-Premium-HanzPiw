@@ -425,7 +425,7 @@
     if (isDm() || S.target.room !== 'umum' || !p || (!p.text && !p.img && !p.st)) { box.classList.remove('show'); return; }
     box.classList.add('show');
     box.classList.toggle('staff', isStaff());
-    var who = $('chat-pin-who'); who.textContent = 'Pin dari ' + (p.name || 'admin') + ' ';
+    var who = $('chat-pin-who'); who.textContent = (window.I18n ? I18n.t('Pin dari ', 'Pinned by ') : 'Pin dari ') + (p.name || 'admin') + ' ';
     var bd = badgeEl(p.role); if (bd) who.appendChild(bd);
     var t = $('chat-pin-text');
     t.textContent = p.text || (p.st ? '[stiker]' : '[gambar]');
@@ -912,7 +912,7 @@
     $('chat-typing').style.display = S.dmPanel ? 'none' : '';
     if (isDm()) $('chat-dmhead-name').textContent = S.target.name || 'User';
     var pb = $('chat-poll-btn'); if (pb) pb.style.display = isOwner() && !isDm() ? '' : 'none';
-    $('chat-input').placeholder = isAdminUp() && !isDm() ? 'Ketik pesan... (/closegc, /opengc)' : 'Ketik pesan...';
+    $('chat-input').placeholder = isAdminUp() && !isDm() ? (window.I18n ? I18n.t('Ketik pesan... (/closegc, /opengc)', 'Type a message... (/closegc, /opengc)') : 'Ketik pesan... (/closegc, /opengc)') : (window.I18n ? I18n.t('Ketik pesan...', 'Type a message...') : 'Ketik pesan...');
   }
   async function switchTarget(t) {
     if (!t.dm && !S.dmPanel && !isDm() && S.target.room === t.room) return;

@@ -67,12 +67,56 @@
     'Beri reaksi': 'React', 'Terkirim': 'Sent', 'Hapus dari favorit': 'Remove from favorites', 'Tambah ke favorit': 'Add to favorites'
   };
   Object.keys(EXTRA).forEach(function (k) { EN[k] = EXTRA[k]; });
+  var MORE = {
+    'Aktif': 'Active', 'AKTIF': 'ACTIVE', 'Nonaktif': 'Inactive', 'Tidak Aktif': 'Inactive', 'Penting': 'Important',
+    'Gagal memuat': 'Failed to load', 'Tidak dapat diperiksa': 'Cannot be checked', 'Gagal memuat pengumuman': 'Failed to load announcements',
+    'Firebase SDK gagal dimuat. Periksa koneksi internet lalu refresh halaman.': 'Firebase SDK failed to load. Check your internet connection and refresh the page.',
+    'Generator Dikunci': 'Generator Locked', 'Fitur Generate sedang ditutup sementara.': 'The Generate feature is temporarily closed.', 'Silakan kembali lagi nanti.': 'Please come back later.',
+    'Fitur Generate sedang dikunci oleh owner. Silakan coba lagi nanti.': 'The Generate feature has been locked by the owner. Please try again later.', 'Kembali ke Home': 'Back to Home',
+    'Link verifikasi sudah dikirim. Buka email dan copy link verifikasinya.': 'Verification link sent. Open your email and copy the verification link.',
+    'Tunggu email verifikasi masuk, lalu salin link verifikasinya.': 'Wait for the verification email, then copy the verification link.',
+    'Email ini dikunci untukmu sampai kamu submit. Selesaikan dulu supaya bisa dipakai user lain.': 'This email is locked for you until you submit. Finish it so other users can use it.',
+    'Salin email': 'Copy email', 'Paste link verifikasi dari email...': 'Paste the verification link from your email...',
+    'Cari berdasarkan ID...': 'Search by ID...', 'Server sedang sibuk': 'Server is busy', 'Coba lagi': 'Try again',
+    'Galeri': 'Gallery', 'Kamera': 'Camera', 'Stiker': 'Stickers', 'Polling': 'Poll', 'Lampiran': 'Attach', 'Rekam suara': 'Record voice',
+    'Kembali': 'Back', 'Lepas pin': 'Unpin', 'Kembali ke daftar DM': 'Back to DM list', 'Batal teruskan lagu': 'Cancel sharing song', 'Batal balas': 'Cancel reply', 'Hapus gambar': 'Remove image', 'Batal rekam': 'Cancel recording',
+    'Ketik pesan... (/closegc, /opengc)': 'Type a message... (/closegc, /opengc)',
+    'Izin diblokir di pengaturan browser': 'Permission blocked in browser settings', 'Notifikasi tag & DM walau website ditutup': 'Tag & DM notifications even when the site is closed',
+    'Browser tidak mendukung': 'Browser not supported', 'Program referral sedang tidak aktif.': 'The referral program is currently inactive.', 'Gagal memuat referral.': 'Failed to load referral.',
+    'Kamu sudah memakai kode referral.': 'You have already used a referral code.', 'Kode referral tidak valid': 'Invalid referral code', 'Kode ini sudah mencapai batas referral': 'This code has reached its referral limit',
+    'Koneksi bermasalah. Coba refresh halaman.': 'Connection problem. Try refreshing the page.',
+    'Sedang Pemeliharaan': 'Under Maintenance', 'Mohon maaf atas ketidaknyamanan ini. Tim kami sedang bekerja keras untuk meningkatkan layanan.': 'Sorry for the inconvenience. Our team is working hard to improve the service.',
+    'Backsound gagal dimuat': 'Backsound failed to load', 'Ketuk untuk memutar backsound': 'Tap to play backsound', 'Matikan backsound': 'Turn off backsound', 'Nyalakan backsound': 'Turn on backsound', 'Buka playlist lagu': 'Open song playlist',
+    'Pin dari': 'Pinned by', 'PIN DARI': 'PINNED BY', 'Pengumuman': 'Announcements', 'PENGUMUMAN': 'ANNOUNCEMENTS',
+    'Perangkat ini sudah dipakai akun lain': 'This device is already used by another account', 'Memuat...': 'Loading...', 'Tidak ada data': 'No data', 'Belum ada riwayat': 'No history yet'
+  };
+  Object.keys(MORE).forEach(function (k) { EN[k] = MORE[k]; });
+  // Kalimat dengan angka/nama di dalamnya: [pola, pengganti]
+  var RULES = [
+    [/^(\d+) dipakai hari ini$/, '$1 used today'],
+    [/^Pin dari (.+)$/, 'Pinned by $1'],
+    [/^Teman yang sudah bergabung: (\d+) \/ (\d+)$/, 'Friends joined: $1 / $2'],
+    [/^Kamu dan temanmu masing-masing dapat \+(\d+) limit harian saat teman mendaftar lewat linkmu\.$/, 'You and your friend each get +$1 daily limit when they sign up through your link.'],
+    [/^Baterai (\d+)%(, sedang di-charge)?$/, function (m, p, c) { return 'Battery ' + p + '%' + (c ? ', charging' : ''); }],
+    [/^(\d+) online$/, '$1 online'],
+    [/^Sisa limit: (.+)$/, 'Remaining limit: $1']
+  ];
+  var ENL = {};
+  Object.keys(EN).forEach(function (k) { ENL[k.toLowerCase()] = EN[k]; });
   var EN_PH = { 'Ketik pesan...': 'Type a message...', 'Cari nama atau @username...': 'Search name or @username...', 'Pertanyaan': 'Question', 'Pilihan 1': 'Option 1', 'Pilihan 2': 'Option 2', 'Pilihan 3 (opsional)': 'Option 3 (optional)', 'Pilihan 4 (opsional)': 'Option 4 (optional)', 'email@contoh.com': 'email@example.com', 'Masukkan password': 'Enter password', 'username_kamu': 'your_username', 'Nama kamu': 'Your name', 'username_unik': 'unique_username', 'Min. 8 karakter': 'Min. 8 characters', 'Ulangi password': 'Repeat password', 'Punya kode teman? Masukkan username-nya': "Got a friend's code? Enter their username" };
 
+  function lookup(t) {
+    if (EN[t]) return EN[t];
+    for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(t)) return t.replace(RULES[i][0], RULES[i][1]);
+    var l = ENL[t.toLowerCase()];
+    if (l) return t === t.toUpperCase() ? l.toUpperCase() : l;
+    return null;
+  }
   function tr(text) {
     var t = text.trim();
-    if (!t || !EN[t]) return text;
-    return text.replace(t, EN[t]);
+    if (!t) return text;
+    var v = lookup(t);
+    return v ? text.replace(t, v) : text;
   }
   function walk(root) {
     if (lang !== 'en' || !root) return;
@@ -80,7 +124,7 @@
     while ((n = w.nextNode())) { var p = n.parentNode; if (p && /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) continue; if (n.nodeValue && n.nodeValue.trim()) list.push(n); }
     list.forEach(function (node) { var v = tr(node.nodeValue); if (v !== node.nodeValue) node.nodeValue = v; });
     if (root.querySelectorAll) root.querySelectorAll('[placeholder],[title],[aria-label]').forEach(function (e) {
-      ['placeholder', 'title', 'aria-label'].forEach(function (a) { var v = e.getAttribute(a); if (v && (EN_PH[v] || EN[v])) e.setAttribute(a, EN_PH[v] || EN[v]); });
+      ['placeholder', 'title', 'aria-label'].forEach(function (a) { var v = e.getAttribute(a); var r = v && (EN_PH[v] || lookup(v.trim())); if (r) e.setAttribute(a, r); });
     });
   }
   var pending = false;
@@ -89,7 +133,7 @@
     if (lang !== 'en') return;
     document.documentElement.lang = 'en';
     walk(document.body);
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true });
+    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder'] });
   }
   function set(l) {
     try { localStorage.setItem(KEY, l === 'en' ? 'en' : 'id'); } catch (e) { /* abaikan */ }
