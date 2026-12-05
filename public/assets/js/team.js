@@ -26,8 +26,18 @@
 
   function render(box, list) {
     box.textContent = '';
-    if (!list || !list.length) { box.hidden = true; return; }
     injectCss();
+    if (!list || !list.length) {
+      // Kosong: user biasa tidak melihat apa-apa; owner diberi petunjuk supaya tahu kenapa belum tampil
+      var me = window.Auth && window.Auth.userData;
+      if (me && me.role === 'owner') {
+        box.className = 'amt';
+        var hint = mk('div', 'amt-k', 'Tim AM Premium belum diisi (hanya owner yang melihat petunjuk ini). Isi di Panel Owner → tab Staff → "Tim yang Ditampilkan".');
+        hint.style.cssText = 'white-space:normal;padding:10px 14px;border:1px dashed rgba(255,255,255,.25);border-radius:12px';
+        box.appendChild(hint); box.hidden = false;
+      } else box.hidden = true;
+      return;
+    }
     box.className = 'amt';
     var h = mk('div', 'amt-h', 'Tim AM Premium'); box.appendChild(h);
     var row = mk('div', 'amt-row');
