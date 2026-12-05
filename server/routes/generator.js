@@ -18,7 +18,7 @@ async function checkMaintenance(req, res, next) {
     const snap = await getDb().ref('system/maintenance').once('value');
     maintenanceCache = { v: snap.val() === true, t: Date.now() };
   }
-  if (maintenanceCache.v === true) {
+  if (maintenanceCache.v === true && !(req.user && req.user.role === 'owner')) {
     return res.status(503).json({ success: false, message: 'Aplikasi sedang dalam maintenance' });
   }
   next();

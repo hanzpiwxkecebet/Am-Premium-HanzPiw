@@ -108,6 +108,8 @@
     </div>
 
     <!-- Step Indicator -->
+    <div id="team-strip" hidden></div>
+
     <div class="step-indicator" id="step-indicator">
       <div class="step-dot active" id="sdot-1">1</div>
       <div class="step-line" id="sline-1"></div>
@@ -233,6 +235,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
+  <script src="/assets/js/team.js?v=1"></script>
   <script>
     let currentMethod = 'custom';
     let currentRequestId = null;
@@ -361,6 +364,7 @@
       let user = null;
       try {
         user = await Auth.init({ waitProfile: false });
+        if (window.AMTeam) AMTeam.mount('team-strip');
       } catch (err) {
         console.error('[generator] Auth error:', err);
         Toast.error(err.message || 'Gagal terhubung. Coba refresh halaman.');

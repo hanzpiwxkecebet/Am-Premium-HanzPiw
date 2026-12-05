@@ -87,6 +87,7 @@
     'Koneksi bermasalah. Coba refresh halaman.': 'Connection problem. Try refreshing the page.',
     'Sedang Pemeliharaan': 'Under Maintenance', 'Mohon maaf atas ketidaknyamanan ini. Tim kami sedang bekerja keras untuk meningkatkan layanan.': 'Sorry for the inconvenience. Our team is working hard to improve the service.',
     'Backsound gagal dimuat': 'Backsound failed to load', 'Ketuk untuk memutar backsound': 'Tap to play backsound', 'Matikan backsound': 'Turn off backsound', 'Nyalakan backsound': 'Turn on backsound', 'Buka playlist lagu': 'Open song playlist',
+    'Tim AM Premium': 'AM Premium Team',
     'Pin dari': 'Pinned by', 'PIN DARI': 'PINNED BY', 'Pengumuman': 'Announcements', 'PENGUMUMAN': 'ANNOUNCEMENTS',
     'Perangkat ini sudah dipakai akun lain': 'This device is already used by another account', 'Memuat...': 'Loading...', 'Tidak ada data': 'No data', 'Belum ada riwayat': 'No history yet'
   };

@@ -81,5 +81,42 @@
 .rm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg-glass); border: 1px solid var(--border-glass); font-weight: 700; }
 .rm-hint { margin-top: 12px; font-size: .72rem; color: var(--text-muted); }
 
-/* Balasan asisten AI */
-.cm-bub.ai { border: 1px solid rgba(139, 92, 246, .45); box-shadow: 0 0 0 1px rgba(34, 211, 238, .12) inset; }
+/* Garis bubble per role: bergerak berjalan mengelilingi bubble (owner emas, admin merah, moderator biru, premium hijau, AI cyan-ungu) */
+@property --cm-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes cmSpin { to { --cm-a: 360deg; } }
+.cm-bub.r-owner { --rc1: #c9971c; --rc2: #fff3b0; --rcg: rgba(255, 205, 60, .28); }
+.cm-bub.r-admin { --rc1: #b3141b; --rc2: #ff7a7a; --rcg: rgba(255, 60, 60, .26); }
+.cm-bub.r-moderator { --rc1: #1d5fd6; --rc2: #9ccbff; --rcg: rgba(70, 140, 255, .24); }
+.cm-bub.r-premium { --rc1: #14a05a; --rc2: #98f2c0; --rcg: rgba(40, 200, 120, .22); }
+.cm-bub.r-ai { --rc1: #8b5cf6; --rc2: #22d3ee; --rcg: rgba(34, 211, 238, .22); }
+.cm-bub.r-owner, .cm-bub.r-admin, .cm-bub.r-moderator, .cm-bub.r-premium, .cm-bub.r-ai { position: relative; border-color: transparent; box-shadow: 0 0 12px -3px var(--rcg); }
+.cm-bub.r-owner:not(.sticker)::before, .cm-bub.r-admin:not(.sticker)::before, .cm-bub.r-moderator:not(.sticker)::before,
+.cm-bub.r-premium:not(.sticker)::before, .cm-bub.r-ai:not(.sticker)::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--cm-a), var(--rc1), var(--rc2) 12%, var(--rc1) 30%, var(--rc1) 62%, var(--rc2) 76%, var(--rc1) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
+  animation: cmSpin 3.4s linear infinite;
+}
+.cm-bub.sticker.r-owner, .cm-bub.sticker.r-admin, .cm-bub.sticker.r-moderator, .cm-bub.sticker.r-premium, .cm-bub.sticker.r-ai { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cm-bub.r-owner::before, .cm-bub.r-admin::before, .cm-bub.r-moderator::before, .cm-bub.r-premium::before, .cm-bub.r-ai::before { animation: none; }
+}
+
+/* Pin: penghitung 1/5 dan daftar pin */
+.chat-pin-who { justify-content: flex-start; }
+.chat-pin-wl { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.chat-pin-n { margin-left: auto; font-size: .68rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, .12); color: var(--text-secondary); letter-spacing: .3px; }
+.chat-pin.multi { border-style: dashed; }
+.pinsheet { position: fixed; inset: 0; z-index: 9000; background: rgba(0, 0, 0, .55); display: flex; align-items: flex-end; justify-content: center; }
+.pinsheet-panel { width: 100%; max-width: 560px; max-height: 70vh; overflow-y: auto; background: #14141b; color: #f2f2f7; border: 1px solid var(--border-glass); border-radius: 20px 20px 0 0; padding: 14px 14px 24px; box-shadow: 0 -10px 30px rgba(0, 0, 0, .5); }
+.pinsheet-row { background: rgba(255, 255, 255, .06); }
+.pinsheet .pinsheet-who { color: #9a9aab; }
+.pinsheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.pinsheet-title { font-weight: 800; font-size: .95rem; }
+.pinsheet-x { border: 0; background: none; color: var(--text-muted); font-size: 1.2rem; padding: 4px; cursor: pointer; }
+.pinsheet-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 8px; border-radius: 14px; border: 1px solid var(--border-glass); background: var(--bg-glass); cursor: pointer; }
+.pinsheet-body { flex: 1; min-width: 0; }
+.pinsheet-who { font-size: .68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); }
+.pinsheet-text { font-size: .88rem; font-weight: 600; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.pinsheet-del { flex: none; border: 1px solid rgba(255, 90, 90, .5); background: rgba(255, 90, 90, .12); color: #ff8a8a; border-radius: 999px; padding: 5px 12px; font-size: .75rem; font-weight: 700; cursor: pointer; }

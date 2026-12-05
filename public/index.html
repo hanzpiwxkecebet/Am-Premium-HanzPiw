@@ -150,9 +150,17 @@
           new Promise((resolve) => setTimeout(() => resolve(null), 1500)),
         ]);
         if (statusData && statusData.data && statusData.data.maintenance) {
-          setProgress(100, 'Redirect ke maintenance...');
-          setTimeout(() => { window.location.href = '/maintenance'; }, 300);
-          return;
+          // Owner boleh masuk walau maintenance. Role dibaca dari profil (tunggu maks. 4 detik bila belum ada).
+          let role = window.Auth && Auth.userData && Auth.userData.role;
+          if (!role && user && Auth.profilePromise) {
+            try { await Promise.race([Auth.profilePromise, new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* abaikan */ }
+            role = Auth.userData && Auth.userData.role;
+          }
+          if (role !== 'owner') {
+            setProgress(100, 'Redirect ke maintenance...');
+            setTimeout(() => { window.location.href = '/maintenance'; }, 300);
+            return;
+          }
         }
 
         setProgress(100, 'Selesai!');

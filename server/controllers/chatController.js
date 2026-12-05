@@ -269,9 +269,13 @@ async function deleteMessage(req, res) {
   if (m.img) updates[`chatMedia/${m.img}`] = null;
   if (m.voice) updates[`chatMedia/${m.voice}`] = null;
   if (m.poll) updates[`chat/polls/${id}`] = null;
-  if (!target.dm && target.room === 'umum') {
-    const pin = (await db.ref('chat/pin/msgId').once('value')).val();
-    if (pin === id) updates['chat/pin'] = null;
+  if (!target.dm) {
+    if (target.room === 'umum') {
+      const pin = (await db.ref('chat/pin/msgId').once('value')).val();
+      if (pin === id) updates['chat/pin'] = null;
+    }
+    const pv = (await db.ref(`chat/pins/${target.room}`).once('value')).val() || {};
+    Object.keys(pv).forEach((k) => { if (pv[k] && pv[k].msgId === id) updates[`chat/pins/${target.room}/${k}`] = null; });
   }
   await db.ref('/').update(updates);
   return res.json({ success: true });
@@ -347,14 +351,28 @@ async function readDm(req, res) {
   return res.json({ success: true });
 }
 
-// ─── Pin ─────────────────────────────────────────────────────
+// ─── Pin (maks. 5 per room) ──────────────────────────────────
+const MAX_PINS = 5;
+function pinList(val) {
+  return Object.keys(val || {}).map((k) => ({ id: k, ...val[k] })).filter((p) => p && (p.text || p.img || p.st)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+// Pin lama (satu pin global di chat/pin) dipindah menjadi pin pertama di room Umum
+async function migrateLegacyPin(db) {
+  const old = (await db.ref('chat/pin').once('value')).val();
+  if (!old) return;
+  const key = db.ref('chat/pins/umum').push().key;
+  await db.ref('/').update({ [`chat/pins/umum/${key}`]: old, 'chat/pin': null });
+}
 async function setPin(req, res) {
   const db = getDb();
+  const target = chat.parseTarget({ room: String((req.body && req.body.room) || 'umum') }, req.user.uid);
+  if (!target || target.dm) return fail(res, 400, 'Pin hanya untuk room');
+  const room = target.room;
   const ident = await getIdentity(db, req.user);
   const pin = { name: ident.name, role: req.user.role, ts: Date.now() };
   const id = req.body && req.body.id ? String(req.body.id).replace(/[.#$\[\]\/]/g, '') : '';
   if (id) {
-    const m = (await db.ref(`chat/messages/${id}`).once('value')).val();
+    const m = (await db.ref(`${mpath(target)}/${id}`).once('value')).val();
     if (!m) return fail(res, 404, 'Pesan tidak ditemukan');
     pin.msgId = id;
     pin.name = m.name; pin.role = m.role;
@@ -366,11 +384,36 @@ async function setPin(req, res) {
     if (!text) return fail(res, 400, 'Teks pin kosong');
     pin.text = text;
   }
-  await db.ref('chat/pin').set(pin);
-  return res.json({ success: true });
+  if (room === 'umum') await migrateLegacyPin(db);
+  const ref = db.ref(`chat/pins/${room}`);
+  const key = ref.push().key;
+  const tx = await ref.transaction((cur) => {
+    const c = cur || {}; const vals = Object.values(c);
+    if (vals.length >= MAX_PINS) return;
+    if (pin.msgId && vals.some((v) => v && v.msgId === pin.msgId)) return;
+    c[key] = pin; return c;
+  });
+  if (!tx.committed) {
+    const cur = Object.values(tx.snapshot.val() || {});
+    if (pin.msgId && cur.some((v) => v && v.msgId === pin.msgId)) return fail(res, 409, 'Pesan ini sudah dipin');
+    return fail(res, 409, `Maksimal ${MAX_PINS} pin di room ini. Lepas salah satu dulu.`);
+  }
+  return res.json({ success: true, data: { id: key } });
 }
 async function clearPin(req, res) {
-  await getDb().ref('chat/pin').set(null);
+  const db = getDb();
+  const q = Object.assign({}, req.query || {}, req.body && typeof req.body === 'object' ? req.body : {});
+  const id = String(q.id || '').replace(/[.#$\[\]\/]/g, '');
+  if (id === 'legacy') { await db.ref('chat/pin').set(null); return res.json({ success: true }); }
+  const target = chat.parseTarget({ room: String(q.room || 'umum') }, req.user.uid);
+  if (!target || target.dm) return fail(res, 400, 'Pin hanya untuk room');
+  if (q.all === '1' || q.all === true) {
+    await db.ref(`chat/pins/${target.room}`).set(null);
+    if (target.room === 'umum') await db.ref('chat/pin').set(null);
+    return res.json({ success: true });
+  }
+  if (!id) return fail(res, 400, 'ID pin kosong');
+  await db.ref(`chat/pins/${target.room}/${id}`).set(null);
   return res.json({ success: true });
 }
 
@@ -425,8 +468,8 @@ async function getState(req, res) {
   if (!target) return fail(res, 400, 'Tujuan chat tidak valid');
   let q = db.ref(mpath(target)).orderByChild('ts');
   q = since > 0 ? q.startAt(since + 1).limitToLast(100) : q.limitToLast(60);
-  const [msgs, pin, stk, pres, polls, typ, rds] = await Promise.all([
-    q.once('value'), db.ref('chat/pin').once('value'),
+  const [msgs, pinsSnap, stk, pres, polls, typ, rds] = await Promise.all([
+    q.once('value'), target.dm ? Promise.resolve(null) : db.ref(`chat/pins/${target.room}`).once('value'),
     since > 0 && req.query.stk !== '1' ? Promise.resolve(null) : db.ref('chat/stickers').once('value'),
     db.ref('chat/presence').once('value'),
     db.ref('chat/polls').once('value'),
@@ -435,6 +478,12 @@ async function getState(req, res) {
   ]);
   const messages = [];
   msgs.forEach((c) => { messages.push({ id: c.key, ...c.val() }); });
+  let pins = pinsSnap ? pinList(pinsSnap.val()) : [];
+  if (!target.dm && target.room === 'umum') {
+    const legacy = (await db.ref('chat/pin').once('value')).val();
+    if (legacy) pins = pins.concat([{ id: 'legacy', ...legacy }]).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  }
+  pins = pins.slice(0, MAX_PINS);
   let online = 0;
   const stale = [];
   pres.forEach((c) => {
@@ -443,7 +492,7 @@ async function getState(req, res) {
     else if (now - ts > 10 * 60 * 1000) stale.push(c.key);
   });
   stale.slice(0, 20).forEach((k) => db.ref(`chat/presence/${k}`).remove().catch(() => {}));
-  return res.json({ success: true, data: { rooms: roomList().filter((r) => r.custom).map((r) => ({ id: r.id, name: r.name })), closed: roomCache.closed, messages, pin: pin.val() || null, stickers: stk ? (stk.val() || {}) : undefined, polls: polls.val() || {}, typing: typ.val() || {}, reads: rds.val() || {}, online, now } });
+  return res.json({ success: true, data: { rooms: roomList().filter((r) => r.custom).map((r) => ({ id: r.id, name: r.name })), closed: roomCache.closed, messages, pins: pins, stickers: stk ? (stk.val() || {}) : undefined, polls: polls.val() || {}, typing: typ.val() || {}, reads: rds.val() || {}, online, now } });
 }
 
 // ─── Stiker (owner) ──────────────────────────────────────────

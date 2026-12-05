@@ -25,6 +25,7 @@ router.put('/fav-songs', verifyToken, extras.putFavSongs);
 const acct = require('../controllers/accountController');
 const acctLimit = dbRateLimit({ name: 'acct', windowMs: 60 * 1000, max: 12, key: (req) => req.user.uid, message: 'Terlalu cepat, coba lagi sebentar.' });
 router.post('/device', verifyToken, acctLimit, acct.postDevice);
+router.get('/team', verifyToken, require('../controllers/teamController').getTeam);
 router.get('/referral', verifyToken, acct.getReferral);
 router.post('/referral', verifyToken, dbRateLimit({ name: 'ref', windowMs: 10 * 60 * 1000, max: 6, key: (req) => req.user.uid, message: 'Terlalu banyak percobaan kode referral.' }), acct.applyReferral);
 router.get('/push-key', verifyToken, acct.getPushKey);

@@ -149,6 +149,15 @@
           <i class="ic ic-shield"></i> Kelola admin dan moderator. Owner tidak dapat diubah via panel ini — hanya via env <code>OWNER_UID</code>.
         </div>
       </div>
+      <div class="glass-card" id="team-card" style="margin-bottom:16px;padding:16px 20px">
+        <div class="section-title" style="margin-top:0">Tim yang Ditampilkan di Profile</div>
+        <div class="text-muted text-xs" style="margin-bottom:10px">Dilihat semua user di halaman Profile. Pilih akun, lalu tulis tugasnya (maks 40 huruf). Nama, role, dan foto mengikuti akun aslinya.</div>
+        <div id="team-rows" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-secondary" id="team-add" type="button" style="flex:1">+ Tambah Orang</button>
+          <button class="btn btn-primary" id="team-save" type="button" style="flex:1">Simpan Tim</button>
+        </div>
+      </div>
       <div class="table-tools">
         <input type="text" class="input-sm" id="staff-search" placeholder="Cari username/email..." style="flex:1">
       </div>
@@ -403,6 +412,8 @@
         <div class="form-group">
           <label class="form-label">Pesan Maintenance</label>
           <input type="text" class="form-input" id="owner-maint-msg" placeholder="Sistem sedang dalam pemeliharaan">
+          <button class="btn btn-secondary btn-full" id="owner-maint-preview" type="button" style="margin-top:8px">Preview Tampilan Maintenance</button>
+          <div class="text-muted text-xs" style="margin-top:4px">Melihat halaman maintenance dengan pesan di atas (belum perlu disimpan). Owner tetap bisa memakai website saat maintenance aktif.</div>
         </div>
         <div class="form-group">
           <label class="form-label">Iklan Popup di Home (sekali sehari per user)</label>
@@ -681,6 +692,33 @@
     }, 30000);
 
     // ========== STAFF ==========
+    // ===== Tim yang ditampilkan di Profile =====
+    let teamLoaded = false;
+    function teamRow(uid, task) {
+      const row = document.createElement('div'); row.className = 'team-row'; row.style.cssText = 'display:flex;gap:6px;align-items:center';
+      const sel = document.createElement('select'); sel.className = 'form-input'; sel.style.cssText = 'flex:1.2;min-width:0';
+      const staff = allUsers.filter(u => ['admin', 'moderator', 'owner'].includes(u.role));
+      const opts = staff.slice(); if (uid && !opts.some(u => u.uid === uid)) { const f = allUsers.find(u => u.uid === uid); opts.push(f || { uid, username: uid.substring(0, 8), role: '?' }); }
+      const ph = document.createElement('option'); ph.value = ''; ph.textContent = 'Pilih akun…'; sel.appendChild(ph);
+      opts.forEach(u => { const o = document.createElement('option'); o.value = u.uid; o.textContent = (u.name || u.username || u.uid) + ' (@' + (u.username || '-') + ', ' + u.role + ')'; sel.appendChild(o); });
+      sel.value = uid || '';
+      const inp = document.createElement('input'); inp.className = 'form-input'; inp.maxLength = 40; inp.placeholder = 'Tugas, mis. Helper'; inp.value = task || ''; inp.style.cssText = 'flex:1;min-width:0';
+      const del = document.createElement('button'); del.type = 'button'; del.className = 'action-btn'; del.textContent = 'Hapus'; del.addEventListener('click', () => row.remove());
+      row.append(sel, inp, del); return row;
+    }
+    async function loadTeam() {
+      try {
+        const d = (await AMApp.apiCall('GET', '/api/admin/team')).data;
+        const box = document.getElementById('team-rows'); box.textContent = '';
+        (d.members || []).forEach(m => box.appendChild(teamRow(m.uid, m.task)));
+        teamLoaded = true;
+      } catch (e) { Toast.error(e.message || 'Gagal memuat tim'); }
+    }
+    document.getElementById('team-add').addEventListener('click', () => { document.getElementById('team-rows').appendChild(teamRow('', '')); });
+    document.getElementById('team-save').addEventListener('click', async () => {
+      const members = Array.from(document.querySelectorAll('#team-rows .team-row')).map(r => ({ uid: r.querySelector('select').value, task: r.querySelector('input').value })).filter(m => m.uid);
+      try { await AMApp.apiCall('PUT', '/api/admin/team', { members }); Toast.success('Tim disimpan'); loadTeam(); } catch (e) { Toast.error(e.message); }
+    });
     function renderStaff(list) {
       const tbody = document.getElementById('staff-tbody');
       const staff = list.filter(u => ['admin','moderator','owner'].includes(u.role));
@@ -1071,6 +1109,11 @@
     }
     document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('owner-ads-add'); if (b) b.addEventListener('click', () => addAdRow()); });
 
+    document.getElementById('owner-maint-preview').addEventListener('click', () => {
+      const msg = document.getElementById('owner-maint-msg').value.trim();
+      const url = '/maintenance?preview=1' + (msg ? '&message=' + encodeURIComponent(msg) : '');
+      try { (window.top || window).location.href = url; } catch (e) { window.location.href = url; }
+    });
     async function loadOwnerSystem() {
       try {
         const res = await AMApp.apiCall('GET', '/api/admin/system');
@@ -1801,7 +1844,7 @@
       if (loaded.has(tab)) return;
       loaded.add(tab);
       if (tab === 'overview') loadOverview();
-      else if (tab === 'staff') { loadAllUsers(); }
+      else if (tab === 'staff') { loadAllUsers().then(loadTeam, loadTeam); }
       else if (tab === 'allusers') { if (!allUsers.length) loadAllUsers(); else filterAllUsers(); }
       else if (tab === 'redeem') loadCodes();
       else if (tab === 'emails') loadEmails();

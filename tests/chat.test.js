@@ -56,7 +56,7 @@ test('chat: pesan kosong, gambar milik orang lain, dan stiker yang tidak ada dit
 
 test('chat: hapus pesan — pemilik atau staff saja; media & pin ikut bersih', async () => {
   seed({
-    chat: { messages: { m1: { uid: 'u1', text: 'a', ts: 1, img: 'aaaaaaaaaaaaaaaa' }, m2: { uid: 'u1', text: 'b', ts: 2 } }, pin: { msgId: 'm1', text: 'a' } },
+    chat: { messages: { m1: { uid: 'u1', text: 'a', ts: 1, img: 'aaaaaaaaaaaaaaaa' }, m2: { uid: 'u1', text: 'b', ts: 2 } }, pin: { msgId: 'm1', text: 'a' }, pins: { umum: { p1: { msgId: 'm1', text: 'a', ts: 1 }, p2: { msgId: 'm2', text: 'b', ts: 2 } } } },
     chatMedia: { aaaaaaaaaaaaaaaa: { d: 'x' } },
   });
   assert.equal((await call(ctrl.deleteMessage, { user: user('u2'), params: { id: 'm2' } })).statusCode, 403);
@@ -64,20 +64,52 @@ test('chat: hapus pesan — pemilik atau staff saja; media & pin ikut bersih', a
   assert.equal((await call(ctrl.deleteMessage, { user: user('adm', 'admin'), params: { id: 'm1' } })).body.success, true);
   assert.equal(state.db.root.chat.messages.m1, undefined);
   assert.equal(state.db.root.chatMedia, undefined, 'gambar ikut terhapus');
-  assert.equal(state.db.root.chat.pin, undefined, 'pin ke pesan itu ikut lepas');
+  assert.equal(state.db.root.chat.pin, undefined, 'pin lama ke pesan itu ikut lepas');
+  assert.equal(state.db.root.chat.pins.umum.p1, undefined, 'pin baru ke pesan itu ikut lepas');
+  assert.ok(state.db.root.chat.pins.umum.p2, 'pin pesan lain tetap');
   assert.equal((await call(ctrl.deleteMessage, { user: user('u1'), params: { id: 'm2' } })).body.success, true, 'pemilik boleh');
 });
 
-test('chat: pin dari pesan (salin ringkas) atau teks bebas, lalu lepas', async () => {
+test('chat: pin dari pesan (salin ringkas) atau teks bebas, lalu lepas satu per satu', async () => {
   seed({ chat: { messages: { m1: { uid: 'u1', name: 'Hanz', role: 'owner', text: 'cpu 80% auto stop', ts: 1 } } } });
-  await call(ctrl.setPin, { user: user('adm', 'admin'), body: { id: 'm1' } });
-  assert.deepEqual({ ...state.db.root.chat.pin, ts: 0 }, { name: 'Hanz', role: 'owner', ts: 0, msgId: 'm1', text: 'cpu 80% auto stop' });
+  const r1 = await call(ctrl.setPin, { user: user('adm', 'admin'), body: { id: 'm1' } });
+  const k1 = r1.body.data.id;
+  assert.deepEqual({ ...state.db.root.chat.pins.umum[k1], ts: 0 }, { name: 'Hanz', role: 'owner', ts: 0, msgId: 'm1', text: 'cpu 80% auto stop' });
   assert.equal((await call(ctrl.setPin, { user: user('adm', 'admin'), body: { id: 'tidakada' } })).statusCode, 404);
-  await call(ctrl.setPin, { user: user('adm', 'admin'), body: { text: 'Server maintenance jam 2' } });
-  assert.equal(state.db.root.chat.pin.text, 'Server maintenance jam 2');
-  assert.equal(state.db.root.chat.pin.name, 'Admin');
-  await call(ctrl.clearPin, { user: user('adm', 'admin') });
-  assert.equal(state.db.root.chat.pin, undefined);
+  assert.equal((await call(ctrl.setPin, { user: user('adm', 'admin'), body: { id: 'm1' } })).statusCode, 409, 'pesan yang sama tidak bisa dipin dua kali');
+  const r2 = await call(ctrl.setPin, { user: user('adm', 'admin'), body: { text: 'Server maintenance jam 2' } });
+  const k2 = r2.body.data.id;
+  assert.equal(state.db.root.chat.pins.umum[k2].text, 'Server maintenance jam 2');
+  assert.equal(state.db.root.chat.pins.umum[k2].name, 'Admin');
+  assert.equal(Object.keys(state.db.root.chat.pins.umum).length, 2);
+  await call(ctrl.clearPin, { user: user('adm', 'admin'), query: { room: 'umum', id: k1 } });
+  assert.deepEqual(Object.keys(state.db.root.chat.pins.umum), [k2]);
+  await call(ctrl.clearPin, { user: user('adm', 'admin'), query: { room: 'umum', all: '1' } });
+  assert.equal(state.db.root.chat.pins, undefined);
+});
+
+test('chat: pin maksimal 5 per room (room lain punya jatah sendiri)', async () => {
+  seed({ chat: { messages: {} } });
+  for (let i = 1; i <= 5; i++) assert.equal((await call(ctrl.setPin, { user: user('adm', 'admin'), body: { text: 'pin ' + i } })).body.success, true);
+  const sixth = await call(ctrl.setPin, { user: user('adm', 'admin'), body: { text: 'pin 6' } });
+  assert.equal(sixth.statusCode, 409); assert.match(sixth.body.message, /Maksimal 5/);
+  assert.equal(Object.keys(state.db.root.chat.pins.umum).length, 5);
+  const other = await call(ctrl.setPin, { user: user('adm', 'admin'), body: { room: 'bantuan', text: 'pin bantuan' } });
+  assert.equal(other.body.success, true);
+  assert.equal(Object.keys(state.db.root.chat.pins.bantuan).length, 1);
+  assert.equal((await call(ctrl.setPin, { user: user('adm', 'admin'), body: { room: 'dm_x', text: 'x' } })).statusCode, 400, 'DM tidak bisa dipin');
+});
+
+test('chat: pin lama (satu pin global) dipindah ke Umum dan terhitung ke batas 5', async () => {
+  seed({ chat: { messages: {}, pin: { name: 'Admin', role: 'admin', text: 'pin lama', ts: 5 } } });
+  const st = await call(ctrl.getState, { user: user('u1'), query: { room: 'umum', since: '0' } });
+  assert.equal(st.body.data.pins.length, 1); assert.equal(st.body.data.pins[0].id, 'legacy'); assert.equal(st.body.data.pins[0].text, 'pin lama');
+  await call(ctrl.setPin, { user: user('adm', 'admin'), body: { text: 'pin baru' } });
+  assert.equal(state.db.root.chat.pin, undefined, 'pin lama dipindah');
+  const st2 = await call(ctrl.getState, { user: user('u1'), query: { room: 'umum', since: '0' } });
+  assert.deepEqual(st2.body.data.pins.map((p) => p.text), ['pin baru', 'pin lama']);
+  const st3 = await call(ctrl.getState, { user: user('u1'), query: { room: 'bantuan', since: '0' } });
+  assert.deepEqual(st3.body.data.pins, [], 'room lain tidak ikut');
 });
 
 test('chat: unggah gambar hanya JPG/PNG/WebP asli; hasilnya bisa disajikan dengan cache panjang', async () => {
@@ -170,7 +202,7 @@ test('chat: state (cadangan polling) memberi pesan baru, pin, stiker, dan hitung
   });
   const res = await call(ctrl.getState, { user: user('u1'), query: { ping: '1', since: '0' } });
   assert.equal(res.body.data.messages.length, 2);
-  assert.equal(res.body.data.pin.text, 'p');
+  assert.equal(res.body.data.pins[0].text, 'p');
   assert.ok(res.body.data.stickers.aaaaaaaaaaaaaaaa);
   assert.equal(res.body.data.online, 2, 'u1 baru ping + u2 aktif; u3 sudah lama');
 });

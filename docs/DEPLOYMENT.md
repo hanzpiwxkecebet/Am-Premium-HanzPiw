@@ -40,7 +40,7 @@ Di Vercel Dashboard → Project → **Settings** → **Environment Variables**:
 | `FIREBASE_PRIVATE_KEY` | private key (dengan `\n`) |
 | `FIREBASE_DATABASE_URL` | database URL |
 | `FIREBASE_API_KEY` | web config API key |
-| `FIREBASE_AUTH_DOMAIN` | auth domain |
+| `FIREBASE_AUTH_DOMAIN` | auth domain. Bawaan: `<project>.firebaseapp.com`. Agar layar "Login dengan Google" menampilkan domain situsmu (mis. `hanzpiw.vercel.app`), isi dengan domain situs lalu ikuti `docs/LOGIN-DOMAIN.md` (wajib dilakukan sebelum env diganti) |
 | `FIREBASE_STORAGE_BUCKET` | storage bucket |
 | `FIREBASE_MESSAGING_SENDER_ID` | messaging sender ID |
 | `FIREBASE_APP_ID` | app ID |

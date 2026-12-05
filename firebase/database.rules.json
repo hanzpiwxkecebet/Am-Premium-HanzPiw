@@ -163,6 +163,10 @@
         ".read": "auth !== null",
         ".write": false
       },
+      "pins": {
+        ".read": "auth !== null",
+        ".write": false
+      },
       "allMention": {
         ".read": "auth !== null",
         ".write": false

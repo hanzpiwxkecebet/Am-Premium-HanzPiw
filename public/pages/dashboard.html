@@ -130,6 +130,8 @@
     </div>
 
     <!-- Quick Actions -->
+    <div id="team-strip" hidden></div>
+
     <div class="section-title">Aksi Cepat</div>
     <div class="quick-actions">
       <a href="/generator" class="quick-btn">
@@ -229,6 +231,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
+  <script src="/assets/js/team.js?v=1"></script>
   <script>
     function goAdmin() {
       const role = Auth.userData && Auth.userData.role;
@@ -399,6 +402,7 @@
       try {
         // Jangan tunggu profil dari backend — halaman tampil dulu
         user = await Auth.init({ waitProfile: false });
+        if (window.AMTeam) AMTeam.mount('team-strip');
       } catch (err) {
         console.error('[Dashboard] Auth error:', err);
         $('user-name').textContent = 'Gagal memuat';

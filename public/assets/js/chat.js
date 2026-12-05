@@ -11,7 +11,7 @@
   var S = {
     rooms: [], closed: {},
     uid: '', role: 'user', name: '', username: '',
-    msgs: [], byId: {}, stickers: {}, pin: null,
+    msgs: [], byId: {}, stickers: {}, pinsRoom: [], legacyPin: null, pinIdx: 0, pinTimer: 0, pinSheet: false,
     reply: null, img: null, sending: false,
     mode: 'init', db: null, lastTs: 0, hasMore: false, ready: false, newCount: 0,
     unsub: [], msgUnsub: [], polls: {}, target: { room: 'umum' }, dms: {}, ai: { on: false, rooms: [] },
@@ -104,6 +104,8 @@
   }
 
   // ─── Render pesan ─────────────────────────────────────────
+  // Kelas garis bubble berjalan per role (CSS: .cm-bub.r-<role>)
+  function roleCls(role) { return { owner: 1, admin: 1, moderator: 1, premium: 1, ai: 1 }[role] ? ' r-' + role : ''; }
   function badgeEl(role, label) {
     if (role === 'ai') return el('span', 'badge badge-ai', label || 'AI');
     if (!LABELS[role]) return null;
@@ -294,7 +296,7 @@
     if (!mine) row.appendChild(avatarEl(m.uid, m.name));
     var col = el('div', 'cm-col');
     var onlySticker = !!m.st && !m.text;
-    var bub = el('div', 'cm-bub' + (m.role === 'ai' ? ' ai' : '') + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
+    var bub = el('div', 'cm-bub' + roleCls(m.role) + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
 
     if (!mine) {
       var head = el('div', 'cm-head');
@@ -421,15 +423,75 @@
   }
 
   // ─── Pin ──────────────────────────────────────────────────
+  var MAX_PINS = 5;
+  function pinArr(v) {
+    return Object.keys(v || {}).map(function (k) { var o = v[k] || {}; o.id = k; return o; }).filter(function (p) { return p.text || p.img || p.st; });
+  }
+  // Pin room saat ini (terbaru dulu). Pin lama versi satu-pin ikut tampil di Umum sampai dilepas/dipindah server.
+  function pinList() {
+    if (isDm()) return [];
+    var a = (S.pinsRoom || []).slice(), l = S.legacyPin;
+    if (S.target.room === 'umum' && l && (l.text || l.img || l.st) && !a.some(function (x) { return x.id === 'legacy'; })) { l = Object.assign({}, l); l.id = 'legacy'; a.push(l); }
+    a.sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
+    return a.slice(0, MAX_PINS);
+  }
+  function pinWho(p, withCount, n) {
+    var who = el('span', 'chat-pin-wl'); who.textContent = (window.I18n ? I18n.t('Pin dari ', 'Pinned by ') : 'Pin dari ') + (p.name || 'admin') + ' ';
+    var bd = badgeEl(p.role, p.badge); if (bd) who.appendChild(bd);
+    return who;
+  }
+  function stopPinRot() { if (S.pinTimer) { clearInterval(S.pinTimer); S.pinTimer = 0; } }
+  function startPinRot() {
+    if (S.pinTimer) return;
+    S.pinTimer = setInterval(function () {
+      if (S.pinSheet || document.hidden) return;
+      var l = pinList(); if (l.length < 2) return;
+      S.pinIdx = (S.pinIdx + 1) % l.length; renderPin();
+    }, 5000);
+  }
   function renderPin() {
-    var box = $('chat-pin'), p = S.pin;
-    if (isDm() || S.target.room !== 'umum' || !p || (!p.text && !p.img && !p.st)) { box.classList.remove('show'); return; }
+    var box = $('chat-pin'), list = pinList();
+    if (!list.length) { box.classList.remove('show'); stopPinRot(); closePinList(); return; }
+    if (S.pinIdx >= list.length || S.pinIdx < 0) S.pinIdx = 0;
+    var p = list[S.pinIdx];
     box.classList.add('show');
     box.classList.toggle('staff', isStaff());
-    var who = $('chat-pin-who'); who.textContent = (window.I18n ? I18n.t('Pin dari ', 'Pinned by ') : 'Pin dari ') + (p.name || 'admin') + ' ';
-    var bd = badgeEl(p.role); if (bd) who.appendChild(bd);
+    box.classList.toggle('multi', list.length > 1);
+    var who = $('chat-pin-who'); who.textContent = '';
+    who.appendChild(pinWho(p));
+    if (list.length > 1) who.appendChild(el('span', 'chat-pin-n', (S.pinIdx + 1) + '/' + list.length));
     var t = $('chat-pin-text');
     t.textContent = p.text || (p.st ? '[stiker]' : '[gambar]');
+    if (list.length > 1) startPinRot(); else stopPinRot();
+    if (S.pinSheet) openPinList();
+  }
+  function closePinList() { var o = $('chat-pinsheet'); if (o) o.remove(); S.pinSheet = false; document.documentElement.classList.remove('sheet-open'); }
+  function openPinList() {
+    var list = pinList(); if (!list.length) { closePinList(); return; }
+    var old = $('chat-pinsheet'); if (old) old.remove();
+    S.pinSheet = true; document.documentElement.classList.add('sheet-open');
+    var ov = el('div', 'pinsheet'); ov.id = 'chat-pinsheet';
+    var panel = el('div', 'pinsheet-panel');
+    var head = el('div', 'pinsheet-head');
+    head.appendChild(el('span', 'pinsheet-title', (window.I18n ? I18n.t('Pesan Dipin', 'Pinned Messages') : 'Pesan Dipin') + ' (' + list.length + '/' + MAX_PINS + ')'));
+    var x = el('button', 'pinsheet-x'); x.type = 'button'; x.setAttribute('aria-label', 'Tutup'); x.appendChild(icon('x')); x.addEventListener('click', closePinList); head.appendChild(x);
+    panel.appendChild(head);
+    list.forEach(function (p) {
+      var row = el('div', 'pinsheet-row'), body = el('div', 'pinsheet-body');
+      body.appendChild(el('div', 'pinsheet-who')).appendChild(pinWho(p));
+      body.appendChild(el('div', 'pinsheet-text', p.text || (p.st ? '[stiker]' : '[gambar]')));
+      row.appendChild(body);
+      row.addEventListener('click', function () { closePinList(); if (p.msgId) jumpTo(p.msgId); });
+      if (isStaff()) {
+        var del = el('button', 'pinsheet-del', window.I18n ? I18n.t('Lepas', 'Unpin') : 'Lepas'); del.type = 'button';
+        del.addEventListener('click', function (e) { e.stopPropagation(); unpin(p.id); });
+        row.appendChild(del);
+      }
+      panel.appendChild(row);
+    });
+    ov.appendChild(panel);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closePinList(); });
+    document.body.appendChild(ov);
   }
 
   // ─── Stiker ───────────────────────────────────────────────
@@ -682,11 +744,12 @@
     finally { setSending(false); }
   }
   async function pinMsg(m) {
-    try { await AMApp.apiCall('POST', '/api/chat/pin', { id: m.id }); Toast.success('Pesan dipin'); if (S.mode === 'poll') pollOnce(); }
+    try { await AMApp.apiCall('POST', '/api/chat/pin', { id: m.id, room: S.target.room }); Toast.success('Pesan dipin'); if (S.mode === 'poll') pollOnce(); }
     catch (e) { Toast.error(e.message); }
   }
-  async function unpin() {
-    try { await AMApp.apiCall('DELETE', '/api/chat/pin'); if (S.mode === 'poll') pollOnce(); } catch (e) { Toast.error(e.message); }
+  async function unpin(id) {
+    if (!id) return;
+    try { await AMApp.apiCall('DELETE', '/api/chat/pin?room=' + encodeURIComponent(S.target.room) + '&id=' + encodeURIComponent(id)); if (S.mode === 'poll') pollOnce(); } catch (e) { Toast.error(e.message); }
   }
   function delMsg(m) {
     Utils.createModal('Hapus pesan?', '<div class="text-secondary" style="font-size:.9rem">Pesan ini akan dihapus untuk semua orang.</div>', [
@@ -740,7 +803,7 @@
     S.unsub.push(function () { rlRef.off(); clRef.off(); });
 
     var pinRef = db.ref('chat/pin');
-    pinRef.on('value', function (snap) { S.pin = snap.val(); renderPin(); });
+    pinRef.on('value', function (snap) { S.legacyPin = snap.val(); renderPin(); });
     S.unsub.push(function () { pinRef.off(); });
 
     // Online: setiap user yang membuka chat menulis status miliknya; hilang otomatis saat koneksi putus
@@ -768,6 +831,11 @@
     q.on('child_changed', function (snap) { var v = snap.val() || {}; v.id = snap.key; updateMsg(v); });
     q.on('child_removed', function (snap) { removeMsg(snap.key); });
     S.msgUnsub.push(function () { q.off(); });
+    if (!isDm()) {
+      var prRef = db.ref('chat/pins/' + S.target.room);
+      prRef.on('value', function (snap) { S.pinsRoom = pinArr(snap.val()); renderPin(); });
+      S.msgUnsub.push(function () { prRef.off(); });
+    } else { S.pinsRoom = []; renderPin(); }
     await q.once('value');                        // semua pesan awal sudah masuk
     S.hasMore = got >= INITIAL;
     finishInitial();
@@ -929,13 +997,14 @@
     S.dmPanel = false; $('chat-dmpanel').classList.remove('show'); $('chat-listwrap').style.display = '';
     S.target = t;
     S.msgs = []; S.byId = {}; S.lastTs = 0; S.ready = false; S.hasMore = false; S.newCount = 0; hideNew(); clearReply();
+    S.pinsRoom = []; S.pinIdx = 0; closePinList();
     list.textContent = ''; list.appendChild(el('div', 'chat-empty', 'Memuat...'));
     paintTabs(); renderPin();
     try {
       if (S.mode === 'realtime') await subscribeMessages();
       else {
         var r = await AMApp.apiCall('GET', '/api/chat/state?ping=1&' + tquery() + '&since=0');
-        var d = r.data || {}; (d.messages || []).forEach(addMsg); S.polls = d.polls || S.polls; finishInitial();
+        var d = r.data || {}; (d.messages || []).forEach(addMsg); S.polls = d.polls || S.polls; S.pinsRoom = d.pins || []; S.legacyPin = null; renderPin(); finishInitial();
       }
       scrollBottom();
     } catch (e) { Toast.error('Gagal membuka chat'); }
@@ -1006,7 +1075,7 @@
       var d = r.data || {};
       if (d.stickers) S.stickers = d.stickers;
       (d.messages || []).forEach(addMsg);
-      S.pin = d.pin || null; renderPin();
+      S.pinsRoom = d.pins || []; S.legacyPin = null; renderPin();
       if (d.rooms) setRoomState(d.rooms, d.closed);
       if (d.polls) { S.polls = d.polls; repaintPolls(); }
       if (d.typing) { TY.others = d.typing; paintTyping(); }
@@ -1021,7 +1090,7 @@
     var d = r.data || {};
     S.stickers = d.stickers || {};
     (d.messages || []).forEach(addMsg);
-    S.pin = d.pin || null; renderPin();
+    S.pinsRoom = d.pins || []; S.legacyPin = null; renderPin();
     setRoomState(d.rooms || [], d.closed || {});
     S.polls = d.polls || {};
     TY.others = d.typing || {}; RD.reads = d.reads || {};
@@ -1154,8 +1223,8 @@
     $('chat-back').addEventListener('click', function () { if (history.length > 1 && document.referrer) history.back(); else location.href = '/dashboard'; });
     $('chat-reply-x').addEventListener('click', clearReply);
     $('chat-prev-x').addEventListener('click', function () { setImage(null); });
-    $('chat-pin-x').addEventListener('click', function (e) { e.stopPropagation(); unpin(); });
-    $('chat-pin').addEventListener('click', function () { if (S.pin && S.pin.msgId) jumpTo(S.pin.msgId); });
+    $('chat-pin-x').addEventListener('click', function (e) { e.stopPropagation(); var l = pinList(), p = l[S.pinIdx] || l[0]; if (p) unpin(p.id); });
+    $('chat-pin').addEventListener('click', function () { var l = pinList(); if (l.length > 1) openPinList(); else if (l[0] && l[0].msgId) jumpTo(l[0].msgId); });
     $('chat-new').addEventListener('click', function () { scrollBottom(); hideNew(); });
     window.addEventListener('pagehide', function () { S.unsub.forEach(function (f) { try { f(); } catch (e) { /* abaikan */ } }); });
   }

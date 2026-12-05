@@ -49,12 +49,48 @@ const Nav = {
     this.render(this.activeId);
   },
 
+  /**
+   * Saat maintenance aktif: user biasa yang sedang membuka aplikasi dialihkan ke halaman maintenance
+   * (dicek tiap 30 detik). Owner tidak pernah dialihkan; ia hanya mendapat pemberitahuan sekali per sesi.
+   */
+  guardMaintenance() {
+    if (window.__maintGuard) return;
+    window.__maintGuard = true;
+    const roleNow = async () => {
+      let role = window.Auth && Auth.userData && Auth.userData.role;
+      if (!role && window.Auth && Auth.profilePromise) {
+        try { await Promise.race([Auth.profilePromise, new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* abaikan */ }
+        role = Auth.userData && Auth.userData.role;
+      }
+      return role || '';
+    };
+    const check = async () => {
+      if (document.hidden) return;
+      try {
+        const j = await (await fetch('/api/public/status')).json();
+        if (!(j && j.data && j.data.maintenance)) return;
+        const role = await roleNow();
+        if (!role) return;                       // belum login / profil belum ada: jangan dialihkan
+        if (role === 'owner') {
+          let seen = false;
+          try { seen = sessionStorage.getItem('am_maint_owner') === '1'; sessionStorage.setItem('am_maint_owner', '1'); } catch (e) { /* abaikan */ }
+          if (!seen && window.Toast) Toast.info('Mode maintenance sedang aktif. Hanya kamu (owner) yang bisa masuk.');
+          return;
+        }
+        (window.top || window).location.href = '/maintenance';
+      } catch (e) { /* jaringan bermasalah: abaikan */ }
+    };
+    setTimeout(check, 2500);
+    setInterval(check, 30000);
+  },
+
   init(activeId) {
     this.activeId = activeId;
     this.render(activeId);
+    this.guardMaintenance();
     // Bahasa (English), sidik perangkat/referral/push, dan panduan user baru
     const load = (src, cb) => { const sc = document.createElement('script'); sc.src = src; if (cb) sc.onload = cb; document.head.appendChild(sc); };
-    if (!window.I18n) load('/assets/js/i18n.js?v=2');
+    if (!window.I18n) load('/assets/js/i18n.js?v=3');
     if (!window.AMAccount) load('/assets/js/account-sync.js?v=1', () => { try { window.AMAccount.start(); } catch (e) { /* abaikan */ } });
     if (activeId === 'home' && !window.AMOnboarding) load('/assets/js/onboarding.js?v=1', () => { try { window.AMOnboarding.maybeShow(); } catch (e) { /* abaikan */ } });
     // Notifikasi tag Global Chat di semua menu selain Chat
