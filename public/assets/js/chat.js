@@ -14,7 +14,7 @@
     msgs: [], byId: {}, stickers: {}, pin: null,
     reply: null, img: null, sending: false,
     mode: 'init', db: null, lastTs: 0, hasMore: false, ready: false, newCount: 0,
-    unsub: [], msgUnsub: [], polls: {}, target: { room: 'umum' }, dms: {},
+    unsub: [], msgUnsub: [], polls: {}, target: { room: 'umum' }, dms: {}, ai: { on: false, rooms: [] },
   };
   var list, input;
 
@@ -104,7 +104,8 @@
   }
 
   // ─── Render pesan ─────────────────────────────────────────
-  function badgeEl(role) {
+  function badgeEl(role, label) {
+    if (role === 'ai') return el('span', 'badge badge-ai', label || 'AI');
     if (!LABELS[role]) return null;
     return el('span', 'badge ' + Auth.getRoleBadgeClass(role), LABELS[role]);
   }
@@ -293,7 +294,7 @@
     if (!mine) row.appendChild(avatarEl(m.uid, m.name));
     var col = el('div', 'cm-col');
     var onlySticker = !!m.st && !m.text;
-    var bub = el('div', 'cm-bub' + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
+    var bub = el('div', 'cm-bub' + (m.role === 'ai' ? ' ai' : '') + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
 
     if (!mine) {
       var head = el('div', 'cm-head');
@@ -301,7 +302,7 @@
       nm.title = m.username ? 'Sebut @' + m.username : '';
       nm.addEventListener('click', function () { if (m.username) insertMention(m.username); });
       head.appendChild(nm);
-      var bd = badgeEl(m.role); if (bd) head.appendChild(bd);
+      var bd = badgeEl(m.role, m.badge); if (bd) head.appendChild(bd);
       bub.appendChild(head);
     } else {
       // Pesan sendiri: tampilkan role-mu juga
@@ -653,11 +654,20 @@
         return;
       }
       noteTyping(false);
+      var hadImg = !!S.img;
       input.value = ''; grow(); closeMention(); clearReply(); setImage(null); toggleStickers(false); clearShare();
       S.stick = true;
+      if (!hadImg && text) askAssistant(pr && pr.data && pr.data.id);
       if (S.mode === 'poll') pollOnce();
     } catch (e) { Toast.error(e.message || 'Gagal mengirim'); }
     finally { setSending(false); }
+  }
+  // Asisten AI: server yang memutuskan perlu membalas atau tidak (mention, balasan ke asisten, atau pertanyaan).
+  // Tidak ditunggu: balasannya muncul sendiri lewat realtime/polling seperti pesan user lain.
+  function askAssistant(id) {
+    var a = S.ai;
+    if (!a || !a.on || isDm() || !id || !a.rooms || a.rooms.indexOf(S.target.room) < 0) return;
+    AMApp.apiCall('POST', '/api/chat/ai', { room: S.target.room, id: id }).then(function () { if (S.mode === 'poll') setTimeout(pollOnce, 600); }).catch(function () { /* diam */ });
   }
   async function sendSticker(id) {
     if (S.sending) return;
@@ -1169,6 +1179,7 @@
     if (prof.photoURL && /^data:image\//.test(prof.photoURL)) avaCache[S.uid] = prof.photoURL;
 
     bind(); bindTabs();
+    AMApp.apiCall('GET', '/api/chat/ai').then(function (r) { if (r && r.data) S.ai = r.data; }).catch(function () { /* asisten tidak aktif */ });
     $('chat-song-x').addEventListener('click', clearShare);
     checkShare(); watchBacksound();
     clearMyMentions();

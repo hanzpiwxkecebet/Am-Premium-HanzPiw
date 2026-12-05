@@ -80,3 +80,6 @@
 .rm-list { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
 .rm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--bg-glass); border: 1px solid var(--border-glass); font-weight: 700; }
 .rm-hint { margin-top: 12px; font-size: .72rem; color: var(--text-muted); }
+
+/* Balasan asisten AI */
+.cm-bub.ai { border: 1px solid rgba(139, 92, 246, .45); box-shadow: 0 0 0 1px rgba(34, 211, 238, .12) inset; }

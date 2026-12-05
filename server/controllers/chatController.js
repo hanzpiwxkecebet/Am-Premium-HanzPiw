@@ -403,6 +403,7 @@ async function getAvatars(req, res) {
   const db = getDb();
   const out = {};
   await Promise.all(uids.map(async (uid) => {
+    if (uid === require('../services/aiService').AI_UID) { out[uid] = await require('./aiController').avatarUrl(db); return; }
     const v = (await db.ref(`userThumbs/${uid}`).once('value')).val();
     out[uid] = typeof v === 'string' && /^data:image\//.test(v) ? v : '';
   }));

@@ -4,6 +4,7 @@ const { verifyToken, requireMinRole } = require('../middleware/auth');
 const { dbRateLimit } = require('../middleware/dbRateLimit');
 const { chatReadLimiter } = require('../middleware/rateLimiter');
 const ctrl = require('../controllers/chatController');
+const aiCtrl = require('../controllers/aiController');
 
 const uid = (req) => req.user.uid;
 const sendLimit = dbRateLimit({ name: 'chat-send', windowMs: 20 * 1000, max: 8, key: uid, message: 'Pelan-pelan, kamu mengirim terlalu cepat.' });
@@ -24,6 +25,8 @@ router.get('/members', verifyToken, chatReadLimiter, ctrl.getMembers);
 router.get('/mentions', verifyToken, chatReadLimiter, ctrl.getMentions);
 router.post('/mentions/clear', verifyToken, chatReadLimiter, ctrl.clearMentions);
 router.post('/send', verifyToken, sendLimit, ctrl.sendMessage);
+router.get('/ai', verifyToken, chatReadLimiter, aiCtrl.getAi);
+router.post('/ai', verifyToken, dbRateLimit({ name: 'chat-ai', windowMs: 60 * 1000, max: 8, key: uid, message: 'Terlalu cepat.' }), aiCtrl.askAi);
 router.post('/upload', verifyToken, uploadLimit, ctrl.uploadImage);
 router.post('/voice', verifyToken, uploadLimit, ctrl.uploadVoice);
 router.post('/poll', ...owner, ctrl.createPoll);

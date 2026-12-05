@@ -48,6 +48,8 @@ Di Vercel Dashboard → Project → **Settings** → **Environment Variables**:
 | `JWT_SECRET` | random string 32+ karakter |
 | `API_BASE_URL` | `https://ellreyxml.web.id/alight-motion` |
 | `CRON_SECRET` | string acak panjang (untuk Vercel Cron `/api/cron/cleanup`) |
+| `GEMINI_API_KEY` | (opsional, untuk Asisten AI di Global Chat) API key dari Google AI Studio. Tanpa ini asisten tidak aktif |
+| `GEMINI_MODEL` | (opsional) nama model Gemini; kosong = `gemini-3.5-flash-lite`. Bisa juga diatur di Panel Owner |
 | `EMAIL_LOCK_TTL_MIN` | opsional, default `30` (menit sebelum kunci email yang tidak diselesaikan dilepas) |
 | `TZ` | `Asia/Jakarta` |
 

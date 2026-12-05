@@ -18,6 +18,12 @@ function providerFromDecoded(decoded) {
 }
 
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const { RESERVED_USERNAMES } = require('../services/aiService');
+// Nama asisten AI (bawaan + yang diatur owner) tidak boleh dipakai user biasa
+async function isReservedUsername(db, name) {
+  if (RESERVED_USERNAMES.includes(name)) return true;
+  try { return (await db.ref('system/ai/username').once('value')).val() === name; } catch (e) { return false; }
+}
 const USERNAME_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // ganti username maksimal 1x per 7 hari
 const LOGIN_METHODS = ['google', 'email', 'username'];
 
@@ -89,6 +95,10 @@ async function registerUser(req, res) {
 
   const db = getDb();
 
+  if (await isReservedUsername(db, usernameClean)) {
+    return res.status(409).json({ success: false, message: 'Username itu dicadangkan sistem. Pilih yang lain.' });
+  }
+
   // Check username uniqueness (boleh kalau milik uid ini sendiri)
   const usernameSnap = await db.ref(`usernames/${usernameClean}`).once('value');
   if (usernameSnap.exists() && usernameSnap.val().uid !== uid) {
@@ -121,6 +131,7 @@ async function checkUsernameAvailable(req, res) {
   if (!USERNAME_RE.test(usernameClean)) {
     return res.status(400).json({ success: false, message: 'Username harus 3-20 karakter (huruf, angka, underscore)' });
   }
+  if (await isReservedUsername(getDb(), usernameClean)) return res.json({ success: true, available: false });
   const snap = await getDb().ref(`usernames/${usernameClean}`).once('value');
   return res.json({ success: true, available: !snap.exists() });
 }
@@ -299,6 +310,9 @@ async function updateUsername(req, res) {
 
   if (user.username === next) {
     return res.status(400).json({ success: false, message: 'Itu sudah username kamu sekarang' });
+  }
+  if (user.role !== 'owner' && await isReservedUsername(db, next)) {
+    return res.status(409).json({ success: false, message: 'Username itu dicadangkan sistem. Pilih yang lain.' });
   }
 
   // Owner tidak dikenai cooldown

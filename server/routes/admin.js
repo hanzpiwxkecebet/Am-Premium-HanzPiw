@@ -71,6 +71,8 @@ router.post('/ops/revenue', ...isOwner, ops.addRevenue);
 router.get('/ops/revenue', ...isOwner, ops.revenueLog);
 router.get('/lyrics/search', ...isOwner, extras.searchLyrics);
 router.put('/ops/referral', ...isOwner, ops.putReferralBonus);
+router.get('/ai', ...isOwner, require('../controllers/aiController').adminGet);
+router.put('/ai', ...isOwner, require('../controllers/aiController').adminPut);
 router.post('/songs/start', ...isOwner, songs.startUpload);
 router.post('/songs/chunk', ...isOwner, songs.uploadChunk);
 router.post('/songs/finish', ...isOwner, songs.finishUpload);

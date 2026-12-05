@@ -78,18 +78,21 @@ class FakeDb {
           for (const [k, v] of Object.entries(base)) if (v && v[child] === val) out[k] = v;
           return new Snap(segs(p).pop(), out);
         } }),
-        endAt: (val) => ({ once: async () => {
-          const base = db._get(p) || {}; const out = {};
-          for (const [k, v] of Object.entries(base)) if (v && v[child] <= val) out[k] = v;
-          return new Snap(segs(p).pop(), out);
-        } }),
+        endAt: (val) => {
+          const run = async (n) => {
+            const base = db._get(p) || {}; const out = {};
+            Object.entries(base).filter(([, v]) => v && v[child] <= val).sort((x, y) => (x[1][child] || 0) - (y[1][child] || 0)).slice(n ? -n : 0).forEach(([k, v]) => { out[k] = v; });
+            return new Snap(segs(p).pop(), out);
+          };
+          return { once: () => run(0), limitToLast: (n) => ({ once: () => run(n) }) };
+        },
       }),
     };
   }
 }
 
 /** Pasang stub untuk modul eksternal & config/firebase. Panggil sekali di awal file test. */
-function install({ db, axiosGet } = {}) {
+function install({ db, axiosGet, axiosPost } = {}) {
   const state = { db: db || new FakeDb(), axiosCalls: [] };
   const origLoad = Module._load;
   Module._load = function (request, parent, isMain) {
@@ -97,7 +100,7 @@ function install({ db, axiosGet } = {}) {
     if (request === 'axios') {
       return {
         get: async (url, opts) => { state.axiosCalls.push({ url, opts }); return axiosGet ? axiosGet(url, opts) : { data: { success: true } }; },
-        post: async () => ({ status: 200, data: {} }),
+        post: async (url, body, opts) => { state.axiosCalls.push({ url, body, opts }); return axiosPost ? axiosPost(url, body, opts) : { status: 200, data: {} }; },
       };
     }
     if (request === 'firebase-admin') return { apps: [], credential: {}, initializeApp() {}, database: () => state.db, auth: () => ({}) };
