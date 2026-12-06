@@ -237,10 +237,26 @@ test('chat: @semua hanya berlaku untuk owner', async () => {
 });
 
 test('chat: daftar anggota untuk popup @', async () => {
-  seed();
+  seed(); ctrl._resetRoomCache();
   const r = await call(ctrl.getMembers, { user: user('u1') });
   assert.deepEqual(r.body.data.map((u) => u.username).sort(), ['adm', 'budi', 'hanz']);
   assert.ok(!('email' in r.body.data[0]));
+});
+
+test('chat: anggota — akun di luar 1500 pertama tetap ketemu lewat ?q=', async () => {
+  const users = {};
+  for (let i = 0; i < 1700; i++) users['uid' + String(i).padStart(5, '0')] = { name: 'User ' + i, username: 'usr' + i, role: 'user' };
+  users.zzmanager01 = { name: 'Naam', username: 'naam0212', role: 'manager' };
+  users.zznatt00001 = { name: 'Natt', username: 'natt_4u', role: 'user' };
+  users.zzbanned001 = { name: 'Bad', username: 'naam_bad', role: 'user', status: 'banned' };
+  seed({ users }); ctrl._resetRoomCache();
+  const def = await call(ctrl.getMembers, { user: user('u1'), query: {} });
+  assert.equal(def.body.data.length, 1500);
+  assert.ok(!def.body.data.some((u) => u.username === 'naam0212'), 'tidak ada di daftar awal');
+  const r = await call(ctrl.getMembers, { user: user('u1'), query: { q: 'naam' } });
+  assert.deepEqual(r.body.data.map((u) => u.username), ['naam0212']);
+  assert.equal((await call(ctrl.getMembers, { user: user('u1'), query: { q: 'natt_4' } })).body.data[0].username, 'natt_4u');
+  assert.equal((await call(ctrl.getMembers, { user: user('u1'), query: { q: 'Natt' } })).body.data[0].username, 'natt_4u', 'cari lewat nama');
 });
 
 test('chat: teruskan lagu - hanya lagu yang ada di playlist, judul dari server', async () => {

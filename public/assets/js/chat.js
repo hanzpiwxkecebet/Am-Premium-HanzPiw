@@ -1034,6 +1034,7 @@
       recent.forEach(function (x) { row(x.uid, x.name || 'User', x.text || '', x.unread); });
       if (!recent.length) box.appendChild(el('div', 'chat-empty', 'Belum ada DM. Cari nama atau @username di atas.'));
     } else {
+      remoteSearch(q, renderDmPanel);
       var res = (MEN.list || []).filter(function (u) { return u.uid !== S.uid && ((u.username || '').toLowerCase().indexOf(q) >= 0 || (u.name || '').toLowerCase().indexOf(q) >= 0); }).slice(0, 25);
       res.forEach(function (u) { row(u.uid, u.name || u.username, '@' + u.username); });
       if (!res.length) box.appendChild(el('div', 'chat-empty', 'User tidak ditemukan'));
@@ -1118,6 +1119,22 @@
     AMApp.apiCall('GET', '/api/chat/members').then(function (r) { MEN.list = (r && r.data) || []; }).catch(function () { MEN.list = []; })
       .then(function () { MEN.loading = false; updateMention(); });
   }
+  // Cari ke server untuk user yang tidak ada di daftar awal (akun banyak / baru daftar), lalu gabung ke MEN.list
+  var SRCH = { t: 0, done: {} };
+  function remoteSearch(q, cb) {
+    q = String(q || '').replace(/^@/, '').trim().toLowerCase();
+    if (!q || SRCH.done[q]) return;
+    clearTimeout(SRCH.t);
+    SRCH.t = setTimeout(function () {
+      SRCH.done[q] = 1;
+      AMApp.apiCall('GET', '/api/chat/members?q=' + encodeURIComponent(q)).then(function (r) {
+        var add = (r && r.data) || []; if (!MEN.list) MEN.list = [];
+        var have = {}; MEN.list.forEach(function (u) { have[u.uid] = 1; });
+        var n = 0; add.forEach(function (u) { if (!have[u.uid]) { have[u.uid] = 1; MEN.list.push(u); n++; } });
+        if (n) cb();
+      }).catch(function () { delete SRCH.done[q]; });
+    }, 250);
+  }
   function closeMention() { MEN.start = -1; $('chat-men').classList.remove('show'); }
   function updateMention() {
     var box = $('chat-men');
@@ -1127,6 +1144,7 @@
     MEN.start = pos - mm[2].length - 1;
     if (!MEN.list) { loadMembers(); return; }
     var q = mm[2].toLowerCase();
+    if (q) remoteSearch(q, updateMention);
     var seen = {}; S.msgs.slice(-80).forEach(function (m) { seen[m.uid] = 1; });   // yang baru ngobrol didahulukan
     var res = MEN.list.filter(function (u) {
       if (u.uid === S.uid) return false;

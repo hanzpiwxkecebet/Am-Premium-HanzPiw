@@ -201,21 +201,44 @@ async function notifyMentions(db, user, ident, msg, msgId) {
   await Promise.all(pushTo.map((u) => push.sendToUser(u, { title: ident.name + ' menyebutmu', body: note.text, url: '/chat', tag: 'mention' })));
 }
 
-// ─── Daftar anggota (untuk popup @) + notifikasi tag ─────────
+// ─── Daftar anggota (untuk popup @ dan cari user DM) ─────────
+// Tanpa ?q= : daftar awal (maks MEMBERS_DEFAULT). Dengan ?q= : pencarian ke SEMUA user di server,
+// supaya user yang tidak masuk daftar awal (akun banyak) tetap bisa ditemukan dan di-tag.
+const MEMBERS_DEFAULT = 1500, MEMBERS_SCAN = 30000, SEARCH_MAX = 30;
 let membersCache = { t: 0, v: [] };
-async function getMembers(req, res) {
+const memberOf = (uid, u) => ({ uid, name: String(u.name || '').substring(0, 40), username: String(u.username || ''), role: u.role || 'user' });
+async function loadMembers() {
   if (Date.now() - membersCache.t > 60 * 1000) {
     const all = (await getDb().ref('users').once('value')).val() || {};
     membersCache = {
       t: Date.now(),
-      v: Object.keys(all).map((uid) => {
-        const u = all[uid] || {};
-        return { uid, name: String(u.name || '').substring(0, 40), username: String(u.username || ''), role: u.role || 'user', banned: u.status === 'banned' };
-      }).filter((u) => u.username && !u.banned).map(({ banned, ...u }) => u).slice(0, 1500),
+      v: Object.keys(all).filter((uid) => { const u = all[uid] || {}; return u.username && u.status !== 'banned'; })
+        .map((uid) => memberOf(uid, all[uid])).slice(0, MEMBERS_SCAN),
     };
   }
+  return membersCache.v;
+}
+async function getMembers(req, res) {
+  const q = String((req.query && req.query.q) || '').trim().toLowerCase().replace(/[^a-z0-9_. ]/g, '').substring(0, 30);
+  const list = await loadMembers();
   res.set('Cache-Control', 'private, max-age=30');
-  return res.json({ success: true, data: membersCache.v });
+  if (!q) return res.json({ success: true, data: list.slice(0, MEMBERS_DEFAULT) });
+  const hit = list.filter((u) => u.username.toLowerCase().indexOf(q) >= 0 || u.name.toLowerCase().indexOf(q) >= 0);
+  hit.sort((a, b) => (a.username.toLowerCase().indexOf(q) === 0 ? 0 : 1) - (b.username.toLowerCase().indexOf(q) === 0 ? 0 : 1));
+  const out = hit.slice(0, SEARCH_MAX);
+  // Akun yang baru daftar (belum masuk cache 60 detik) dicari lewat indeks username
+  if (out.length < SEARCH_MAX && /^[a-z0-9_.]{2,30}$/.test(q)) {
+    try {
+      const snap = await getDb().ref('usernames').orderByKey().startAt(q).endAt(q + '\uf8ff').limitToFirst(10).once('value');
+      const have = new Set(out.map((u) => u.uid)); const extra = [];
+      snap.forEach((c) => { const uid = c.val() && c.val().uid; if (uid && !have.has(uid)) extra.push(uid); });
+      for (const uid of extra) {
+        const u = (await getDb().ref(`users/${uid}`).once('value')).val();
+        if (u && u.username && u.status !== 'banned') out.push(memberOf(uid, u));
+      }
+    } catch (e) { /* cukup hasil dari cache */ }
+  }
+  return res.json({ success: true, data: out });
 }
 
 async function getMentions(req, res) {
@@ -645,4 +668,4 @@ async function postRead(req, res) {
   return res.json({ success: true });
 }
 
-module.exports = { _resetRoomCache: () => { roomCache = { t: 0, closed: {} }; chat.setCustomRooms({}); }, loadRoomsMw, createRoom, deleteRoom, getRooms, postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };
+module.exports = { _resetRoomCache: () => { membersCache = { t: 0, v: [] }; roomCache = { t: 0, closed: {} }; chat.setCustomRooms({}); }, loadRoomsMw, createRoom, deleteRoom, getRooms, postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };
