@@ -88,6 +88,12 @@
     'Sedang Pemeliharaan': 'Under Maintenance', 'Mohon maaf atas ketidaknyamanan ini. Tim kami sedang bekerja keras untuk meningkatkan layanan.': 'Sorry for the inconvenience. Our team is working hard to improve the service.',
     'Backsound gagal dimuat': 'Backsound failed to load', 'Ketuk untuk memutar backsound': 'Tap to play backsound', 'Matikan backsound': 'Turn off backsound', 'Nyalakan backsound': 'Turn on backsound', 'Buka playlist lagu': 'Open song playlist',
     'Tim AM Premium': 'AM Premium Team',
+    'Menu Panel': 'Panel Menu', 'Tampilan Menu': 'Menu view', 'Tampilan Panel': 'Panel view', 'Tab (lama)': 'Tabs (old)',
+    'Panel': 'Panel', 'Manajemen': 'Management', 'Sistem': 'System', 'Log Lengkap': 'Full Logs', 'Staff & Tim': 'Staff & Team',
+    'Semua User': 'All Users', 'Email Sistem': 'System Emails', 'Statistik & Backup': 'Stats & Backup', 'Stiker Chat': 'Chat Stickers',
+    'Menu ini khusus Owner': 'This menu is for Owner only', 'Menu ini khusus Manager ke atas': 'This menu is for Manager and above',
+    'Menu ini khusus Admin ke atas': 'This menu is for Admin and above', 'Menu ini khusus Moderator ke atas': 'This menu is for Moderator and above',
+
     'Pin dari': 'Pinned by', 'PIN DARI': 'PINNED BY', 'Pengumuman': 'Announcements', 'PENGUMUMAN': 'ANNOUNCEMENTS',
     'Perangkat ini sudah dipakai akun lain': 'This device is already used by another account', 'Memuat...': 'Loading...', 'Tidak ada data': 'No data', 'Belum ada riwayat': 'No history yet'
   };

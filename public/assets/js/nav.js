@@ -90,7 +90,7 @@ const Nav = {
     this.guardMaintenance();
     // Bahasa (English), sidik perangkat/referral/push, dan panduan user baru
     const load = (src, cb) => { const sc = document.createElement('script'); sc.src = src; if (cb) sc.onload = cb; document.head.appendChild(sc); };
-    if (!window.I18n) load('/assets/js/i18n.js?v=3');
+    if (!window.I18n) load('/assets/js/i18n.js?v=4');
     if (!window.AMAccount) load('/assets/js/account-sync.js?v=1', () => { try { window.AMAccount.start(); } catch (e) { /* abaikan */ } });
     if (activeId === 'home' && !window.AMOnboarding) load('/assets/js/onboarding.js?v=1', () => { try { window.AMOnboarding.maybeShow(); } catch (e) { /* abaikan */ } });
     // Notifikasi tag Global Chat di semua menu selain Chat

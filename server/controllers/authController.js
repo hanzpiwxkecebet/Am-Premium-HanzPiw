@@ -9,7 +9,7 @@ const { expirePremiumIfNeeded } = require('../services/premiumService');
 const photos = require('../services/photoService');
 const axios = require('axios');
 
-const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, owner: 4 };
+const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
 
 // Metode daftar dari token Firebase: 'google' (Sign in with Google) atau 'email' (email + password)
 function providerFromDecoded(decoded) {

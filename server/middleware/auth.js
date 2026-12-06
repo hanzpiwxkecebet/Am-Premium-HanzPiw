@@ -118,7 +118,7 @@ function requireRole(roles) {
   };
 }
 
-const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, owner: 4 };
+const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
 
 function requireMinRole(minRole) {
   return (req, res, next) => {

@@ -187,3 +187,7 @@ Email sistem dibuat dan dikelola owner, user hanya memakainya:
 3. Saat user memakai email itu, halaman Generator menampilkan tombol **Buka Inbox** ke
    `https://generator.email/ezbtch444@nightgirls.site`. User mengambil link verifikasi di sana, lalu menempelnya di web.
 4. Email dikunci selama dipakai satu user dan dibuka lagi setelah user submit.
+
+## Role Manager
+Urutan role: user < premium < moderator < admin < manager < owner. Owner mengangkat Manager lewat Panel Owner → Staff → Edit Role.
+Republish `firebase/database.rules.json` (regex role kini memuat `manager`).

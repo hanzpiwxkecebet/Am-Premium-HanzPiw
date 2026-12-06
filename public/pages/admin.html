@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Admin Panel - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=15">
+  <link rel="stylesheet" href="/assets/css/main.css?v=16">
   <style>
     .admin-tabs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 20px; scrollbar-width: none; }
     .admin-tabs::-webkit-scrollbar { display: none; }
@@ -107,6 +107,7 @@
           <option value="premium">Premium</option>
           <option value="moderator">Moderator</option>
           <option value="admin">Admin</option>
+          <option value="manager">Manager</option>
         </select>
       </div>
       <div class="table-wrap">
@@ -231,6 +232,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
+  <script src="/assets/js/panel-menu.js?v=1"></script>
   <script>
     let userData = null;
     let allUsers = [];
@@ -323,15 +325,14 @@
       const user = allUsers.find(u => u.uid === uid);
       if (!user) return;
       const actorRole = userData && userData.role;
-      const manageable = ['user', 'premium'];
-      if (actorRole === 'admin' || actorRole === 'owner') manageable.push('moderator');
-      if (actorRole === 'owner') manageable.push('admin');
+      // Ubah role hanya lewat owner (server menolak yang lain)
+      const manageable = actorRole === 'owner' ? ['user', 'premium', 'moderator', 'admin', 'manager'] : [user.role];
       const roleOptions = manageable.map(r => `<option value="${r}" ${user.role===r?'selected':''}>${r}</option>`).join('');
 
       const { overlay } = Utils.createModal(`Edit User: @${Utils.escapeHtml(user.username||'')}`, `
         <div class="form-group">
           <label class="form-label">Role</label>
-          <select class="form-input" id="edit-role">${roleOptions}</select>
+          <select class="form-input" id="edit-role" ${actorRole === 'owner' ? '' : 'disabled'}>${roleOptions}</select>
         </div>
         <div class="form-group">
           <label class="form-label">Tambah Limit Harian (+)</label>
@@ -676,7 +677,7 @@
 
       userData = Auth.userData;
       const role = userData && userData.role;
-      const allowed = ['moderator','admin','owner'];
+      const allowed = ['moderator','admin','manager','owner'];
       if (!allowed.includes(role)) {
         Toast.error('Akses ditolak');
         window.location.href = '/dashboard';
@@ -684,17 +685,18 @@
       }
 
       Nav.init('');
-      // Admin/moderator tidak punya akses ke statistik, user, redeem, sistem, log (khusus owner)
-      let first = 'stats';
-      if (role !== 'owner') {
-        ['stats', 'users', 'redeem', 'system', 'logs'].forEach(t => {
-          const b = document.querySelector('.admin-tab[data-tab="' + t + '"]'); if (b) b.remove();
-          const pn = document.getElementById('tab-' + t); if (pn) pn.remove();
-        });
-        first = role === 'admin' ? 'emails' : 'announce';
-        document.querySelectorAll('.admin-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === first));
-        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + first));
-      }
+      // Tab dibatasi per role: moderator=pengumuman, admin=+email, manager=+statistik/user/redeem/log, sistem=owner
+      const lvl = { moderator: 2, admin: 3, manager: 4, owner: 5 }[role] || 0;
+      const tabMin = { announce: 2, emails: 3, stats: 4, users: 4, redeem: 4, logs: 4, system: 5 };
+      Object.keys(tabMin).forEach(t => {
+        if (lvl >= tabMin[t]) return;
+        const b = document.querySelector('.admin-tab[data-tab="' + t + '"]'); if (b) b.remove();
+        const pn = document.getElementById('tab-' + t); if (pn) pn.remove();
+      });
+      const first = lvl >= 4 ? 'stats' : lvl >= 3 ? 'emails' : 'announce';
+      document.querySelectorAll('.admin-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === first));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + first));
+      if (window.PanelMenu) PanelMenu.init({ page: 'admin', role });
       loadTab(first);
     });
   </script>

@@ -23,7 +23,7 @@ function isRepeatSpam(uid, text) {
 
 function newId() { return crypto.randomBytes(8).toString('hex'); }
 function fail(res, status, message) { return res.status(status).json({ success: false, message }); }
-const isStaff = (role) => role === 'moderator' || role === 'admin' || role === 'owner';
+const isStaff = (role) => role === 'moderator' || role === 'admin' || role === 'manager' || role === 'owner';
 
 // username jarang berubah: simpan di memori instance
 const nameCache = new Map();
@@ -53,7 +53,7 @@ async function loadRoomsMw(req, res, next) {
   try { await refreshRooms(getDb()); } catch (e) { /* DB gagal: pakai cache terakhir */ }
   next();
 }
-const isAdminUp = (role) => role === 'admin' || role === 'owner';
+const isAdminUp = (role) => role === 'admin' || role === 'manager' || role === 'owner';
 const roomList = () => {
   const out = Object.keys(chat.ROOMS).map((id) => ({ id, name: chat.ROOMS[id], custom: false, closed: !!roomCache.closed[id] }));
   const c = chat.customRooms();

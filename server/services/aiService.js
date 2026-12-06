@@ -27,7 +27,7 @@ const DEFAULTS = {
 };
 
 // Nama pengguna yang tidak boleh dipakai user biasa (supaya tidak menyamar jadi asisten)
-const RESERVED_USERNAMES = ['asisten', 'assistant', 'ai', 'bot', 'asisten_ai', 'ai_assistant', 'admin', 'owner', 'system', 'support', 'official'];
+const RESERVED_USERNAMES = ['asisten', 'assistant', 'ai', 'bot', 'asisten_ai', 'ai_assistant', 'admin', 'manager', 'owner', 'system', 'support', 'official'];
 
 function cleanLine(s, max) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001F\u007F​-‏‪-‮⁦-⁩﻿]/g, '').trim().substring(0, max);

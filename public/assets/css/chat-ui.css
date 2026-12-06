@@ -85,12 +85,13 @@
 @property --cm-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes cmSpin { to { --cm-a: 360deg; } }
 .cm-bub.r-owner { --rc1: #c9971c; --rc2: #fff3b0; --rcg: rgba(255, 205, 60, .28); }
+.cm-bub.r-manager { --rc1: #7a2bd1; --rc2: #e0c2ff; --rcg: rgba(168, 85, 247, .26); }
 .cm-bub.r-admin { --rc1: #b3141b; --rc2: #ff7a7a; --rcg: rgba(255, 60, 60, .26); }
 .cm-bub.r-moderator { --rc1: #1d5fd6; --rc2: #9ccbff; --rcg: rgba(70, 140, 255, .24); }
 .cm-bub.r-premium { --rc1: #14a05a; --rc2: #98f2c0; --rcg: rgba(40, 200, 120, .22); }
 .cm-bub.r-ai { --rc1: #8b5cf6; --rc2: #22d3ee; --rcg: rgba(34, 211, 238, .22); }
-.cm-bub.r-owner, .cm-bub.r-admin, .cm-bub.r-moderator, .cm-bub.r-premium, .cm-bub.r-ai { position: relative; border-color: transparent; box-shadow: 0 0 12px -3px var(--rcg); }
-.cm-bub.r-owner:not(.sticker)::before, .cm-bub.r-admin:not(.sticker)::before, .cm-bub.r-moderator:not(.sticker)::before,
+.cm-bub.r-owner, .cm-bub.r-manager, .cm-bub.r-admin, .cm-bub.r-moderator, .cm-bub.r-premium, .cm-bub.r-ai { position: relative; border-color: transparent; box-shadow: 0 0 12px -3px var(--rcg); }
+.cm-bub.r-owner:not(.sticker)::before, .cm-bub.r-manager:not(.sticker)::before, .cm-bub.r-admin:not(.sticker)::before, .cm-bub.r-moderator:not(.sticker)::before,
 .cm-bub.r-premium:not(.sticker)::before, .cm-bub.r-ai:not(.sticker)::before {
   content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none;
   background: conic-gradient(from var(--cm-a), var(--rc1), var(--rc2) 12%, var(--rc1) 30%, var(--rc1) 62%, var(--rc2) 76%, var(--rc1) 100%);
@@ -98,9 +99,9 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
   animation: cmSpin 3.4s linear infinite;
 }
-.cm-bub.sticker.r-owner, .cm-bub.sticker.r-admin, .cm-bub.sticker.r-moderator, .cm-bub.sticker.r-premium, .cm-bub.sticker.r-ai { box-shadow: none; }
+.cm-bub.sticker.r-owner, .cm-bub.sticker.r-manager, .cm-bub.sticker.r-admin, .cm-bub.sticker.r-moderator, .cm-bub.sticker.r-premium, .cm-bub.sticker.r-ai { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .cm-bub.r-owner::before, .cm-bub.r-admin::before, .cm-bub.r-moderator::before, .cm-bub.r-premium::before, .cm-bub.r-ai::before { animation: none; }
+  .cm-bub.r-owner::before, .cm-bub.r-manager::before, .cm-bub.r-admin::before, .cm-bub.r-moderator::before, .cm-bub.r-premium::before, .cm-bub.r-ai::before { animation: none; }
 }
 
 /* Pin: penghitung 1/5 dan daftar pin */

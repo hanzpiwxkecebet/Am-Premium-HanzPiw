@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Owner Panel - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=15">
+  <link rel="stylesheet" href="/assets/css/main.css?v=16">
   <style>
     .owner-header { background: linear-gradient(135deg, rgba(156, 156, 156,0.15) 0%, rgba(89, 89, 89,0.15) 100%); border: 1px solid rgba(156, 156, 156,0.3); border-radius: var(--radius-xl); padding: 20px; margin-bottom: 16px; }
     .owner-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--gradient-primary); padding: 4px 12px; border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; }
@@ -183,6 +183,7 @@
           <option value="premium">Premium</option>
           <option value="moderator">Moderator</option>
           <option value="admin">Admin</option>
+          <option value="manager">Manager</option>
           <option value="owner">Owner</option>
         </select>
       </div>
@@ -562,6 +563,7 @@
         <select class="input-sm" id="owner-log-role">
           <option value="">Semua Aktor</option>
           <option value="admin">Admin</option>
+          <option value="manager">Manager</option>
           <option value="moderator">Moderator</option>
           <option value="owner">Owner</option>
         </select>
@@ -617,6 +619,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
+  <script src="/assets/js/panel-menu.js?v=1"></script>
   <script>
     let allUsers = [];
     let allLogs = [];
@@ -657,8 +660,8 @@
           miniCard(num(d.totalActive), 'Akun Aktif', 'var(--text-success)', d.totalSuspended ? `${d.totalSuspended} suspended` : '') +
           miniCard(num(d.newUsersWeek), 'User Baru 7 Hari', null, `${num(d.newUsersToday)} dalam 24 jam`);
 
-        const colors = { owner: '#FFD700', admin: '#ff2244', moderator: '#ffaa44', premium: '#7aa7ff', user: document.documentElement.classList.contains('dash-rgb') ? '#00d9ff' : '#8a8a8a' };
-        const order = ['owner', 'admin', 'moderator', 'premium', 'user'];
+        const colors = { owner: '#FFD700', manager: '#a855f7', admin: '#ff2244', moderator: '#ffaa44', premium: '#7aa7ff', user: document.documentElement.classList.contains('dash-rgb') ? '#00d9ff' : '#8a8a8a' };
+        const order = ['owner', 'manager', 'admin', 'moderator', 'premium', 'user'];
         const tot = order.reduce((a, k) => a + (r[k] || 0), 0) || 1;
         document.getElementById('role-bar').innerHTML = order.filter(k => r[k]).map(k => `<div style="width:${(r[k] / tot) * 100}%;background:${colors[k]}" title="${k}: ${r[k]}"></div>`).join('');
         document.getElementById('role-legend').innerHTML = order.map(k => `<span><i style="background:${colors[k]}"></i>${k} <b>${r[k] || 0}</b></span>`).join('');
@@ -697,7 +700,7 @@
     function teamRow(uid, task) {
       const row = document.createElement('div'); row.className = 'team-row'; row.style.cssText = 'display:flex;gap:6px;align-items:center';
       const sel = document.createElement('select'); sel.className = 'form-input'; sel.style.cssText = 'flex:1.2;min-width:0';
-      const staff = allUsers.filter(u => ['admin', 'moderator', 'owner'].includes(u.role));
+      const staff = allUsers.filter(u => ['admin', 'moderator', 'manager', 'owner'].includes(u.role));
       const opts = staff.slice(); if (uid && !opts.some(u => u.uid === uid)) { const f = allUsers.find(u => u.uid === uid); opts.push(f || { uid, username: uid.substring(0, 8), role: '?' }); }
       const ph = document.createElement('option'); ph.value = ''; ph.textContent = 'Pilih akun…'; sel.appendChild(ph);
       opts.forEach(u => { const o = document.createElement('option'); o.value = u.uid; o.textContent = (u.name || u.username || u.uid) + ' (@' + (u.username || '-') + ', ' + u.role + ')'; sel.appendChild(o); });
@@ -721,7 +724,7 @@
     });
     function renderStaff(list) {
       const tbody = document.getElementById('staff-tbody');
-      const staff = list.filter(u => ['admin','moderator','owner'].includes(u.role));
+      const staff = list.filter(u => ['admin','moderator','manager','owner'].includes(u.role));
       if (!staff.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">Tidak ada staff</td></tr>'; return; }
       tbody.innerHTML = staff.map(u => `
         <tr>
@@ -749,6 +752,7 @@
             <option value="premium" ${user.role==='premium'?'selected':''}>Premium</option>
             <option value="moderator" ${user.role==='moderator'?'selected':''}>Moderator</option>
             <option value="admin" ${user.role==='admin'?'selected':''}>Admin</option>
+            <option value="manager" ${user.role==='manager'?'selected':''}>Manager</option>
           </select>
         </div>
         <div style="font-size:0.78rem;color:var(--text-secondary);background:rgba(156, 156, 156,0.06);padding:10px;border-radius:var(--radius-md)">
@@ -780,7 +784,7 @@
 
     function filterStaff() {
       const q = (document.getElementById('staff-search')?.value || '').toLowerCase();
-      const staff = allUsers.filter(u => ['admin','moderator','owner'].includes(u.role));
+      const staff = allUsers.filter(u => ['admin','moderator','manager','owner'].includes(u.role));
       const filtered = q ? staff.filter(u => (u.username||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)) : staff;
       renderStaff(filtered.length ? filtered : allUsers); // fallback: render all users filtered
     }
@@ -1877,6 +1881,7 @@
       }
 
       Nav.init('');
+      if (window.PanelMenu) PanelMenu.init({ page: 'owner', role });
       loadTab('overview');
     });
   </script>

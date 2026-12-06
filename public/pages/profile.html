@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Profil - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=15">
+  <link rel="stylesheet" href="/assets/css/main.css?v=16">
   <style>
     .profile-hero { text-align: center; padding: 24px 20px; border-radius: var(--radius-xl); background: var(--gradient-card); border: 1px solid var(--border-glass); margin-bottom: 16px; position: relative; overflow: hidden; }
     .profile-hero::before { content: ''; position: absolute; top: -40px; left: 50%; transform: translateX(-50%); width: 200px; height: 200px; background: radial-gradient(circle, rgba(156, 156, 156,0.15) 0%, transparent 70%); pointer-events: none; }
@@ -213,7 +213,7 @@
       try {
         const r = await AMApp.apiCall('GET', '/api/auth/team');
         const list = (r && r.data) || []; if (!list.length) return;
-        const LAB = { owner: 'OWNER', admin: 'ADMIN', moderator: 'MOD' };
+        const LAB = { owner: 'OWNER', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD' };
         const mk = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
         list.forEach((m) => {
           const row = mk('div', 'display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--glass-bg,rgba(255,255,255,.05));border:1px solid var(--border-glass,rgba(255,255,255,.1))');

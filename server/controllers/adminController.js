@@ -11,8 +11,9 @@ const { lookupProviders } = require('../services/providerService');
 const { getAllThumbs } = require('../services/photoService');
 const { v4: uuidv4 } = require('uuid');
 
-const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, owner: 4 };
+const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
 const OWNER_UID = process.env.OWNER_UID;
+const MANAGER_REDEEM = { perDay: 10, maxLimit: 50, maxPremiumDays: 30, maxUses: 100 };
 
 function canManageRole(actorRole, targetRole) {
   return ROLE_HIERARCHY[actorRole] > ROLE_HIERARCHY[targetRole];
@@ -89,7 +90,7 @@ async function updateUserRole(req, res) {
   const { role } = req.body;
   const actor = req.user;
 
-  const validRoles = ['user', 'premium', 'moderator', 'admin', 'owner'];
+  const validRoles = ['user', 'premium', 'moderator', 'admin', 'manager', 'owner'];
   if (!validRoles.includes(role)) {
     return res.status(400).json({ success: false, message: 'Role tidak valid' });
   }
@@ -134,6 +135,9 @@ async function updateUserLimit(req, res) {
   const targetSnap = await db.ref(`users/${uid}`).once('value');
   if (!targetSnap.exists()) return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
   const target = targetSnap.val();
+  if (actor.role !== 'owner' && !canManageRole(actor.role, target.role)) {
+    return res.status(403).json({ success: false, message: 'Tidak bisa mengatur limit user dengan role sama atau lebih tinggi' });
+  }
 
   // Bisa set langsung (limit) atau tambah/kurangi (adjustment)
   let newLimit = limit;
@@ -181,6 +185,9 @@ async function activateUser(req, res) {
   const targetSnap = await db.ref(`users/${uid}`).once('value');
   if (!targetSnap.exists()) return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
   const target = targetSnap.val();
+  if (!canManageRole(actor.role, target.role)) {
+    return res.status(403).json({ success: false, message: 'Tidak bisa mengaktifkan user dengan role lebih tinggi' });
+  }
 
   await db.ref(`users/${uid}`).update({ status: 'active' });
   invalidateUser(uid);
@@ -224,6 +231,18 @@ async function createRedeemCode(req, res) {
   const maxUsesNum = Number(maxUses);
   const maxUsesFinal = Number.isFinite(maxUsesNum) && maxUsesNum >= 0 ? Math.floor(maxUsesNum) : 1;
 
+  // Manager (bukan owner): kode dibatasi supaya akun yang bocor tidak bisa membuat kode bernilai besar
+  if (actor.role !== 'owner') {
+    const L = MANAGER_REDEEM;
+    if (type === 'special') return res.status(403).json({ success: false, message: 'Tipe special hanya untuk owner' });
+    if (type === 'limit' && Number(value) > L.maxLimit) return res.status(403).json({ success: false, message: `Value limit maksimal ${L.maxLimit} untuk role kamu` });
+    if (type === 'premium' && Number(value) > L.maxPremiumDays) return res.status(403).json({ success: false, message: `Premium maksimal ${L.maxPremiumDays} hari untuk role kamu` });
+    if (maxUsesFinal < 1 || maxUsesFinal > L.maxUses) return res.status(403).json({ success: false, message: `Maks pakai harus 1-${L.maxUses} untuk role kamu` });
+    const day = new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10);
+    const cnt = await db.ref(`system/redeemDaily/${day}/${actor.uid}`).transaction((n) => (Number(n) || 0) + 1);
+    if ((cnt.snapshot.val() || 0) > L.perDay) return res.status(429).json({ success: false, message: `Batas ${L.perDay} kode per hari untuk role kamu sudah tercapai` });
+  }
+
   // expiresAt boleh timestamp (angka) atau tanggal YYYY-MM-DD (berlaku sampai akhir hari WIB)
   let expiresAtFinal = null;
   if (typeof expiresAt === 'number' && Number.isFinite(expiresAt)) {
@@ -259,6 +278,7 @@ async function getRedeemCodes(req, res) {
   const codes = [];
   snap.forEach(child => {
     const v = child.val();
+    if (req.user.role !== 'owner' && v.createdBy !== req.user.uid) return;   // non-owner hanya melihat kode buatannya sendiri
     codes.push({ id: child.key, code: child.key, ...v, isActive: v.active === true });
   });
   codes.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -654,7 +674,7 @@ async function getAdminStats(req, res) {
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
   const dayAgo = Date.now() - 24 * 3600 * 1000;
   let totalUsers = 0, totalActive = 0, totalSuspended = 0;
-  const roles = { user: 0, premium: 0, moderator: 0, admin: 0, owner: 0 };
+  const roles = { user: 0, premium: 0, moderator: 0, admin: 0, manager: 0, owner: 0 };
   let newToday = 0, newWeek = 0, activeToday = 0, usedTodayTotal = 0, limitTotalToday = 0;
   usersSnap.forEach(child => {
     const u = child.val();
@@ -797,6 +817,7 @@ async function deleteBackground(req, res) {
 }
 
 module.exports = {
+  MANAGER_REDEEM,
   uploadBackground, deleteBackground,
   getUsers, getUserDetail, updateUserRole, updateUserLimit, suspendUser, activateUser,
   createRedeemCode, getRedeemCodes, deleteRedeemCode, updateRedeemCode,

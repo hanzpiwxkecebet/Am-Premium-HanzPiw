@@ -22,7 +22,7 @@
         // Validasi field-level untuk mencegah penulisan langsung yang tidak valid
         // (Admin SDK melewati rules ini, tapi berguna jika ada client yg mencoba bypass)
         "role": {
-          ".validate": "newData.isString() && newData.val().matches(/^(user|premium|moderator|admin|owner)$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^(user|premium|moderator|admin|manager|owner)$/)"
         },
         "status": {
           ".validate": "newData.isString() && newData.val().matches(/^(active|suspended)$/)"

@@ -93,8 +93,8 @@ function getStatusBadge(status) {
 }
 
 function getRoleBadge(role) {
-  const labels = { owner: 'Owner', admin: 'Admin', moderator: 'Mod', premium: 'Premium', user: 'User' };
-  const cls = { owner: 'badge-owner', admin: 'badge-admin', moderator: 'badge-moderator', premium: 'badge-premium', user: 'badge-user' };
+  const labels = { owner: 'Owner', manager: 'Manager', admin: 'Admin', moderator: 'Mod', premium: 'Premium', user: 'User' };
+  const cls = { owner: 'badge-owner', manager: 'badge-manager', admin: 'badge-admin', moderator: 'badge-moderator', premium: 'badge-premium', user: 'badge-user' };
   return `<span class="badge ${cls[role] || 'badge-user'}">${labels[role] || role}</span>`;
 }
 

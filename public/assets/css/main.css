@@ -282,6 +282,7 @@ a:hover { color: var(--neon-red); }
   text-transform: uppercase;
 }
 .badge-owner { background: linear-gradient(135deg, #FFD700, #FFA500); color: #000; }
+.badge-manager { background: rgba(168,85,247,0.2); color: #c79bff; border: 1px solid rgba(168,85,247,0.45); }
 .badge-admin { background: rgba(255,34,68,0.2); color: var(--neon-red); border: 1px solid var(--border-neon-red); }
 .badge-moderator { background: rgba(255,165,0,0.2); color: #ffaa44; border: 1px solid rgba(255,165,0,0.3); }
 .badge-premium { background: var(--gradient-primary); color: #fff; }

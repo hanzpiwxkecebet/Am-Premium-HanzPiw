@@ -6,9 +6,11 @@ const songs = require('../controllers/songController');
 const extras = require('../controllers/songExtrasController');
 const ops = require('../controllers/adminOpsController');
 
-// Admin hanya: kelola stok email + pengumuman. Statistik, log, user, redeem, dan pengaturan sistem khusus owner.
+// Admin: stok email + pengumuman. Manager: + lihat statistik/log/user, suspend/aktifkan, atur limit, kode redeem (dibatasi).
+// Ubah role, sistem, backup, AI, tim, dan sisanya khusus owner.
 const isAdmin = [verifyToken, requireMinRole('admin')];
 const isModerator = [verifyToken, requireMinRole('moderator')];
+const isManager = [verifyToken, requireMinRole('manager')];
 const isOwner = [verifyToken, requireMinRole('owner')];
 
 // Frontend memakai PUT/POST, route lama hanya PATCH. Terima semuanya.
@@ -19,20 +21,20 @@ const update = (path, ...handlers) => {
 };
 
 // Stats
-router.get('/stats', ...isOwner, ctrl.getAdminStats);
-router.get('/logs', ...isOwner, ctrl.getAdminLogs);
+router.get('/stats', ...isManager, ctrl.getAdminStats);
+router.get('/logs', ...isManager, ctrl.getAdminLogs);
 
 // User management
-router.get('/users', ...isOwner, ctrl.getUsers);
-router.get('/users/:uid', ...isOwner, ctrl.getUserDetail);
+router.get('/users', ...isManager, ctrl.getUsers);
+router.get('/users/:uid', ...isManager, ctrl.getUserDetail);
 update('/users/:uid/role', ...isOwner, ctrl.updateUserRole);
-update('/users/:uid/limit', ...isOwner, ctrl.updateUserLimit);
-update('/users/:uid/suspend', ...isOwner, ctrl.suspendUser);
-update('/users/:uid/activate', ...isOwner, ctrl.activateUser);
+update('/users/:uid/limit', ...isManager, ctrl.updateUserLimit);
+update('/users/:uid/suspend', ...isManager, ctrl.suspendUser);
+update('/users/:uid/activate', ...isManager, ctrl.activateUser);
 
 // Redeem management
-router.get('/redeem', ...isOwner, ctrl.getRedeemCodes);
-router.post('/redeem', ...isOwner, ctrl.createRedeemCode);
+router.get('/redeem', ...isManager, ctrl.getRedeemCodes);
+router.post('/redeem', ...isManager, ctrl.createRedeemCode);
 router.delete('/redeem/:id', ...isOwner, ctrl.deleteRedeemCode);
 update('/redeem/:id', ...isOwner, ctrl.updateRedeemCode);
 
