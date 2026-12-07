@@ -12,6 +12,10 @@ const isAdmin = [verifyToken, requireMinRole('admin')];
 const isModerator = [verifyToken, requireMinRole('moderator')];
 const isManager = [verifyToken, requireMinRole('manager')];
 const isOwner = [verifyToken, requireMinRole('owner')];
+// Akses menu per staf (diatur owner lewat bot WhatsApp). Tanpa pengaturan = mengikuti role.
+const { requireMenu, requireAnyMenu } = require('../services/accessService');
+const menu = (id) => [verifyToken, requireMenu(id)];
+const anyMenu = (...ids) => [verifyToken, requireAnyMenu(ids)];
 
 // Frontend memakai PUT/POST, route lama hanya PATCH. Terima semuanya.
 const update = (path, ...handlers) => {
@@ -21,77 +25,77 @@ const update = (path, ...handlers) => {
 };
 
 // Stats
-router.get('/stats', ...isManager, ctrl.getAdminStats);
-router.get('/logs', ...isManager, ctrl.getAdminLogs);
+router.get('/stats', ...menu('overview'), ctrl.getAdminStats);
+router.get('/logs', ...menu('logs'), ctrl.getAdminLogs);
 
 // User management
-router.get('/users', ...isManager, ctrl.getUsers);
-router.get('/users/:uid', ...isManager, ctrl.getUserDetail);
+router.get('/users', ...anyMenu('users', 'staff'), ctrl.getUsers);
+router.get('/users/:uid', ...anyMenu('users', 'staff'), ctrl.getUserDetail);
 const community = require('../controllers/communityController');
-router.get('/community', ...isOwner, community.getCommunity);
-update('/community/quiz', ...isOwner, community.putQuiz);
-router.post('/community/quiz/now', ...isOwner, community.quizNow);
-router.get('/level', ...isOwner, community.lookupLevel);
-update('/level', ...isOwner, community.setUserLevel);
-update('/users/:uid/role', ...isOwner, ctrl.updateUserRole);
-update('/users/:uid/limit', ...isManager, ctrl.updateUserLimit);
-update('/users/:uid/suspend', ...isManager, ctrl.suspendUser);
-update('/users/:uid/activate', ...isManager, ctrl.activateUser);
+router.get('/community', ...menu('community'), community.getCommunity);
+update('/community/quiz', ...menu('community'), community.putQuiz);
+router.post('/community/quiz/now', ...menu('community'), community.quizNow);
+router.get('/level', ...menu('community'), community.lookupLevel);
+update('/level', ...menu('community'), community.setUserLevel);
+update('/users/:uid/role', ...menu('staff'), ctrl.updateUserRole);
+update('/users/:uid/limit', ...menu('users'), ctrl.updateUserLimit);
+update('/users/:uid/suspend', ...menu('users'), ctrl.suspendUser);
+update('/users/:uid/activate', ...menu('users'), ctrl.activateUser);
 
 // Redeem management
-router.get('/redeem', ...isManager, ctrl.getRedeemCodes);
-router.post('/redeem', ...isManager, ctrl.createRedeemCode);
-router.delete('/redeem/:id', ...isOwner, ctrl.deleteRedeemCode);
-update('/redeem/:id', ...isOwner, ctrl.updateRedeemCode);
+router.get('/redeem', ...menu('redeem'), ctrl.getRedeemCodes);
+router.post('/redeem', ...menu('redeem'), ctrl.createRedeemCode);
+router.delete('/redeem/:id', ...menu('redeem'), ctrl.deleteRedeemCode);
+update('/redeem/:id', ...menu('redeem'), ctrl.updateRedeemCode);
 
 // Email management
-router.get('/emails', ...isAdmin, ctrl.getEmails);
-router.post('/emails', ...isAdmin, ctrl.addEmail);
-router.delete('/emails/:id', ...isAdmin, ctrl.deleteEmail);
-update('/emails/:id', ...isAdmin, ctrl.updateEmailStatus);
+router.get('/emails', ...menu('emails'), ctrl.getEmails);
+router.post('/emails', ...menu('emails'), ctrl.addEmail);
+router.delete('/emails/:id', ...menu('emails'), ctrl.deleteEmail);
+update('/emails/:id', ...menu('emails'), ctrl.updateEmailStatus);
 
 // Announcements
-router.get('/announcements', ...isModerator, ctrl.getAnnouncements);
-router.post('/announcements', ...isAdmin, ctrl.createAnnouncement);
-update('/announcements/:id', ...isAdmin, ctrl.updateAnnouncement);
-router.delete('/announcements/:id', ...isAdmin, ctrl.deleteAnnouncement);
+router.get('/announcements', ...menu('announce'), ctrl.getAnnouncements);
+router.post('/announcements', ...menu('announce'), ctrl.createAnnouncement);
+update('/announcements/:id', ...menu('announce'), ctrl.updateAnnouncement);
+router.delete('/announcements/:id', ...menu('announce'), ctrl.deleteAnnouncement);
 
 // System settings
-router.get('/system', ...isOwner, ctrl.getSystemSettings);
-update('/system', ...isOwner, ctrl.updateSystemSettings);
+router.get('/system', ...anyMenu('system', 'danger', 'audio', 'ops'), ctrl.getSystemSettings);
+update('/system', ...anyMenu('system', 'danger', 'audio'), ctrl.updateSystemSettings);
 
 // Danger zone (owner)
-router.post('/background', ...isOwner, ctrl.uploadBackground);
+router.post('/background', ...anyMenu('system', 'audio'), ctrl.uploadBackground);
 // Upload lagu backsound (file audio langsung): start -> chunk (berulang) -> finish
-router.put('/lyrics', ...isOwner, extras.putLyrics);
-router.get('/stats/daily', ...isOwner, ops.getStats);
-router.get('/ops', ...isOwner, ops.getOps);
-router.put('/ops/alerts', ...isOwner, ops.putFlags);
-router.post('/ops/telegram-test', ...isOwner, ops.testTelegram);
-router.post('/ops/backup', ...isOwner, ops.backupNow);
-router.get('/ops/backup/download', ...isOwner, ops.backupDownload);
-router.post('/ops/restore', ...isOwner, ops.restoreBackup);
-router.post('/ops/health', ...isOwner, ops.healthNow);
-router.get('/ops/dupes', ...isOwner, ops.getDupes);
-router.put('/ops/max-accounts', ...isOwner, ops.putMaxAccounts);
-router.post('/ops/dupes/allow', ...isOwner, ops.allowDupe);
-router.post('/ops/revenue', ...isOwner, ops.addRevenue);
-router.get('/ops/revenue', ...isOwner, ops.revenueLog);
-router.get('/lyrics/search', ...isOwner, extras.searchLyrics);
-router.put('/ops/referral', ...isOwner, ops.putReferralBonus);
-router.get('/team', ...isOwner, require('../controllers/teamController').adminGet);
-router.put('/team', ...isOwner, require('../controllers/teamController').adminPut);
-router.get('/wa-alert', ...isOwner, require('../controllers/waAlertController').adminGet);
-router.put('/wa-alert', ...isOwner, require('../controllers/waAlertController').adminPut);
-router.post('/wa-alert/test', ...isOwner, require('../controllers/waAlertController').adminTest);
-router.get('/ai', ...isOwner, require('../controllers/aiController').adminGet);
-router.put('/ai', ...isOwner, require('../controllers/aiController').adminPut);
-router.post('/songs/start', ...isOwner, songs.startUpload);
-router.post('/songs/chunk', ...isOwner, songs.uploadChunk);
-router.post('/songs/finish', ...isOwner, songs.finishUpload);
-router.delete('/background', ...isOwner, ctrl.deleteBackground);
-router.post('/system/reset-stats', ...isOwner, ctrl.resetGlobalStats);
-router.post('/system/reset-limits', ...isOwner, ctrl.resetAllLimits);
-router.post('/system/apply-default-limit', ...isOwner, ctrl.applyDefaultLimit);
+router.put('/lyrics', ...menu('audio'), extras.putLyrics);
+router.get('/stats/daily', ...menu('ops'), ops.getStats);
+router.get('/ops', ...menu('ops'), ops.getOps);
+router.put('/ops/alerts', ...menu('ops'), ops.putFlags);
+router.post('/ops/telegram-test', ...menu('ops'), ops.testTelegram);
+router.post('/ops/backup', ...menu('ops'), ops.backupNow);
+router.get('/ops/backup/download', ...menu('ops'), ops.backupDownload);
+router.post('/ops/restore', ...menu('ops'), ops.restoreBackup);
+router.post('/ops/health', ...menu('ops'), ops.healthNow);
+router.get('/ops/dupes', ...menu('ops'), ops.getDupes);
+router.put('/ops/max-accounts', ...menu('ops'), ops.putMaxAccounts);
+router.post('/ops/dupes/allow', ...menu('ops'), ops.allowDupe);
+router.post('/ops/revenue', ...menu('ops'), ops.addRevenue);
+router.get('/ops/revenue', ...menu('ops'), ops.revenueLog);
+router.get('/lyrics/search', ...menu('audio'), extras.searchLyrics);
+router.put('/ops/referral', ...menu('ops'), ops.putReferralBonus);
+router.get('/team', ...menu('staff'), require('../controllers/teamController').adminGet);
+router.put('/team', ...menu('staff'), require('../controllers/teamController').adminPut);
+router.get('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminGet);
+router.put('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminPut);
+router.post('/wa-alert/test', ...menu('system'), require('../controllers/waAlertController').adminTest);
+router.get('/ai', ...menu('system'), require('../controllers/aiController').adminGet);
+router.put('/ai', ...menu('system'), require('../controllers/aiController').adminPut);
+router.post('/songs/start', ...menu('audio'), songs.startUpload);
+router.post('/songs/chunk', ...menu('audio'), songs.uploadChunk);
+router.post('/songs/finish', ...menu('audio'), songs.finishUpload);
+router.delete('/background', ...anyMenu('system', 'audio'), ctrl.deleteBackground);
+router.post('/system/reset-stats', ...menu('danger'), ctrl.resetGlobalStats);
+router.post('/system/reset-limits', ...menu('danger'), ctrl.resetAllLimits);
+router.post('/system/apply-default-limit', ...anyMenu('system', 'danger'), ctrl.applyDefaultLimit);
 
 module.exports = router;

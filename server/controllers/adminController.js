@@ -2,6 +2,7 @@ const { getDb, getAuth } = require('../config/firebase');
 const { adsOf, cleanAds } = require('../services/adsService');
 const { invalidateUser } = require('../middleware/auth');
 const { logAction } = require('../services/auditService');
+const accessSvc = require('../services/accessService');
 const { getTodayJakarta, clearDefaultLimitCache } = require('../services/limitService');
 const { checkApiStatus } = require('../services/apiService');
 const { sanitizePlaylist, readPlaylist } = require('../services/playlistService');
@@ -506,13 +507,14 @@ async function getSystemSettings(req, res) {
 
 async function updateSystemSettings(req, res) {
   const actor = req.user;
+  const sysOk = ['system', 'danger', 'audio'].some((id) => accessSvc.can(actor, id)); // owner, atau staf yang diberi menu itu
   const { maintenance, maintenanceMessage, defaultDailyLimit, dailyLimit, version, welcomeMessage, apiStatus, backsoundEnabled, backsoundUrl, backsoundPlaylist, bgEnabled, bgSource, bgUrl, bgBlur, dashboardStyle, ticker } = req.body;
   const db = getDb();
   const updates = {};
   if (maintenance !== undefined) updates['system/maintenance'] = maintenance === true || maintenance === 'true';
   if (maintenanceMessage !== undefined) updates['system/maintenanceMessage'] = String(maintenanceMessage).substring(0, 300);
   // Lock create: hanya owner
-  if (actor.role === 'owner') {
+  if (sysOk) {
     if (req.body.adsEnabled !== undefined) updates['system/adsEnabled'] = req.body.adsEnabled === true || req.body.adsEnabled === 'true';
     if (req.body.ads !== undefined) updates['system/ads'] = cleanAds(req.body.ads);
     if (req.body.genLock !== undefined) updates['system/genLock'] = req.body.genLock === true || req.body.genLock === 'true';
@@ -531,7 +533,7 @@ async function updateSystemSettings(req, res) {
   if (apiStatus !== undefined) updates['system/apiStatus'] = apiStatus;
 
   // Backsound: hanya owner
-  if (actor.role === 'owner') {
+  if (sysOk) {
     if (backsoundEnabled !== undefined) updates['system/backsoundEnabled'] = backsoundEnabled === true || backsoundEnabled === 'true';
     if (backsoundUrl !== undefined) {
       const url = String(backsoundUrl).trim();
@@ -557,7 +559,7 @@ async function updateSystemSettings(req, res) {
   }
 
   // Background kustom: hanya owner
-  if (actor.role === 'owner') {
+  if (sysOk) {
     if (bgEnabled !== undefined) updates['system/bgEnabled'] = bgEnabled === true || bgEnabled === 'true';
     if (bgBlur !== undefined) {
       const b = Number(bgBlur);
@@ -583,14 +585,14 @@ async function updateSystemSettings(req, res) {
     }
   }
   // Tampilan dashboard (abu-abu / RGB bergerak): hanya owner
-  if (actor.role === 'owner' && dashboardStyle !== undefined) {
+  if (sysOk && dashboardStyle !== undefined) {
     if (dashboardStyle !== 'gray' && dashboardStyle !== 'rgb') {
       return res.status(400).json({ success: false, message: 'Tampilan dashboard tidak valid' });
     }
     updates['system/dashboardStyle'] = dashboardStyle;
   }
   // Running text dashboard: hanya owner
-  if (actor.role === 'owner' && ticker !== undefined) {
+  if (sysOk && ticker !== undefined) {
     try { updates['system/ticker'] = sanitizeTicker(ticker); }
     catch (e) { return res.status(400).json({ success: false, message: e.message }); }
   }

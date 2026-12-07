@@ -656,7 +656,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
-  <script src="/assets/js/panel-menu.js?v=1"></script>
+  <script src="/assets/js/panel-menu.js?v=3"></script>
   <script>
     let allUsers = [];
     let allLogs = [];
@@ -1980,15 +1980,33 @@
       if (!user) { window.location.href = '/login'; return; }
 
       const role = Auth.userData && Auth.userData.role;
-      if (role !== 'owner') {
-        Toast.error('Hanya owner yang dapat mengakses halaman ini');
+      // Owner penuh. Staf hanya boleh masuk kalau owner memberi akses menu (lewat bot WhatsApp).
+      const acc = window.PanelMenu ? PanelMenu.access(role, Auth.userData && Auth.userData.menuAccess) : {};
+      const anyGrant = Object.keys(acc).some(k => acc[k]);
+      if (role !== 'owner' && !(['moderator', 'admin', 'manager'].includes(role) && anyGrant)) {
+        Toast.error('Halaman ini hanya untuk owner atau staf yang diberi akses');
         window.location.href = '/admin';
         return;
       }
+      if (role !== 'owner') {
+        // buang tab yang aksesnya belum diberikan
+        const menuOf = { allusers: 'users' };
+        document.querySelectorAll('.owner-tab').forEach(b => {
+          const t = b.dataset.tab;
+          if (acc[menuOf[t] || t]) return;
+          b.remove();
+          const pn = document.getElementById('tab-' + t); if (pn) pn.remove();
+        });
+        const fb = document.querySelector('.owner-tab');
+        const ft = fb ? fb.dataset.tab : 'overview';
+        document.querySelectorAll('.owner-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === ft));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + ft));
+        window.__firstTab = ft;
+      }
 
       Nav.init('');
-      if (window.PanelMenu) PanelMenu.init({ page: 'owner', role });
-      loadTab('overview');
+      if (window.PanelMenu) PanelMenu.init({ page: 'owner', role, access: role === 'owner' ? null : acc });
+      loadTab(window.__firstTab || 'overview');
     });
   </script>
   <script src="/assets/js/backsound.js?v=10"></script>

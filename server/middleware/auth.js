@@ -43,13 +43,13 @@ async function verifyToken(req, res, next) {
     if (!userData) {
       const db = getDb();
       const f = (k) => db.ref(`users/${uid}/${k}`).once('value').then((x) => x.val());
-      const [role, status, name, email, premiumExpiresAt] = await Promise.all([
-        f('role'), f('status'), f('name'), f('email'), f('premiumExpiresAt'),
+      const [role, status, name, email, premiumExpiresAt, menuAccess] = await Promise.all([
+        f('role'), f('status'), f('name'), f('email'), f('premiumExpiresAt'), f('menuAccess'),
       ]);
       if (role === null && status === null && email === null) {
         return res.status(401).json({ success: false, message: 'Akun tidak ditemukan' });
       }
-      userData = { role, status, name, email, premiumExpiresAt };
+      userData = { role, status, name, email, premiumExpiresAt, menuAccess };
       // Premium habis -> otomatis jadi user biasa
       userData = await expirePremiumIfNeeded(db, uid, userData);
       writeUserCache(uid, userData);
@@ -72,6 +72,7 @@ async function verifyToken(req, res, next) {
       status: userData.status || 'active',
       name: userData.name,
       email: userData.email,
+      menuAccess: userData.menuAccess || null,
     };
     next();
   } catch (err) {

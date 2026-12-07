@@ -232,7 +232,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
-  <script src="/assets/js/panel-menu.js?v=1"></script>
+  <script src="/assets/js/panel-menu.js?v=3"></script>
   <script>
     let userData = null;
     let allUsers = [];
@@ -678,25 +678,32 @@
       userData = Auth.userData;
       const role = userData && userData.role;
       const allowed = ['moderator','admin','manager','owner'];
-      if (!allowed.includes(role)) {
+      const acc = window.PanelMenu ? PanelMenu.access(role, userData && userData.menuAccess) : null;
+      if (!allowed.includes(role) || (acc && !Object.keys(acc).some(k => acc[k]))) {
         Toast.error('Akses ditolak');
         window.location.href = '/dashboard';
         return;
       }
 
+      // Staf yang diberi menu halaman Owner (Sistem, Staff, dll) dialihkan ke panel lengkap
+      if (acc && ['staff', 'ops', 'community', 'stickers', 'audio', 'system', 'danger'].some(k => acc[k]) && role !== 'owner') { window.location.href = '/owner'; return; }
+
       Nav.init('');
       // Tab dibatasi per role: moderator=pengumuman, admin=+email, manager=+statistik/user/redeem/log, sistem=owner
+      // (akses per menu bisa diatur owner lewat bot: menuAccess; kosong = ikut role)
       const lvl = { moderator: 2, admin: 3, manager: 4, owner: 5 }[role] || 0;
       const tabMin = { announce: 2, emails: 3, stats: 4, users: 4, redeem: 4, logs: 4, system: 5 };
+      const tabMenu = { stats: 'overview', announce: 'announce', emails: 'emails', users: 'users', redeem: 'redeem', logs: 'logs' };
       Object.keys(tabMin).forEach(t => {
-        if (lvl >= tabMin[t]) return;
+        if (tabMenu[t] ? acc[tabMenu[t]] : lvl >= tabMin[t]) return;
         const b = document.querySelector('.admin-tab[data-tab="' + t + '"]'); if (b) b.remove();
         const pn = document.getElementById('tab-' + t); if (pn) pn.remove();
       });
-      const first = lvl >= 4 ? 'stats' : lvl >= 3 ? 'emails' : 'announce';
+      const firstBtn = document.querySelector('.admin-tab');
+      const first = firstBtn ? firstBtn.dataset.tab : 'announce';
       document.querySelectorAll('.admin-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === first));
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + first));
-      if (window.PanelMenu) PanelMenu.init({ page: 'admin', role });
+      if (window.PanelMenu) PanelMenu.init({ page: 'admin', role, access: acc });
       loadTab(first);
     });
   </script>

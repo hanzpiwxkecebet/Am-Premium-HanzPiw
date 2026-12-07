@@ -13,6 +13,7 @@
     // users/{uid}
     // ----------------------------------------------------------------
     "users": {
+      ".indexOn": ["role"],
       "$uid": {
         // User hanya bisa baca datanya sendiri
         ".read": "auth !== null && auth.uid === $uid",

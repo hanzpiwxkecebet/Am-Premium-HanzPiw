@@ -78,8 +78,22 @@
 
   var st = null;
 
+  // Akses menu staf: sama dengan server (accessService). menuAccess kosong = ikut role.
+  var STAFF_MENU_MIN = { overview: 'manager', announce: 'moderator', emails: 'admin', users: 'manager', redeem: 'manager', logs: 'manager', staff: 'owner', ops: 'owner', community: 'owner', stickers: 'owner', audio: 'owner', system: 'owner', danger: 'owner' };
+  function effectiveAccess(role, ma) {
+    var out = {}, staff = role === 'moderator' || role === 'admin' || role === 'manager';
+    var explicit = ma && typeof ma === 'object';
+    Object.keys(STAFF_MENU_MIN).forEach(function (id) {
+      if (role === 'owner') out[id] = true;
+      else if (!staff) out[id] = false;
+      else if (explicit) out[id] = ma[id] === true;
+      else out[id] = (LEVEL[role] || 0) >= LEVEL[STAFF_MENU_MIN[id]];
+    });
+    return out;
+  }
   function accessible(it) {
-    if ((LEVEL[st.role] || 0) < LEVEL[it.min]) return false;
+    if (st.access) { if (!st.access[it.id]) return false; }
+    else if ((LEVEL[st.role] || 0) < LEVEL[it.min]) return false;
     var tab = it[st.page]; if (!tab) return false;
     return !!document.querySelector(st.tabSel + '[data-tab="' + tab + '"]');
   }
@@ -98,7 +112,7 @@
   function go(it) {
     if (!accessible(it)) {
       var need = ROLE_LABEL[it.min] || it.min;
-      if (window.Toast && Toast.info) Toast.info(T('Menu ini khusus ' + need + (it.min === 'owner' ? '' : ' ke atas'), 'This menu is for ' + need + (it.min === 'owner' ? ' only' : ' and above')));
+      if (window.Toast && Toast.info && st.access) Toast.info(T('Akses menu ini belum diberikan owner', 'Access to this menu has not been granted by the owner')); else if (window.Toast && Toast.info) Toast.info(T('Menu ini khusus ' + need + (it.min === 'owner' ? '' : ' ke atas'), 'This menu is for ' + need + (it.min === 'owner' ? ' only' : ' and above')));
       return;
     }
     var b = document.querySelector(st.tabSel + '[data-tab="' + it[st.page] + '"]');
@@ -176,10 +190,11 @@
 
   window.PanelMenu = {
     SECTIONS: SECTIONS,
+    access: effectiveAccess,
     // page: 'owner' | 'admin'. Panggil setelah role diketahui dan tab yang tidak boleh sudah dibuang.
     init: function (opts) {
       if (st) return;
-      st = { page: opts.page, role: opts.role, tabSel: opts.page === 'owner' ? '.owner-tab' : '.admin-tab' };
+      st = { page: opts.page, role: opts.role, access: opts.access || null, tabSel: opts.page === 'owner' ? '.owner-tab' : '.admin-tab' };
       build();
     },
   };

@@ -141,6 +141,7 @@ app.use('/api/redeem', require('./routes/redeem'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/cron', require('./routes/cron'));
 app.use('/api/chat', require('./routes/chat'));
+app.use('/api/bot', require('./routes/bot'));
 
 // Health check. ?deep=1 = diagnosa koneksi database (hanya menampilkan true/false & waktu, TIDAK pernah nilai secret)
 app.get('/api/health', async (req, res) => {

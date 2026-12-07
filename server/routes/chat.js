@@ -12,6 +12,8 @@ const reactLimit = dbRateLimit({ name: 'chat-react', windowMs: 20 * 1000, max: 2
 const uploadLimit = dbRateLimit({ name: 'chat-up', windowMs: 2 * 60 * 1000, max: 6, key: uid, message: 'Terlalu banyak unggah gambar. Coba lagi sebentar.' });
 const staff = [verifyToken, requireMinRole('moderator')];
 const owner = [verifyToken, requireMinRole('owner')];
+const { requireMenu } = require('../services/accessService');
+const stickerMenu = [verifyToken, requireMenu('stickers')];
 
 // Media publik (id acak, tidak bisa ditebak) — dipakai <img>/<video> yang tidak bisa mengirim token
 router.get('/media/:id', ctrl.serveMedia);
@@ -54,9 +56,9 @@ router.delete('/rooms/:id', ...owner, ctrl.deleteRoom);
 router.post('/pin', ...staff, ctrl.setPin);
 router.delete('/pin', ...staff, ctrl.clearPin);
 
-router.get('/stickers', ...owner, ctrl.listStickers);
-router.post('/stickers/import', ...owner, ctrl.importStickers);
-router.delete('/stickers/pack/:pack', ...owner, ctrl.deletePack);
-router.delete('/stickers/:id', ...owner, ctrl.deleteSticker);
+router.get('/stickers', ...stickerMenu, ctrl.listStickers);
+router.post('/stickers/import', ...stickerMenu, ctrl.importStickers);
+router.delete('/stickers/pack/:pack', ...stickerMenu, ctrl.deletePack);
+router.delete('/stickers/:id', ...stickerMenu, ctrl.deleteSticker);
 
 module.exports = router;
