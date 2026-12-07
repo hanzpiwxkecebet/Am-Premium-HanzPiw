@@ -243,7 +243,7 @@
     audio = new Audio();
     audio.dataset.src = curUrl;
     audio.loop = loopFlag();   // ulang satu lagu / satu lagu saja: loop; selain itu lanjut ke berikutnya
-    audio.preload = 'auto';
+    audio.preload = (window.AMDataSaver && window.AMDataSaver.active()) ? 'none' : 'auto';
     audio.volume = VOLUME;
     failed = false;
 

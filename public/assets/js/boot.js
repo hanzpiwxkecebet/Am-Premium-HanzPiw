@@ -2,6 +2,27 @@
 // 1) Warm-up server (kurangi cold start Vercel)
 // 2) Cache stale-while-revalidate (data lama tampil instan, lalu disegarkan)
 // 3) Top progress bar, reveal bertahap, ripple (micro animation)
+// ─── Mode hemat data (Otomatis / Aktif / Nonaktif) ───────────────
+// Aktif: partikel mati, gambar/stiker video/preview link dimuat saat diketuk, musik tidak diunduh sebelum diputar.
+(function () {
+  'use strict';
+  var KEY = 'am_datasaver';
+  function mode() { try { var m = localStorage.getItem(KEY); return m === 'on' || m === 'off' ? m : 'auto'; } catch (e) { return 'auto'; } }
+  function slowNet() {
+    try {
+      var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      return !!(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')));
+    } catch (e) { return false; }
+  }
+  function active() { var m = mode(); return m === 'on' || (m === 'auto' && slowNet()); }
+  function apply() { try { document.documentElement.classList.toggle('datasaver', active()); } catch (e) { /* abaikan */ } }
+  window.AMDataSaver = {
+    mode: mode, active: active, on: active, apply: apply,
+    set: function (m) { try { localStorage.setItem(KEY, m === 'on' || m === 'off' ? m : 'auto'); } catch (e) { /* abaikan */ } apply(); }
+  };
+  apply();
+})();
+
 (function () {
   'use strict';
 

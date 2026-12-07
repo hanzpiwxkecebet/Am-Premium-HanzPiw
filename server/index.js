@@ -107,7 +107,7 @@ app.use('/api/', generalLimiter);
 
 // URL bersih: /dashboard (bukan /pages/dashboard.html). Di Vercel ini ditangani vercel.json;
 // blok ini untuk menjalankan lokal / hosting lain (mis. Pterodactyl).
-const CLEAN_PAGES = ['login', 'register', 'dashboard', 'generator', 'history', 'redeem', 'updates', 'chat', 'profile', 'admin', 'owner', 'maintenance'];
+const CLEAN_PAGES = ['login', 'register', 'dashboard', 'generator', 'history', 'leaderboard', 'redeem', 'updates', 'chat', 'profile', 'admin', 'owner', 'maintenance'];
 const NOT_FOUND_PAGE = path.join(__dirname, '../public/404.html');
 const sendNotFound = (req, res) => res.status(404).sendFile(NOT_FOUND_PAGE);
 

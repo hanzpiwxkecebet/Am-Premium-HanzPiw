@@ -36,6 +36,15 @@ router.post('/dms/read', verifyToken, chatReadLimiter, ctrl.readDm);
 router.post('/typing', verifyToken, dbRateLimit({ name: 'chat-typing', windowMs: 20 * 1000, max: 15, key: uid, message: 'Terlalu cepat.' }), ctrl.postTyping);
 router.post('/read', verifyToken, dbRateLimit({ name: 'chat-read', windowMs: 20 * 1000, max: 10, key: uid, message: 'Terlalu cepat.' }), ctrl.postRead);
 router.post('/react', verifyToken, reactLimit, ctrl.reactMessage);
+const comm = require('../controllers/communityController');
+router.get('/mine', verifyToken, comm.getMine);
+router.post('/tick', verifyToken, comm.tick);
+router.post('/giveaway', verifyToken, dbRateLimit({ name: 'chat-gv', windowMs: 60 * 1000, max: 5, key: uid, message: 'Terlalu sering membuat giveaway.' }), comm.createGiveaway);
+router.post('/giveaway/join', verifyToken, dbRateLimit({ name: 'chat-gvj', windowMs: 60 * 1000, max: 20, key: uid, message: 'Terlalu cepat.' }), comm.joinGiveaway);
+router.post('/giveaway/finish', verifyToken, dbRateLimit({ name: 'chat-gvf', windowMs: 60 * 1000, max: 20, key: uid, message: 'Terlalu cepat.' }), comm.finishGiveaway);
+router.post('/quiz/answer', verifyToken, dbRateLimit({ name: 'chat-qz', windowMs: 60 * 1000, max: 15, key: uid, message: 'Terlalu cepat.' }), comm.answerQuiz);
+router.get('/preview', verifyToken, dbRateLimit({ name: 'chat-preview', windowMs: 60 * 1000, max: 30, key: uid, message: 'Terlalu banyak pratinjau.' }), ctrl.getPreview);
+router.post('/edit', verifyToken, dbRateLimit({ name: 'chat-edit', windowMs: 60 * 1000, max: 10, key: uid, message: 'Terlalu sering mengedit.' }), ctrl.editMessage);
 router.delete('/message/:id', verifyToken, ctrl.deleteMessage);
 
 router.get('/rooms', verifyToken, chatReadLimiter, ctrl.getRooms);

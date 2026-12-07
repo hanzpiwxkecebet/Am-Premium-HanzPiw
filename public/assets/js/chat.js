@@ -73,6 +73,45 @@
     return box;
   }
 
+  // ─── Pratinjau link (satu kartu per pesan, dimuat saat terlihat) ───
+  var pvCache = {};
+  function firstUrl(text) {
+    var m = /https:\/\/[^\s<>"']+/i.exec(text || '');
+    if (!m) return '';
+    return m[0].replace(/[.,;:!?)\]]+$/, '');
+  }
+  function fetchPv(url) {
+    if (!pvCache[url]) pvCache[url] = AMApp.apiCall('GET', '/api/chat/preview?url=' + encodeURIComponent(url)).then(function (r) { return r.data || null; }).catch(function () { return null; });
+    return pvCache[url];
+  }
+  function previewEl(text) {
+    var url = firstUrl(text);
+    if (!url || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(url)) return null;
+    var box = el('div', 'cm-pv');
+    var paint = function () {
+      fetchPv(url).then(function (d) {
+        if (!d) { box.remove(); return; }
+        var a = el('a', 'cm-pv-card'); a.href = d.url || url; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+        if (d.image && !dsOn()) { var im = el('img', 'cm-pv-img'); im.src = d.image; im.alt = ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer'; im.addEventListener('error', function () { im.remove(); }); a.appendChild(im); }
+        var tx = el('div', 'cm-pv-tx');
+        if (d.site) tx.appendChild(el('span', 'cm-pv-site', d.site));
+        if (d.title) tx.appendChild(el('b', 'cm-pv-t', d.title));
+        if (d.description) tx.appendChild(el('span', 'cm-pv-d', d.description));
+        a.appendChild(tx);
+        box.textContent = ''; box.appendChild(a);
+        if (S.stick) scrollBottom();
+      });
+    };
+    if (dsOn()) {
+      var host = ''; try { host = new URL(url).hostname; } catch (e) { /* abaikan */ }
+      box.appendChild(tapToLoad('Ketuk untuk pratinjau ' + host + ' (hemat data)', function () { paint(); return box.cloneNode(false); }));
+    } else if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) { if (es[0] && es[0].isIntersecting) { io.disconnect(); paint(); } }, { root: list });
+      io.observe(box);
+    } else paint();
+    return box;
+  }
+
   // ─── Avatar ───────────────────────────────────────────────
   var avaCache = {}, avaPending = {}, avaTimer = null;
   function setAva(d, url) {
@@ -81,8 +120,8 @@
     var img = el('img'); img.alt = ''; img.src = url; img.loading = 'lazy';
     d.appendChild(img);
   }
-  function avatarEl(uid, name) {
-    var d = el('div', 'cm-ava', (String(name || '?').trim().charAt(0) || '?').toUpperCase());
+  function avatarEl(uid, name, fr) {
+    var d = el('div', 'cm-ava' + (fr && fr !== 'none' ? ' frm fr-' + fr : ''), (String(name || '?').trim().charAt(0) || '?').toUpperCase());
     d.setAttribute('data-uid', uid);
     if (avaCache[uid]) setAva(d, avaCache[uid]);
     else if (!(uid in avaCache)) { avaPending[uid] = 1; clearTimeout(avaTimer); avaTimer = setTimeout(flushAvatars, 150); }
@@ -105,17 +144,30 @@
 
   // ─── Render pesan ─────────────────────────────────────────
   // Kelas garis bubble berjalan per role (CSS: .cm-bub.r-<role>)
-  function roleCls(role) { return { owner: 1, manager: 1, admin: 1, moderator: 1, premium: 1, ai: 1 }[role] ? ' r-' + role : ''; }
+  function roleCls(role, lv) { if (lv >= 100 && role !== 'ai') return ' r-fire'; return { owner: 1, manager: 1, admin: 1, moderator: 1, premium: 1, ai: 1 }[role] ? ' r-' + role : ''; }
+  function lvTier(l) { return l >= 100 ? 'tmax' : l >= 60 ? 't3' : l >= 30 ? 't2' : l >= 10 ? 't1' : ''; }
+  function lvChip(l) {
+    var c = el('span', 'lvchip cm-lv ' + lvTier(l));
+    if (l >= 100) { c.appendChild(icon('flame')); c.appendChild(document.createTextNode('MAX')); } else c.textContent = 'Lv ' + l;
+    return c;
+  }
   function badgeEl(role, label) {
     if (role === 'ai') return el('span', 'badge badge-ai', label || 'AI');
     if (!LABELS[role]) return null;
     return el('span', 'badge ' + Auth.getRoleBadgeClass(role), LABELS[role]);
   }
+  function dsOn() { return !!(window.AMDataSaver && window.AMDataSaver.active()); }
+  // Hemat data: gambar baru diunduh setelah diketuk
+  function tapToLoad(label, load) {
+    var b = el('button', 'ds-tap', label); b.type = 'button';
+    b.addEventListener('click', function (e) { e.stopPropagation(); var p = b.parentNode; if (p) { var n = load(); p.replaceChild(n, b); } });
+    return b;
+  }
   function stickerNode(id) {
     var meta = S.stickers[id];
     var url = '/api/chat/sticker/' + encodeURIComponent(id);
     if (meta && meta.m === 'video/webm') {
-      var v = el('video', 'cm-st'); v.src = url; v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+      var v = el('video', 'cm-st'); v.src = url; v.autoplay = !dsOn(); v.preload = dsOn() ? 'none' : 'auto'; v.loop = true; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
       return v;
     }
     var im = el('img', 'cm-st'); im.src = url; im.alt = 'stiker'; im.loading = 'lazy';
@@ -286,6 +338,10 @@
   function updateMsg(v) {
     var old = S.byId[v.id]; if (!old) return;
     old.reactions = v.reactions || null;
+    if (v.text !== undefined) old.text = v.text;
+    old.edited = !!v.edited; old.editedAt = v.editedAt || 0;
+    if (v.gv) old.gv = v.gv;
+    if (v.qz) old.qz = v.qz;
     redrawMsg(v.id);
   }
 
@@ -293,10 +349,10 @@
     var mine = m.uid === S.uid;
     var row = el('div', 'cm-row' + (mine ? ' mine' : ''));
     row.setAttribute('data-id', m.id);
-    if (!mine) row.appendChild(avatarEl(m.uid, m.name));
+    if (!mine) row.appendChild(avatarEl(m.uid, m.name, m.fr));
     var col = el('div', 'cm-col');
     var onlySticker = !!m.st && !m.text;
-    var bub = el('div', 'cm-bub' + roleCls(m.role) + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
+    var bub = el('div', 'cm-bub' + roleCls(m.role, m.lv) + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
 
     if (!mine) {
       var head = el('div', 'cm-head');
@@ -305,12 +361,14 @@
       nm.addEventListener('click', function () { if (m.username) insertMention(m.username); });
       head.appendChild(nm);
       var bd = badgeEl(m.role, m.badge); if (bd) head.appendChild(bd);
+      if (m.lv && m.role !== 'ai') head.appendChild(lvChip(m.lv));
       bub.appendChild(head);
     } else {
       // Pesan sendiri: tampilkan role-mu juga
       var mh = el('div', 'cm-head'); mh.style.justifyContent = 'flex-end';
       mh.appendChild(el('span', 'cm-name', 'Kamu'));
       var mb = badgeEl(m.role || 'user'); if (mb) mh.appendChild(mb);
+      if (m.lv) mh.appendChild(lvChip(m.lv));
       bub.appendChild(mh);
     }
     if (m.reply) {
@@ -321,21 +379,28 @@
       bub.appendChild(q);
     }
     if (m.img) {
-      var im = el('img', 'cm-img'); im.src = '/api/chat/media/' + encodeURIComponent(m.img); im.alt = 'gambar'; im.loading = 'lazy';
-      im.addEventListener('click', function () { lightbox(im.src); });
-      im.addEventListener('load', function () { if (S.stick) scrollBottom(); });
-      bub.appendChild(im);
+      var mkImg = function () {
+        var im = el('img', 'cm-img'); im.src = '/api/chat/media/' + encodeURIComponent(m.img); im.alt = 'gambar'; im.loading = 'lazy';
+        im.addEventListener('click', function () { lightbox(im.src); });
+        im.addEventListener('load', function () { if (S.stick) scrollBottom(); });
+        return im;
+      };
+      bub.appendChild(dsOn() ? tapToLoad('Ketuk untuk memuat gambar (hemat data)', mkImg) : mkImg());
     }
     if (m.poll) bub.appendChild(pollEl(m));
+    if (m.gv) bub.appendChild(gvEl(m));
+    if (m.qz) bub.appendChild(qzEl(m));
     if (m.voice) bub.appendChild(voiceEl(m));
     if (m.song) bub.appendChild(songCard(m.song));
     if (m.st) bub.appendChild(stickerNode(m.st));
-    if (m.text) bub.appendChild(richText(m.text));
+    if (m.text && !m.gv && !m.qz) bub.appendChild(richText(m.text));
+    if (m.text && !m.poll && !m.gv && !m.qz) { var pvx = previewEl(m.text); if (pvx) bub.appendChild(pvx); }
 
     var rx = reactsEl(m); if (rx) bub.appendChild(rx);
 
     var foot = el('div', 'cm-foot');
     foot.appendChild(el('span', 'cm-time', fmtTime(m.ts)));
+    if (m.edited) foot.appendChild(el('span', 'cm-edited', ' · ' + (window.I18n ? I18n.t('diedit', 'edited') : 'diedit')));
     bub.appendChild(foot);
 
     // Aksi (reaksi, balas, pin, hapus) muncul saat gelembung diketuk
@@ -345,9 +410,10 @@
     acts.appendChild(rb);
     acts.appendChild(act('', 'reply', 'Balas', function () { setReply(m); row.classList.remove('open'); }));
     if (isStaff()) acts.appendChild(act('', 'pin', 'Pin pesan', function () { pinMsg(m); row.classList.remove('open'); }));
+    if (canEdit(m)) acts.appendChild(act('', 'pencil', 'Edit', function () { setEdit(m); row.classList.remove('open'); }));
     if (mine || isStaff()) acts.appendChild(act('danger', 'trash', 'Hapus', function () { delMsg(m); }));
     bub.addEventListener('click', function (e) {
-      if (e.target.closest('a, button, img, video, .cm-song, .cm-voice, .cm-poll')) return;
+      if (e.target.closest('a, button, img, video, .cm-song, .cm-voice, .cm-poll, .cm-ev')) return;
       var was = row.classList.contains('open');
       var o = list.querySelectorAll('.cm-row.open'); for (var i = 0; i < o.length; i++) o[i].classList.remove('open');
       closeReactPicker();
@@ -579,7 +645,36 @@
     $('chat-reply').classList.add('show');
     input.focus();
   }
-  function clearReply() { S.reply = null; $('chat-reply').classList.remove('show'); }
+  function clearReply() {
+    S.reply = null; $('chat-reply').classList.remove('show');
+    if (S.edit) { S.edit = null; input.value = ''; grow(); }
+  }
+  // ─── Edit pesan (5 menit) ───
+  var EDIT_MS = 5 * 60 * 1000;
+  function canEdit(m) {
+    return m.uid === S.uid && !m.poll && !m.song && !m.voice && !m.gv && !m.qz && !!(m.text || m.img || m.st) && Date.now() - (m.ts || 0) < EDIT_MS;
+  }
+  function setEdit(m) {
+    if (!canEdit(m)) { Toast.info('Batas waktu edit (5 menit) sudah lewat'); redrawMsg(m.id); return; }
+    S.reply = null; S.edit = m;
+    $('chat-reply-name').textContent = 'Mengedit pesan';
+    $('chat-reply-text').textContent = (m.text || '').slice(0, 80);
+    $('chat-reply').classList.add('show');
+    input.value = m.text || ''; grow(); input.focus();
+  }
+  async function doEdit() {
+    var m = S.edit, text = input.value.trim();
+    if (!m) return;
+    if (!text) { Toast.error('Teks tidak boleh kosong'); return; }
+    setSending(true);
+    try {
+      var r = await AMApp.apiCall('POST', '/api/chat/edit', Object.assign({ id: m.id, text: text }, tfields()));
+      var cur = S.byId[m.id];
+      if (cur && r.data) { cur.text = r.data.text; cur.edited = true; cur.editedAt = r.data.editedAt || Date.now(); redrawMsg(m.id); }
+      S.edit = null; input.value = ''; grow(); closeMention(); $('chat-reply').classList.remove('show');
+    } catch (e) { Toast.error(e.message || 'Gagal mengedit'); }
+    finally { setSending(false); }
+  }
   function insertMention(u) {
     var v = input.value;
     input.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + u + ' ';
@@ -697,6 +792,7 @@
     // Izin notifikasi browser diminta sekali, saat user menekan kirim (harus dari gestur user)
     try { if ('Notification' in window && Notification.permission === 'default' && !localStorage.getItem('am_notif_asked')) { localStorage.setItem('am_notif_asked', '1'); Notification.requestPermission(); } } catch (e) { /* abaikan */ }
     if (S.sending) return;
+    if (S.edit) return doEdit();
     var text = input.value.trim();
     if (!text && !S.img && !S.song) return;
     setSending(true);
@@ -719,6 +815,7 @@
       var hadImg = !!S.img;
       input.value = ''; grow(); closeMention(); clearReply(); setImage(null); toggleStickers(false); clearShare();
       S.stick = true;
+      if (pr && pr.data && pr.data.xp && pr.data.xp.leveled) Toast.success('Naik ke Level ' + pr.data.xp.level + '!');
       if (!hadImg && text) askAssistant(pr && pr.data && pr.data.id);
       if (S.mode === 'poll') pollOnce();
     } catch (e) { Toast.error(e.message || 'Gagal mengirim'); }
@@ -990,6 +1087,7 @@
     $('chat-typing').style.display = S.dmPanel ? 'none' : '';
     if (isDm()) $('chat-dmhead-name').textContent = S.target.name || 'User';
     var pb = $('chat-poll-btn'); if (pb) pb.style.display = isOwner() && !isDm() ? '' : 'none';
+    var gb = $('chat-gv-btn'); if (gb) gb.style.display = isAdminUp() && !isDm() ? '' : 'none';
     $('chat-input').placeholder = isAdminUp() && !isDm() ? (window.I18n ? I18n.t('Ketik pesan... (/closegc, /opengc)', 'Type a message... (/closegc, /opengc)') : 'Ketik pesan... (/closegc, /opengc)') : (window.I18n ? I18n.t('Ketik pesan...', 'Type a message...') : 'Ketik pesan...');
   }
   async function switchTarget(t) {
@@ -1053,6 +1151,9 @@
     $('chat-poll-btn').addEventListener('click', function () { $('chat-pollform').classList.toggle('show'); });
     $('chat-poll-x').addEventListener('click', function () { $('chat-pollform').classList.remove('show'); });
     $('chat-poll-ok').addEventListener('click', createPoll);
+    $('chat-gv-btn').addEventListener('click', openGvForm);
+    $('chat-gv-x').addEventListener('click', function () { $('chat-gvform').classList.remove('show'); });
+    $('chat-gv-ok').addEventListener('click', createGv);
     paintTabs();
   }
   async function createPoll() {
@@ -1065,6 +1166,119 @@
       $('chat-pollform').classList.remove('show'); S.stick = true;
       if (S.mode === 'poll') pollOnce();
     } catch (e) { Toast.error(e.message || 'Gagal membuat polling'); }
+  }
+
+
+  // ─── Giveaway & kuis ───
+  S.mine = S.mine || {};
+  function loadMine() {
+    return AMApp.apiCall('GET', '/api/chat/mine').then(function (r) {
+      S.mine = (r && r.data) || {};
+      Object.keys(S.byId).forEach(function (id) { if (S.byId[id].gv || S.byId[id].qz) redrawMsg(id); });
+    }).catch(function () { /* opsional */ });
+  }
+  function fmtLeft(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    return h ? h + 'j ' + m + 'm' : m ? m + 'm ' + sec + 'd' : sec + 'd';
+  }
+  var gvFin = {};
+  function finishGv(id, extra) {
+    return AMApp.apiCall('POST', '/api/chat/giveaway/finish', Object.assign({ id: id }, tfields(), extra || {})).then(function (r) {
+      var m = S.byId[id];
+      if (m && m.gv && r.data) { m.gv.done = true; if (r.data.cancel) m.gv.cancel = true; if (r.data.won) m.gv.won = r.data.won; redrawMsg(id); }
+    });
+  }
+  function gvEl(m) {
+    var g = m.gv, now = Date.now(), ended = !!g.done || now >= g.endsAt;
+    var box = el('div', 'cm-ev cm-gv'); box.setAttribute('data-gv', m.id);
+    var h = el('div', 'cm-ev-h'); h.appendChild(icon('gift')); h.appendChild(el('span', null, 'Giveaway')); box.appendChild(h);
+    box.appendChild(el('div', 'cm-ev-prize', g.prize));
+    box.appendChild(el('div', 'cm-ev-meta', g.w + ' pemenang' + (g.minLv ? ' · min. Level ' + g.minLv : '') + ' · ' + (g.n || 0) + ' peserta'));
+    var joined = !!(S.mine[m.id] && S.mine[m.id].t === 'gv');
+    if (g.done) {
+      if (g.cancel) box.appendChild(el('div', 'cm-ev-win', 'Giveaway dibatalkan.'));
+      else if (g.won && g.won.length) {
+        var w = el('div', 'cm-ev-win'); w.appendChild(el('b', null, 'Pemenang: '));
+        w.appendChild(document.createTextNode(g.won.map(function (x) { return (x.username ? '@' + x.username : x.name); }).join(', ')));
+        box.appendChild(w);
+        if (g.won.some(function (x) { return x.uid === S.uid; })) box.appendChild(el('div', 'cm-ev-win', 'Selamat, kamu menang! +50 XP'));
+      } else box.appendChild(el('div', 'cm-ev-win', 'Selesai tanpa peserta.'));
+    } else if (ended) {
+      box.appendChild(el('div', 'cm-ev-win', 'Memilih pemenang…'));
+      if (!gvFin[m.id]) { gvFin[m.id] = 1; finishGv(m.id).catch(function () { gvFin[m.id] = 0; }); }
+    } else {
+      var cd = el('div', 'cm-ev-meta', 'Berakhir dalam '); var sp = el('b', 'cm-gv-left', fmtLeft(g.endsAt - now)); sp.setAttribute('data-end', g.endsAt); cd.appendChild(sp); box.appendChild(cd);
+      var b = el('button', 'cm-ev-btn', m.uid === S.uid ? 'Giveaway buatanmu' : joined ? 'Sudah ikut ✓' : 'Ikut'); b.type = 'button';
+      b.disabled = m.uid === S.uid || joined;
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        AMApp.apiCall('POST', '/api/chat/giveaway/join', Object.assign({ id: m.id }, tfields())).then(function (r) {
+          S.mine[m.id] = { t: 'gv' }; if (r.data && r.data.n != null) g.n = r.data.n; redrawMsg(m.id); Toast.success('Kamu ikut giveaway!');
+        }).catch(function (e) { b.disabled = false; Toast.error(e.message || 'Gagal ikut'); });
+      });
+      box.appendChild(b);
+      if (m.uid === S.uid || isOwner()) {
+        var row = el('div', 'cm-ev-row');
+        var fin = el('button', 'cm-ev-btn', 'Akhiri sekarang'); fin.type = 'button';
+        fin.addEventListener('click', function () { if (confirm('Akhiri giveaway sekarang dan pilih pemenang?')) finishGv(m.id, { force: true }).catch(function (e) { Toast.error(e.message); }); });
+        var can = el('button', 'cm-ev-btn', 'Batalkan'); can.type = 'button';
+        can.addEventListener('click', function () { if (confirm('Batalkan giveaway ini?')) finishGv(m.id, { cancel: true }).catch(function (e) { Toast.error(e.message); }); });
+        row.appendChild(fin); row.appendChild(can); box.appendChild(row);
+      }
+    }
+    return box;
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    var now = Date.now();
+    document.querySelectorAll('.cm-gv-left').forEach(function (n) {
+      var end = +n.getAttribute('data-end'); n.textContent = fmtLeft(end - now);
+      if (end - now <= 0) { var id = n.closest('[data-gv]').getAttribute('data-gv'); if (S.byId[id]) redrawMsg(id); }
+    });
+  }, 1000);
+
+  function qzEl(m) {
+    var z = m.qz, mine = S.mine[m.id] && S.mine[m.id].t === 'qz' ? S.mine[m.id] : null;
+    var closed = Date.now() - (m.ts || 0) > 24 * 3600 * 1000;
+    var box = el('div', 'cm-ev cm-qz'); box.setAttribute('data-qz', m.id);
+    var h = el('div', 'cm-ev-h'); h.appendChild(icon('quiz')); h.appendChild(el('span', null, 'Kuis harian' + (z.r ? ' · +' + z.r + ' XP' : ''))); box.appendChild(h);
+    box.appendChild(el('div', 'cm-qz-q', z.q));
+    z.opts.forEach(function (o, i) {
+      var b = el('button', 'cm-qz-opt', o); b.type = 'button';
+      if (mine) { b.disabled = true; if (i === mine.c) b.classList.add('ok'); else if (i === mine.o) b.classList.add('bad'); }
+      else if (closed) b.disabled = true;
+      b.addEventListener('click', function () {
+        box.querySelectorAll('.cm-qz-opt').forEach(function (x) { x.disabled = true; });
+        AMApp.apiCall('POST', '/api/chat/quiz/answer', Object.assign({ id: m.id, opt: i }, tfields())).then(function (r) {
+          var d = r.data; S.mine[m.id] = { t: 'qz', o: i, c: d.correct, e: d.explain, ok: d.ok, xp: d.xp };
+          z.n = (z.n || 0) + 1; if (d.ok) z.c = (z.c || 0) + 1;
+          redrawMsg(m.id);
+          if (d.ok) Toast.success('Benar!' + (d.xp ? ' +' + d.xp + ' XP' : '')); else Toast.info('Kurang tepat, coba lagi besok');
+        }).catch(function (e) { redrawMsg(m.id); Toast.error(e.message || 'Gagal menjawab'); });
+      });
+      box.appendChild(b);
+    });
+    var meta = (z.n || 0) + ' menjawab · ' + (z.c || 0) + ' benar';
+    if (mine) {
+      if (mine.e) box.appendChild(el('div', 'cm-qz-exp', (mine.ok ? 'Benar! ' : 'Jawaban benar: ' + z.opts[mine.c] + '. ') + mine.e));
+    } else if (closed) meta += ' · ditutup';
+    box.appendChild(el('div', 'cm-ev-meta', meta));
+    return box;
+  }
+  function openGvForm() { $('chat-gvform').classList.toggle('show'); }
+  async function createGv() {
+    var body = { prize: $('gv-prize').value.trim(), winners: +$('gv-w').value, minutes: +$('gv-min').value, minLv: +$('gv-lv').value || 0 };
+    if (!body.prize) { Toast.error('Isi hadiah giveaway'); return; }
+    try {
+      await AMApp.apiCall('POST', '/api/chat/giveaway', Object.assign(body, tfields()));
+      $('gv-prize').value = ''; $('chat-gvform').classList.remove('show'); S.stick = true;
+      if (S.mode === 'poll') pollOnce();
+    } catch (e) { Toast.error(e.message || 'Gagal membuat giveaway'); }
+  }
+  var lastTick = 0;
+  function tickQuiz() {
+    if (Date.now() - lastTick < 5 * 60 * 1000) return; lastTick = Date.now();
+    AMApp.apiCall('POST', '/api/chat/tick', {}).then(function (r) { if (r && r.data && r.data.posted && S.mode === 'poll') pollOnce(); }).catch(function () { /* opsional */ });
   }
 
   // ─── Polling cadangan ─────────────────────────────────────
@@ -1270,6 +1484,7 @@
     $('chat-song-x').addEventListener('click', clearShare);
     checkShare(); watchBacksound();
     clearMyMentions();
+    loadMine(); tickQuiz();
     try {
       await startRealtime();
     } catch (err) {

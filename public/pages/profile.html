@@ -17,11 +17,26 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Profil - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=16">
+  <link rel="stylesheet" href="/assets/css/main.css?v=18">
   <style>
     .profile-hero { text-align: center; padding: 24px 20px; border-radius: var(--radius-xl); background: var(--gradient-card); border: 1px solid var(--border-glass); margin-bottom: 16px; position: relative; overflow: hidden; }
     .profile-hero::before { content: ''; position: absolute; top: -40px; left: 50%; transform: translateX(-50%); width: 200px; height: 200px; background: radial-gradient(circle, rgba(156, 156, 156,0.15) 0%, transparent 70%); pointer-events: none; }
     .profile-avatar { width: 80px; height: 80px; border-radius: 50%; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 700; margin: 0 auto 12px; border: 3px solid rgba(156, 156, 156,0.4); object-fit: cover; }
+    .lv-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .lv-big { font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .lv-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .lv-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--gradient-primary); transition: width .6s; }
+    .lv-bar.max > i { background: linear-gradient(90deg, #ff3d00, #ffd54a); }
+    .lv-sub { font-size: .76rem; color: var(--text-secondary); margin-top: 6px; line-height: 1.5; }
+    .lv-h { font-size: .8rem; font-weight: 800; margin: 14px 0 8px; display: flex; align-items: center; justify-content: space-between; }
+    .lv-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .lv-opt { border: 1px solid var(--border-glass); background: var(--bg-glass); border-radius: 14px; padding: 10px 4px 8px; text-align: center; font-size: .7rem; font-weight: 700; color: var(--text-primary); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: inherit; }
+    .lv-opt.on { border-color: var(--neon-blue, #00d9ff); box-shadow: 0 0 0 1px var(--neon-blue, #00d9ff) inset; }
+    .lv-opt.locked { opacity: .5; cursor: not-allowed; }
+    .lv-opt small { font-weight: 600; opacity: .75; font-size: .62rem; display: flex; align-items: center; gap: 3px; }
+    .lv-fr-prev { width: 38px; height: 38px; border-radius: 50%; background: var(--gradient-primary); }
+    .lv-th-prev { width: 100%; height: 34px; border-radius: 10px; border: 1px solid var(--border-glass); }
+    .lv-link { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; width: 100%; }
     .profile-name { font-size: 1.3rem; font-weight: 800; margin-bottom: 4px; }
     .profile-username { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 10px; }
     .profile-badges { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
@@ -60,6 +75,9 @@
       <div class="skeleton" style="width:150px;height:1.3rem;margin:0 auto 8px;border-radius:var(--radius-sm)"></div>
       <div class="skeleton" style="width:100px;height:0.85rem;margin:0 auto;border-radius:var(--radius-sm)"></div>
     </div>
+
+    <!-- Level & Penampilan -->
+    <div class="glass-card lv-card" id="lv-card" style="padding:16px;margin-bottom:16px" hidden></div>
 
     <!-- Account Info -->
     <div class="glass-card" style="padding:4px 20px;margin-bottom:12px">
@@ -116,6 +134,10 @@
       <div class="settings-item" id="install-app-row" style="display:none;cursor:pointer" onclick="installApp()">
         <div><span class="settings-icon"><i class="ic ic-rocket"></i></span><span class="settings-label">Install Aplikasi</span></div>
         <span class="settings-arrow">›</span>
+      </div>
+      <div class="settings-item">
+        <div><span class="settings-icon"><i class="ic ic-globe"></i></span><span class="settings-label">Mode Hemat Data</span></div>
+        <select class="form-input" id="ds-select" style="width:auto;padding:6px 10px;font-size:.82rem"><option value="auto">Otomatis</option><option value="on">Aktif</option><option value="off">Nonaktif</option></select>
       </div>
       <div class="settings-item">
         <div><span class="settings-icon"><i class="ic ic-bell"></i></span><span class="settings-label">Suara Notifikasi</span></div>
@@ -309,7 +331,7 @@
     }
     function refreshInstallRow() {
       const row = document.getElementById('install-app-row');
-      if (row) row.style.display = ['ready', 'ios'].includes(installState()) ? '' : 'none';
+      if (row) row.style.display = ['ready', 'ios', 'manual'].includes(installState()) ? '' : 'none';
     }
     async function installApp() {
       const st = installState();
@@ -317,12 +339,26 @@
         const outcome = await window.top.AMInstall.prompt();
         if (outcome === 'accepted') Toast.success('Aplikasi sedang di-install');
         refreshInstallRow();
-      } else if (st === 'ios') {
-        Toast.info('Di Safari: tekan tombol Bagikan, lalu pilih "Tambah ke Layar Utama"');
+      } else if (st === 'ios' || st === 'manual') {
+        showInstallHelp(st);
       }
     }
+    function showInstallHelp(st) {
+      let inApp = false;
+      try { inApp = !!window.top.AMInstall.inApp(); } catch (e) { /* abaikan */ }
+      const steps = inApp
+        ? '<li>Buka website ini di <b>Chrome</b> (Safari di iPhone), bukan di browser bawaan aplikasi lain.</li><li>Lalu ulangi langkah install dari sana.</li>'
+        : st === 'ios'
+          ? '<li>Buka di <b>Safari</b>.</li><li>Tekan tombol <b>Bagikan</b> (kotak dengan panah ke atas).</li><li>Pilih <b>Tambah ke Layar Utama</b>.</li>'
+          : '<li>Tekan menu <b>⋮</b> di pojok kanan atas Chrome.</li><li>Pilih <b>Install aplikasi</b> atau <b>Tambahkan ke layar utama</b>.</li><li>Konfirmasi dengan menekan <b>Install</b>.</li>';
+      const ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';
+      ov.innerHTML = '<div class="glass-card" style="max-width:360px;width:100%;padding:20px"><h3 style="margin:0 0 10px">Install Aplikasi</h3><ol style="padding-left:20px;line-height:1.7;margin:0 0 16px">' + steps + '</ol><button class="btn btn-primary" style="width:100%" type="button">Mengerti</button></div>';
+      ov.addEventListener('click', (e) => { if (e.target === ov || e.target.tagName === 'BUTTON') ov.remove(); });
+      document.body.appendChild(ov);
+    }
     // Event install bisa datang setelah halaman ini dimuat
-    setTimeout(refreshInstallRow, 600);
+    setTimeout(() => { refreshInstallRow(); if (location.hash === '#install' && installState() !== 'none') installApp(); }, 600);
     setTimeout(refreshInstallRow, 2500);
 
     function toggleSound(el) {
@@ -382,6 +418,8 @@
         </div>
       `;
 
+      if (typeof applyCosmetics === 'function') applyCosmetics();
+
       // Info rows
       document.getElementById('info-email').textContent = ud.email || '-';
       document.getElementById('info-uid').textContent = user.uid.substring(0,16) + '...';
@@ -394,6 +432,51 @@
       }
       paintProfile();
 
+      // ─── Level, frame & tema ───
+      var LV = null;
+      const tierOf = (l) => (l >= 100 ? 'tmax' : l >= 60 ? 't3' : l >= 30 ? 't2' : l >= 10 ? 't1' : '');
+      const chipHtml = (l) => `<span class="lvchip ${tierOf(l)}">${l >= 100 ? '<i class="ic ic-flame"></i>MAX' : 'Lv ' + l}</span>`;
+      function applyCosmetics() {
+        if (!LV) return;
+        const av = document.getElementById('pf-avatar'), hero = document.getElementById('profile-hero');
+        if (av) { av.className = 'profile-avatar' + (LV.stats.frame !== 'none' ? ' frm fr-' + LV.stats.frame : ''); }
+        if (hero) { hero.className = 'profile-hero glass-card' + (LV.stats.theme !== 'default' ? ' thm th-' + LV.stats.theme : ''); }
+      }
+      function paintLevel() {
+        const card = document.getElementById('lv-card');
+        if (!LV) return;
+        const st = LV.stats, lvl = st.level;
+        const need = st.max ? 'Level tertinggi' : `${st.cur} / ${st.need} XP menuju Level ${lvl + 1}`;
+        const opt = (kind, it, cur) => {
+          const locked = it.lv > lvl;
+          const prev = kind === 'fr'
+            ? `<span class="lv-fr-prev ${it.id !== 'none' ? 'frm fr-' + it.id : ''}"></span>`
+            : `<span class="lv-th-prev ${it.id !== 'default' ? 'thm th-' + it.id : ''}"></span>`;
+          return `<button type="button" class="lv-opt${cur === it.id ? ' on' : ''}${locked ? ' locked' : ''}" data-k="${kind}" data-id="${it.id}" data-lv="${it.lv}">${prev}<span>${Utils.escapeHtml(it.name)}</span>${locked ? `<small><i class="ic ic-lock"></i> Lv ${it.lv}</small>` : ''}</button>`;
+        };
+        card.hidden = false;
+        card.innerHTML = `
+          <div class="lv-top"><div class="lv-big">${chipHtml(lvl)} <span>Level ${st.max ? 'MAX' : lvl}</span></div><span style="font-size:.78rem;color:var(--text-secondary)">${st.xp.toLocaleString('id-ID')} XP</span></div>
+          <div class="lv-bar${st.max ? ' max' : ''}"><i style="width:${st.pct}%"></i></div>
+          <div class="lv-sub">${need}<br>XP: kirim chat +${LV.xpRules.chat} (maks ${st.caps.chat}/hari), generate berhasil +${LV.xpRules.gen}, buka situs +${LV.xpRules.visit}/hari, menang kuis & giveaway = bonus.</div>
+          <a class="btn btn-secondary lv-link" href="/leaderboard"><i class="ic ic-trophy"></i> Papan Peringkat Mingguan</a>
+          <div class="lv-h">Frame Foto Profil</div>
+          <div class="lv-grid">${LV.frames.map((f) => opt('fr', f, st.frame)).join('')}</div>
+          <div class="lv-h">Tema Profil</div>
+          <div class="lv-grid">${LV.themes.map((t) => opt('th', t, st.theme)).join('')}</div>`;
+        applyCosmetics();
+      }
+      document.getElementById('lv-card').addEventListener('click', async (e) => {
+        const b = e.target.closest('.lv-opt'); if (!b || !LV) return;
+        if (b.classList.contains('locked')) { Toast.info('Terbuka di Level ' + b.dataset.lv); return; }
+        const body = b.dataset.k === 'fr' ? { frame: b.dataset.id } : { theme: b.dataset.id };
+        try {
+          const r = await AMApp.apiCall('PUT', '/api/auth/cosmetics', body);
+          LV.stats.frame = r.data.frame; LV.stats.theme = r.data.theme; paintLevel();
+        } catch (err) { Toast.error(err.message || 'Gagal menyimpan'); }
+      });
+      AMApp.apiCall('GET', '/api/auth/level').then((r) => { LV = r.data; LV.xpRules = { chat: 2, gen: 15, visit: 10 }; paintLevel(); }).catch(() => {});
+
       // Theme toggle sync
       const themeSw = document.getElementById('theme-toggle-sw');
       themeSw.classList.toggle('on', Theme.current === 'dark');
@@ -402,6 +485,11 @@
       let soundEnabled = true;
       try { soundEnabled = localStorage.getItem('sound_enabled') !== 'false'; } catch (e) { /* storage diblokir */ }
       document.getElementById('sound-toggle').classList.toggle('on', soundEnabled);
+      const dsSel = document.getElementById('ds-select');
+      if (dsSel && window.AMDataSaver) {
+        dsSel.value = AMDataSaver.mode();
+        dsSel.addEventListener('change', () => { AMDataSaver.set(dsSel.value); Toast.success(dsSel.value === 'on' ? 'Mode hemat data aktif' : dsSel.value === 'off' ? 'Mode hemat data mati' : 'Mode hemat data otomatis'); });
+      }
 
       // Edit name
       document.getElementById('edit-name-btn').addEventListener('click', () => {

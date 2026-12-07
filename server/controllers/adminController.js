@@ -10,6 +10,7 @@ const { orphanCleanupUpdates } = require('./songController');
 const { lookupProviders } = require('../services/providerService');
 const { getAllThumbs } = require('../services/photoService');
 const { v4: uuidv4 } = require('uuid');
+const waAlert = require('../services/waAlertService');
 
 const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
 const OWNER_UID = process.env.OWNER_UID;
@@ -368,7 +369,7 @@ async function addEmail(req, res) {
     added.push(t);
   }
 
-  if (added.length) await db.ref('/').update(updates);
+  if (added.length) { await db.ref('/').update(updates); await waAlert.check({ maxMs: 5000 }); }
 
   const summary = { added: added.length, duplicates: duplicates.length, invalid: invalid.length };
   if (!added.length) {
@@ -391,6 +392,7 @@ async function deleteEmail(req, res) {
   if (!snap.exists()) return res.status(404).json({ success: false, message: 'Email tidak ditemukan' });
   if (snap.val().status === 'in_use') return res.status(409).json({ success: false, message: 'Email sedang digunakan' });
   await db.ref(`emails/${id}`).remove();
+  await waAlert.check({ maxMs: 5000 });
   return res.json({ success: true, message: 'Email dihapus' });
 }
 
@@ -410,6 +412,7 @@ async function updateEmailStatus(req, res) {
     updates.usedAt = null;
   }
   await db.ref(`emails/${id}`).update(updates);
+  await waAlert.check({ maxMs: 5000 });
   return res.json({ success: true, message: 'Status email diperbarui' });
 }
 

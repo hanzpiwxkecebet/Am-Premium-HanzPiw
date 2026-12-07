@@ -1,3 +1,5 @@
+const waAlert = require('../services/waAlertService');
+const genLoad = require('../services/genLoadService');
 const { getDb } = require('../config/firebase');
 const { sendVerification, verifyLink } = require('../services/apiService');
 const stats = require('../services/statsService');
@@ -88,6 +90,7 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
       return res.status(409).json({ success: false, message: 'Email ini telah digunakan, pilih email lain' });
     }
     emailLocked = true;
+    await waAlert.check({ auto: true, maxMs: 3000 });   // stok berkurang: kabari lewat WhatsApp kalau menipis (dibatasi frekuensinya)
   }
 
   const usageRef = db.ref(`usage/${uid}/${requestId}`);
@@ -120,7 +123,9 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
     // Call API
     let apiResult;
     try {
+      const t0 = Date.now();
       apiResult = await sendVerification(email);
+      await genLoad.recordSend(db, Date.now() - t0);
     } catch (err) {
       // Refund limit on API failure
       await refundLimit(uid);
@@ -196,6 +201,13 @@ async function submitVerify(req, res) {
     apiResult = await verifyLink(email, link);
   } catch (err) {
     const duration = Date.now() - startVerify;
+    if (err.system) {
+      // Gangguan di sisi sistem/API pihak ketiga (bukan salah user): limit dikembalikan otomatis dan tidak dihitung sebagai gagal user
+      try { await refundLimit(uid); await bumpGlobalStat('totalProcess', -1); } catch (e) { /* abaikan */ }
+      await usageRef.update({ status: 'failed_system', completedAt: Date.now(), duration, error: String(err.message).substring(0, 200), refunded: true });
+      if (method === 'system') await unlockSystemEmail(email, db);
+      return res.status(502).json({ success: false, refunded: true, message: `Verifikasi gagal karena gangguan sistem (${err.message}). Limit kamu sudah dikembalikan, silakan ulangi dari awal.` });
+    }
     await usageRef.update({ status: 'failed', completedAt: Date.now(), duration, error: err.message });
     await updateStats(uid, false);
     await bumpGlobalStat('totalFailed', 1);
@@ -231,11 +243,17 @@ async function submitVerify(req, res) {
   await stats.bump(isSuccess ? 'ok' : 'fail');
   await stats.markActive(uid);
 
+  // XP untuk proses yang berhasil (opsional: kegagalan XP tidak boleh mengganggu hasil generate)
+  let xp = null;
+  if (isSuccess) {
+    try { const r = await require('../services/levelService').award(db, uid, 'gen', { role: req.user && req.user.role }); if (r.gained) xp = { gained: r.gained, level: r.level, leveled: !!r.leveled }; } catch (e) { /* abaikan */ }
+  }
+
   return res.json({
     success: true,
     message: isSuccess ? 'Proses berhasil!' : 'Verifikasi tidak berhasil',
     result: isSuccess,
-    data: { duration, requestId },
+    data: { duration, requestId, xp },
   });
 }
 

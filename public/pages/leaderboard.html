@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="/assets/js/background.js?v=6"></script>
+  <script src="/assets/js/dash-style.js?v=6"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js">
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js">
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <title>Papan Peringkat - AM Premium Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=18">
+  <style>
+    .lb-me { padding: 14px 16px; border-radius: var(--radius-lg); border: 1px solid var(--border-neon-blue); background: var(--bg-glass); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .lb-me b { font-size: 1.25rem; }
+    .lb-me small { color: var(--text-secondary); display: block; font-size: .75rem; margin-top: 2px; }
+    .lb-timer { font-size: .78rem; color: var(--text-secondary); text-align: right; }
+    .lb-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 8px; }
+    .lb-row.me { border-color: var(--neon-blue, #00d9ff); }
+    .lb-rank { width: 30px; flex: none; text-align: center; font-weight: 800; color: var(--text-secondary); }
+    .lb-row.r1 .lb-rank { color: #fbbf24; font-size: 1.15rem; } .lb-row.r2 .lb-rank { color: #cbd5e1; font-size: 1.1rem; } .lb-row.r3 .lb-rank { color: #d97706; font-size: 1.05rem; }
+    .lb-ava { width: 42px; height: 42px; flex: none; border-radius: 50%; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-weight: 800; overflow: hidden; }
+    .lb-ava img { width: 100%; height: 100%; object-fit: cover; }
+    .lb-info { flex: 1; min-width: 0; }
+    .lb-name { font-weight: 700; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+    .lb-user { font-size: .72rem; color: var(--text-muted); }
+    .lb-xp { text-align: right; font-weight: 800; font-size: .95rem; flex: none; }
+    .lb-xp small { display: block; font-weight: 600; font-size: .65rem; color: var(--text-muted); }
+    .lb-h { font-size: .82rem; font-weight: 800; margin: 18px 0 8px; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .lb-how { font-size: .76rem; color: var(--text-secondary); line-height: 1.6; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px dashed var(--border-glass); }
+  </style>
+</head>
+<body>
+  <canvas id="particles-canvas"></canvas>
+  <div id="toast-container"></div>
+
+  <div class="page-content">
+    <div class="page-header">
+      <div>
+        <div class="page-title gradient-text">Papan Peringkat <i class="ic ic-trophy"></i></div>
+        <div class="page-subtitle">XP terbanyak minggu ini</div>
+      </div>
+    </div>
+
+    <div class="lb-me" id="lb-me" hidden></div>
+    <div id="lb-list"><div class="skeleton" style="height:64px;border-radius:14px;margin-bottom:8px"></div><div class="skeleton" style="height:64px;border-radius:14px;margin-bottom:8px"></div><div class="skeleton" style="height:64px;border-radius:14px"></div></div>
+    <div id="lb-last" hidden></div>
+    <div class="lb-how">Peringkat dihitung dari XP yang kamu kumpulkan sejak Senin 00.00 WIB dan di-reset tiap minggu. Dapat XP dari chat, generate yang berhasil, buka situs tiap hari, serta menang kuis & giveaway. Owner tidak ikut peringkat.</div>
+  </div>
+
+  <nav id="bottom-nav"></nav>
+
+  <script src="/assets/js/boot.js"></script>
+  <script src="/assets/js/theme.js"></script>
+  <script>Theme.init();</script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="/assets/js/particles.js"></script>
+  <script src="/assets/js/firebase-init.js"></script>
+  <script src="/assets/js/notifications.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/nav.js"></script>
+  <script src="/assets/js/topbar.js?v=7"></script>
+  <script>
+    const esc = (s) => Utils.escapeHtml(String(s == null ? '' : s));
+    const tierOf = (l) => (l >= 100 ? 'tmax' : l >= 60 ? 't3' : l >= 30 ? 't2' : l >= 10 ? 't1' : '');
+    const chip = (l) => `<span class="lvchip ${tierOf(l)}">${l >= 100 ? '<i class="ic ic-flame"></i>MAX' : 'Lv ' + l}</span>`;
+    let DATA = null, ME = null, avatars = {};
+
+    function left(ms) {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+      return (d ? d + ' hari ' : '') + h + ' jam ' + m + ' menit';
+    }
+    function rowHtml(r, mine) {
+      const a = avatars[r.uid];
+      const fr = r.frame && r.frame !== 'none' ? ' frm fr-' + r.frame : '';
+      const th = r.theme && r.theme !== 'default' ? ' thm th-' + r.theme : '';
+      const medal = r.rank === 1 ? '1' : String(r.rank);
+      return `<div class="lb-row r${r.rank}${mine ? ' me' : ''}${th}">
+        <div class="lb-rank">${medal}</div>
+        <div class="lb-ava${fr}" data-uid="${esc(r.uid)}">${a ? `<img src="${esc(a)}" alt="">` : esc((r.name || '?').charAt(0).toUpperCase())}</div>
+        <div class="lb-info"><div class="lb-name"><span>${esc(r.name)}</span>${chip(r.level)}</div><div class="lb-user">@${esc(r.username || '-')}</div></div>
+        <div class="lb-xp">${Number(r.xp).toLocaleString('id-ID')}<small>XP minggu ini</small></div>
+      </div>`;
+    }
+    function paint() {
+      if (!DATA) return;
+      const me = document.getElementById('lb-me');
+      me.hidden = false;
+      me.innerHTML = `<div><small>Posisimu minggu ini</small><b>${DATA.me.rank ? '#' + DATA.me.rank : 'Belum masuk'}</b><small>${Number(DATA.me.xp).toLocaleString('id-ID')} XP · dari ${DATA.total} peserta</small></div><div class="lb-timer">Reset dalam<br><b>${left(DATA.endsAt - Date.now())}</b></div>`;
+      const list = document.getElementById('lb-list');
+      list.innerHTML = DATA.top.length ? DATA.top.map((r) => rowHtml(r, r.uid === ME)).join('') : '<div class="empty-state">Belum ada yang mengumpulkan XP minggu ini.<br>Jadilah yang pertama: kirim chat atau generate!</div>';
+      const last = document.getElementById('lb-last');
+      if (DATA.lastWeek.length) { last.hidden = false; last.innerHTML = '<div class="lb-h"><i class="ic ic-trophy"></i> Juara minggu lalu</div>' + DATA.lastWeek.map((r) => rowHtml(r, false)).join(''); }
+    }
+    async function loadAvatars(rows) {
+      const uids = [...new Set(rows.map((r) => r.uid))].filter((u) => !(u in avatars)).slice(0, 30);
+      if (!uids.length) return;
+      try {
+        const r = await AMApp.apiCall('GET', '/api/chat/avatars?uids=' + encodeURIComponent(uids.join(',')));
+        uids.forEach((u) => { avatars[u] = (r.data && r.data[u]) || ''; });
+      } catch (e) { uids.forEach((u) => { avatars[u] = ''; }); }
+    }
+    async function load() {
+      try {
+        const r = await AMApp.apiCall('GET', '/api/auth/leaderboard?limit=30');
+        DATA = r.data;
+        paint();
+        await loadAvatars(DATA.top.concat(DATA.lastWeek));
+        paint();
+      } catch (err) {
+        if (!DATA) Utils.renderError(document.getElementById('lb-list'), err.message, load);
+      }
+    }
+    document.addEventListener('DOMContentLoaded', async () => {
+      try { initParticles(); } catch (e) { /* abaikan */ }
+      Nav.init('home');
+      let user = null;
+      try { user = await Auth.init({ waitProfile: false }); } catch (err) { Toast.error(err.message || 'Gagal terhubung'); return; }
+      if (!user) { window.location.href = '/login'; return; }
+      ME = user.uid;
+      load();
+      setInterval(() => { if (!document.hidden) load(); }, 60000);
+      setInterval(() => { if (DATA && !document.hidden) { const t = document.querySelector('.lb-timer b'); if (t) t.textContent = left(DATA.endsAt - Date.now()); } }, 30000);
+    });
+  </script>
+  <script src="/assets/js/backsound.js?v=10"></script>
+</body>
+</html>

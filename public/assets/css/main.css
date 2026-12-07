@@ -774,6 +774,11 @@ tr:hover td { background: var(--bg-glass); }
   #particles-canvas { display: none; }
 }
 
+/* Mode hemat data */
+html.datasaver #particles-canvas { display: none !important; }
+html.datasaver * { animation-iteration-count: 1 !important; }
+.ds-tap { display: flex; align-items: center; justify-content: center; min-height: 64px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--border, rgba(255,255,255,.25)); font-size: 12px; opacity: .85; cursor: pointer; background: none; color: inherit; }
+
 
 /* ═══════════════════════════════════════════════════════════
    LIQUID GLASS THEME  (lapisan terakhir: menimpa tema neon lama)
@@ -1686,3 +1691,42 @@ html.dash-rgb .music-pill .eq-spin { border-top-color: #00e5ff; border-right-col
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation-duration: var(--tk-dur, 20s) !important; animation-iteration-count: infinite !important; } }
 html.dash-rgb .ticker-label { background: var(--rgb-grad); background-size: 700% 100%; color: #000; }
 html.dash-rgb .ticker-dot { background: var(--rgb-grad); background-size: 700% 100%; }
+
+/* ─── Level, frame avatar, tema profil, ikon komunitas ─── */
+.ic-gift { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='8' width='18' height='4' rx='1'/%3E%3Cpath d='M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 1 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 1 1 0 5'/%3E%3C/svg%3E"); }
+.ic-quiz { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.2 9.3a2.9 2.9 0 1 1 4.2 2.6c-.9.5-1.4 1-1.4 2'/%3E%3Cpath d='M12 17.2h.01' stroke-width='2.6'/%3E%3C/svg%3E"); }
+.ic-trophy { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H4.5v1.5A3.5 3.5 0 0 0 8 11M16 6h3.5v1.5A3.5 3.5 0 0 1 16 11M12 13v4M8.5 20h7M10 17h4v3h-4z'/%3E%3C/svg%3E"); }
+.ic-flame { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.3 1.2.9 1.8 1.6 2C10.4 8 11 5.5 12 3z'/%3E%3C/svg%3E"); }
+.ic-lock { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }
+
+.lvchip { display: inline-flex; align-items: center; gap: 3px; font-size: .62rem; font-weight: 800; letter-spacing: .3px; padding: 1px 7px; border-radius: 999px; line-height: 1.5; color: #fff; background: #64748b; white-space: nowrap; }
+.lvchip.t1 { background: linear-gradient(135deg, #2563eb, #38bdf8); }
+.lvchip.t2 { background: linear-gradient(135deg, #7c3aed, #d946ef); }
+.lvchip.t3 { background: linear-gradient(135deg, #d97706, #fbbf24); color: #2a1800; }
+.lvchip.tmax { background: linear-gradient(135deg, #ff3d00, #ff9100, #ffd54a); color: #3a0d00; box-shadow: 0 0 8px rgba(255, 110, 0, .65); }
+.lvchip .ic { width: .85em; height: .85em; }
+
+@property --fr-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes frSpin { to { --fr-a: 360deg; } }
+@keyframes frFlame { 0%, 100% { box-shadow: 0 0 8px 1px rgba(255, 90, 0, .7), 0 0 16px 2px rgba(255, 170, 0, .35); } 50% { box-shadow: 0 0 13px 3px rgba(255, 120, 0, .9), 0 0 24px 5px rgba(255, 200, 40, .45); } }
+.frm { border: 3px solid transparent !important; background: linear-gradient(var(--bg-secondary, #14141b), var(--bg-secondary, #14141b)) padding-box, var(--frg) border-box !important; box-shadow: 0 0 9px -2px var(--frs, transparent); }
+.fr-neon { --frg: linear-gradient(135deg, #00d9ff, #3b82f6); --frs: #00d9ff; }
+.fr-mint { --frg: linear-gradient(135deg, #34d399, #a7f3d0); --frs: #34d399; }
+.fr-rose { --frg: linear-gradient(135deg, #fb7185, #fbcfe8); --frs: #fb7185; }
+.fr-ice { --frg: linear-gradient(135deg, #e0f2fe, #38bdf8, #e0f2fe); --frs: #7dd3fc; }
+.fr-gold { --frg: linear-gradient(135deg, #fde68a, #f59e0b, #fde68a); --frs: #f59e0b; }
+.fr-rainbow { --frg: conic-gradient(from var(--fr-a), #f43f5e, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e); animation: frSpin 4s linear infinite; }
+.fr-galaxy { --frg: conic-gradient(from var(--fr-a), #312e81, #8b5cf6, #22d3ee, #ec4899, #312e81); --frs: #8b5cf6; animation: frSpin 5s linear infinite; }
+.fr-fire { --frg: conic-gradient(from var(--fr-a), #ff3d00, #ffd54a, #ff6d00, #ffeb3b, #ff3d00); animation: frSpin 2.2s linear infinite, frFlame 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .fr-rainbow, .fr-galaxy, .fr-fire { animation: none; } }
+html.datasaver .fr-rainbow, html.datasaver .fr-galaxy { animation: none; }
+
+/* Tema profil (kartu atas halaman profil & baris papan peringkat) */
+.th-ocean { --thg: linear-gradient(135deg, rgba(14, 116, 144, .55), rgba(37, 99, 235, .45)); }
+.th-sunset { --thg: linear-gradient(135deg, rgba(234, 88, 12, .5), rgba(219, 39, 119, .45)); }
+.th-forest { --thg: linear-gradient(135deg, rgba(21, 128, 61, .5), rgba(101, 163, 13, .4)); }
+.th-sakura { --thg: linear-gradient(135deg, rgba(244, 114, 182, .5), rgba(253, 186, 116, .35)); }
+.th-aurora { --thg: linear-gradient(135deg, rgba(16, 185, 129, .45), rgba(99, 102, 241, .5), rgba(217, 70, 239, .4)); }
+.th-midnight { --thg: linear-gradient(135deg, rgba(30, 27, 75, .85), rgba(15, 23, 42, .85)); }
+.th-inferno { --thg: linear-gradient(135deg, rgba(220, 38, 38, .6), rgba(249, 115, 22, .5), rgba(250, 204, 21, .35)); }
+.thm { background-image: var(--thg), var(--gradient-card); }

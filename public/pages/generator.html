@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Generator - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=16">
+  <link rel="stylesheet" href="/assets/css/main.css?v=18">
   <style>
     .method-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
     .method-tab { flex: 1; padding: 12px; border: 1px solid var(--border-glass); border-radius: var(--radius-md); background: var(--bg-glass); cursor: pointer; text-align: center; transition: var(--transition); font-weight: 600; font-size: 0.85rem; color: var(--text-secondary); }
@@ -107,6 +107,7 @@
       <div class="timer-display" id="timer">00:00</div>
     </div>
 
+    <div id="gen-status" hidden></div>
     <!-- Step Indicator -->
     <div id="team-strip" hidden></div>
 
@@ -236,6 +237,7 @@
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/team.js?v=2"></script>
+  <script src="/assets/js/genstatus.js?v=1"></script>
   <script>
     let currentMethod = 'custom';
     let currentRequestId = null;
@@ -365,6 +367,7 @@
       try {
         user = await Auth.init({ waitProfile: false });
         if (window.AMTeam) AMTeam.mount('team-strip');
+        if (window.AMGenStatus) AMGenStatus.mount('gen-status', { notify: true });
       } catch (err) {
         console.error('[generator] Auth error:', err);
         Toast.error(err.message || 'Gagal terhubung. Coba refresh halaman.');
@@ -496,6 +499,7 @@
         const steps = ['init','validating','checking','connecting','sending'];
         renderProgressSteps([], 'init');
         logTerminal('Memulai proses generator...', 'info');
+        { const eta = window.AMGenStatus && AMGenStatus.eta(); if (eta) logTerminal('Perkiraan kirim verifikasi ±' + eta + ' detik', 'info'); }
 
         try {
           for (let i = 0; i < steps.length; i++) {
@@ -576,6 +580,10 @@
           logTerminal('ERROR: ' + err.message, 'err');
           Toast.error(err.message || 'Verifikasi gagal');
           Utils.setButtonLoading(btn, false);
+          // Gangguan sistem: server mengembalikan limit, segarkan angkanya
+          if (/dikembalikan/i.test(String(err.message))) {
+            AMApp.apiCall('GET', '/api/generator/limit').then((r) => { const d = r.data || {}; document.getElementById('limit-display').textContent = (d.unlimited || d.remaining < 0) ? '∞' : d.remaining; Cache.remove('limit:' + user.uid); }).catch(() => {});
+          }
         } finally {
           verifying = false;
         }

@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>History - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=16">
+  <link rel="stylesheet" href="/assets/css/main.css?v=18">
   <style>
     .filter-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 16px; scrollbar-width: none; }
     .filter-bar::-webkit-scrollbar { display: none; }
@@ -37,6 +37,15 @@
     .history-time { font-size: 0.8rem; color: var(--text-secondary); }
     .history-duration { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
     .history-method { font-size: 0.72rem; padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid var(--border-glass); background: var(--bg-glass); color: var(--text-secondary); }
+    .hf-row { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .hf-row .form-input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 0.82rem; }
+    .hf-lab { font-size: 0.72rem; color: var(--text-muted); margin: 0 0 4px; }
+    .hf-col { flex: 1; min-width: 0; }
+    .hf-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 0 12px; font-size: 0.78rem; color: var(--text-secondary); }
+    .history-mask { font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-secondary); margin-top: 2px; }
+    .hist-copy { flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border-glass); background: var(--bg-glass); color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .status-failed_send, .status-failed_expired { background: var(--text-error); }
+    .status-failed_system { background: var(--text-warning); box-shadow: 0 0 6px var(--text-warning); }
     .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
     .empty-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.5; }
   </style>
@@ -56,15 +65,42 @@
     <!-- Search -->
     <div class="search-wrap">
       <span class="search-icon"><i class="ic ic-search"></i></span>
-      <input type="text" class="form-input" id="search-input" placeholder="Cari berdasarkan ID...">
+      <input type="text" class="form-input" id="search-input" placeholder="Cari ID atau email...">
     </div>
 
-    <!-- Filters -->
+    <!-- Filter status -->
     <div class="filter-bar" id="filter-bar">
       <button class="filter-btn active" data-filter="all">Semua</button>
       <button class="filter-btn" data-filter="completed">Berhasil</button>
       <button class="filter-btn" data-filter="failed">Gagal</button>
-      <button class="filter-btn" data-filter="today">Hari Ini</button>
+      <button class="filter-btn" data-filter="system">Gangguan sistem</button>
+      <button class="filter-btn" data-filter="active">Diproses</button>
+    </div>
+
+    <!-- Filter waktu -->
+    <div class="filter-bar" id="range-bar">
+      <button class="filter-btn active" data-range="all">Semua waktu</button>
+      <button class="filter-btn" data-range="today">Hari ini</button>
+      <button class="filter-btn" data-range="7d">7 hari</button>
+      <button class="filter-btn" data-range="30d">30 hari</button>
+    </div>
+
+    <div class="hf-row">
+      <div class="hf-col"><div class="hf-lab">Dari tanggal</div><input type="date" class="form-input" id="date-from"></div>
+      <div class="hf-col"><div class="hf-lab">Sampai tanggal</div><input type="date" class="form-input" id="date-to"></div>
+    </div>
+    <div class="hf-row">
+      <div class="hf-col"><div class="hf-lab">Metode</div>
+        <select class="form-input" id="f-method"><option value="all">Semua</option><option value="system">Email Sistem</option><option value="custom">Email Sendiri</option></select></div>
+      <div class="hf-col"><div class="hf-lab">Urutan</div>
+        <select class="form-input" id="f-sort"><option value="new">Terbaru dulu</option><option value="old">Terlama dulu</option></select></div>
+    </div>
+    <div class="hf-bar">
+      <span id="hist-count"></span>
+      <span style="display:flex;gap:6px">
+        <button class="btn btn-secondary btn-sm" id="hist-reset" type="button">Reset</button>
+        <button class="btn btn-secondary btn-sm" id="hist-export" type="button"><i class="ic ic-file"></i> Ekspor CSV</button>
+      </span>
     </div>
 
     <!-- Summary -->
@@ -104,18 +140,45 @@
   <script src="/assets/js/topbar.js?v=7"></script>
   <script>
     let allHistory = [];
-    let activeFilter = 'all';
-    let searchQuery = '';
+    let filteredNow = [];
+    const F = { status: 'all', range: 'all', method: 'all', sort: 'new', from: '', to: '', q: '' };
+    const GROUPS = {
+      completed: ['completed'],
+      failed: ['failed', 'failed_send', 'expired'],
+      system: ['failed_system'],
+      active: ['pending', 'waiting_verification', 'verifying'],
+    };
+    const WIB = '+07:00';
+    const dayStart = (ymd) => new Date(ymd + 'T00:00:00.000' + WIB).getTime();
+    const dayEnd = (ymd) => new Date(ymd + 'T23:59:59.999' + WIB).getTime();
+    const todayYmd = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    const maskOf = (i) => i.email_masked || '-';
+
+    function rangeBounds() {
+      if (F.from || F.to) return [F.from ? dayStart(F.from) : 0, F.to ? dayEnd(F.to) : Infinity];
+      if (F.range === 'today') return [dayStart(todayYmd()), Infinity];
+      if (F.range === '7d') return [Date.now() - 7 * 86400000, Infinity];
+      if (F.range === '30d') return [Date.now() - 30 * 86400000, Infinity];
+      return [0, Infinity];
+    }
+
+    function summaryText(item) {
+      return [
+        'ID: ' + item.id,
+        'Status: ' + (item.status || '-'),
+        'Waktu: ' + Utils.formatDate(item.createdAt),
+        'Metode: ' + (item.method === 'system' ? 'Email Sistem' : 'Email Sendiri'),
+        'Email: ' + maskOf(item),
+        'Durasi: ' + Utils.formatDuration(item.duration),
+      ].join('\n');
+    }
 
     function renderHistory(items) {
       const container = document.getElementById('history-list');
       if (items.length === 0) {
-        container.innerHTML = `<div class="empty-state"><div class="empty-icon"><i class="ic ic-clock"></i></div><div>Belum ada riwayat</div></div>`;
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon"><i class="ic ic-clock"></i></div><div>${allHistory.length ? 'Tidak ada riwayat yang cocok dengan filter' : 'Belum ada riwayat'}</div></div>`;
         return;
       }
-
-      const today = new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' });
-
       container.innerHTML = items.map(item => {
         const statusClass = `status-${item.status || 'pending'}`;
         const methodLabel = item.method === 'system' ? '<i class="ic ic-bookmark"></i> Sistem' : '<i class="ic ic-mail"></i> Custom';
@@ -124,6 +187,7 @@
             <div class="history-status-dot ${statusClass}"></div>
             <div class="history-info">
               <div class="history-id">#${Utils.escapeHtml(item.id)}</div>
+              <div class="history-mask">${Utils.escapeHtml(maskOf(item))}</div>
               <div class="history-time">${Utils.formatDate(item.createdAt)}</div>
               <div class="history-duration">${Utils.formatDuration(item.duration)}</div>
             </div>
@@ -131,49 +195,72 @@
               ${Utils.getStatusBadge(item.status)}
               <span class="history-method">${methodLabel}</span>
             </div>
+            <button class="hist-copy" type="button" data-copy="${Utils.escapeHtml(item.id)}" aria-label="Salin ID" title="Salin ID"><i class="ic ic-clipboard"></i></button>
           </div>
         `;
       }).join('');
     }
 
     function applyFilter() {
-      const todayStart = new Date();
-      todayStart.setHours(0,0,0,0);
-
+      const [lo, hi] = rangeBounds();
+      const q = F.q.toLowerCase();
       let filtered = allHistory.filter(item => {
-        if (activeFilter === 'completed') return item.status === 'completed';
-        if (activeFilter === 'failed') return item.status === 'failed';
-        if (activeFilter === 'today') return item.createdAt >= todayStart.getTime();
+        if (F.status !== 'all' && !GROUPS[F.status].includes(item.status)) return false;
+        const t = item.createdAt || 0;
+        if (t < lo || t > hi) return false;
+        if (F.method !== 'all' && (item.method || 'custom') !== F.method) return false;
+        if (q && !(String(item.id || '').toLowerCase().includes(q) || String(item.email_masked || '').toLowerCase().includes(q))) return false;
         return true;
       });
-
-      if (searchQuery) {
-        filtered = filtered.filter(item => String(item.id || '').toLowerCase().includes(searchQuery.toLowerCase()));
-      }
+      filtered.sort((a, b) => F.sort === 'old' ? (a.createdAt || 0) - (b.createdAt || 0) : (b.createdAt || 0) - (a.createdAt || 0));
+      filteredNow = filtered;
 
       const success = filtered.filter(i => i.status === 'completed').length;
-      const failed = filtered.filter(i => i.status === 'failed').length;
+      const failed = filtered.filter(i => GROUPS.failed.includes(i.status)).length;
+      const sys = filtered.filter(i => i.status === 'failed_system').length;
       Utils.animateNumber(document.getElementById('sum-success'), Number(document.getElementById('sum-success').textContent) || 0, success, 500);
       Utils.animateNumber(document.getElementById('sum-failed'), Number(document.getElementById('sum-failed').textContent) || 0, failed, 500);
       document.getElementById('history-summary').style.display = filtered.length ? 'grid' : 'none';
-
+      document.getElementById('hist-count').textContent = `Menampilkan ${filtered.length} dari ${allHistory.length}` + (sys ? ` · ${sys} gangguan sistem (limit kembali)` : '');
       renderHistory(filtered);
+    }
+
+    function exportCsv() {
+      if (!filteredNow.length) { Toast.warning('Tidak ada data untuk diekspor'); return; }
+      const head = ['ID', 'Waktu (WIB)', 'Status', 'Metode', 'Email (disamarkan)', 'Durasi (detik)'];
+      const rows = filteredNow.map(i => [
+        i.id,
+        new Date(i.createdAt || 0).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }),
+        i.status || '',
+        i.method === 'system' ? 'Email Sistem' : 'Email Sendiri',
+        maskOf(i),
+        i.duration ? Math.round(i.duration / 100) / 10 : '',
+      ]);
+      const csv = [head].concat(rows).map(r => r.map(Utils.csvCell).join(',')).join('\r\n');
+      Utils.downloadText('riwayat-generate-' + todayYmd() + '.csv', csv, 'text/csv');
+      Toast.success('Mengekspor ' + filteredNow.length + ' baris');
     }
 
     window.showDetail = function(id) {
       const item = allHistory.find(i => i.id === id);
       if (!item) return;
       const safeId = Utils.escapeHtml(id);
-      Utils.createModal(`Detail #${Utils.escapeHtml(id.substring(0,12))}...`, `
+      const m = Utils.createModal(`Detail #${Utils.escapeHtml(id.substring(0,12))}...`, `
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.88rem">
           <div class="flex justify-between"><span class="text-secondary">Status</span>${Utils.getStatusBadge(item.status)}</div>
           <div class="flex justify-between"><span class="text-secondary">Waktu</span><span>${Utils.formatDate(item.createdAt)}</span></div>
           <div class="flex justify-between"><span class="text-secondary">Selesai</span><span>${Utils.formatDate(item.completedAt)}</span></div>
           <div class="flex justify-between"><span class="text-secondary">Durasi</span><span>${Utils.formatDuration(item.duration)}</span></div>
           <div class="flex justify-between"><span class="text-secondary">Metode</span><span>${item.method === 'system' ? 'Email Sistem' : 'Email Sendiri'}</span></div>
+          <div class="flex justify-between"><span class="text-secondary">Email</span><span style="font-family:var(--font-mono)">${Utils.escapeHtml(maskOf(item))}</span></div>
+          ${item.refunded ? '<div class="text-xs text-muted">Limit sudah dikembalikan otomatis karena gangguan sistem.</div>' : ''}
           <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);word-break:break-all">ID: ${safeId}</div>
         </div>
-      `, [{ label: 'Tutup', action: 'close', class: 'btn-primary' }]);
+      `, [
+        { label: 'Salin ID', action: 'copy-id', class: 'btn-secondary', close: false, onClick: async () => { (await Utils.copyText(id)) ? Toast.success('ID disalin') : Toast.error('Gagal menyalin'); } },
+        { label: 'Salin ringkasan', action: 'copy-sum', class: 'btn-secondary', close: false, onClick: async () => { const ok = await Utils.copyText(summaryText(item)); ok ? Toast.success('Ringkasan disalin') : Toast.error('Gagal menyalin'); } },
+        { label: 'Tutup', action: 'close', class: 'btn-primary' },
+      ]);
     };
 
     document.addEventListener('DOMContentLoaded', async () => {
@@ -190,35 +277,52 @@
       }
       if (!user) { window.location.href = '/login'; return; }
 
-      // Klik item history (delegasi event, aman dari karakter aneh di ID)
-      document.getElementById('history-list').addEventListener('click', (e) => {
+      // Klik item history / tombol salin (delegasi event, aman dari karakter aneh di ID)
+      document.getElementById('history-list').addEventListener('click', async (e) => {
+        const cp = e.target.closest('[data-copy]');
+        if (cp) { e.stopPropagation(); (await Utils.copyText(cp.dataset.copy)) ? Toast.success('ID disalin') : Toast.error('Gagal menyalin'); return; }
         const el = e.target.closest('.history-item');
         if (el && el.dataset.id) window.showDetail(el.dataset.id);
       });
 
-      // Filters
-      document.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          activeFilter = btn.dataset.filter;
-          applyFilter();
-        });
+      const activate = (sel, attr, val) => document.querySelectorAll(sel).forEach(b => b.classList.toggle('active', b.dataset[attr] === val));
+      document.querySelectorAll('#filter-bar .filter-btn').forEach(btn => btn.addEventListener('click', () => {
+        F.status = btn.dataset.filter; activate('#filter-bar .filter-btn', 'filter', F.status); applyFilter();
+      }));
+      document.querySelectorAll('#range-bar .filter-btn').forEach(btn => btn.addEventListener('click', () => {
+        F.range = btn.dataset.range; F.from = F.to = '';
+        document.getElementById('date-from').value = ''; document.getElementById('date-to').value = '';
+        activate('#range-bar .filter-btn', 'range', F.range); applyFilter();
+      }));
+      const onDate = () => {
+        F.from = document.getElementById('date-from').value; F.to = document.getElementById('date-to').value;
+        if (F.from && F.to && F.from > F.to) { [F.from, F.to] = [F.to, F.from]; document.getElementById('date-from').value = F.from; document.getElementById('date-to').value = F.to; }
+        if (F.from || F.to) { F.range = 'custom'; activate('#range-bar .filter-btn', 'range', 'custom'); }
+        else { F.range = 'all'; activate('#range-bar .filter-btn', 'range', 'all'); }
+        applyFilter();
+      };
+      document.getElementById('date-from').addEventListener('change', onDate);
+      document.getElementById('date-to').addEventListener('change', onDate);
+      document.getElementById('f-method').addEventListener('change', (e) => { F.method = e.target.value; applyFilter(); });
+      document.getElementById('f-sort').addEventListener('change', (e) => { F.sort = e.target.value; applyFilter(); });
+      document.getElementById('hist-export').addEventListener('click', exportCsv);
+      document.getElementById('hist-reset').addEventListener('click', () => {
+        Object.assign(F, { status: 'all', range: 'all', method: 'all', sort: 'new', from: '', to: '', q: '' });
+        document.getElementById('search-input').value = ''; document.getElementById('date-from').value = ''; document.getElementById('date-to').value = '';
+        document.getElementById('f-method').value = 'all'; document.getElementById('f-sort').value = 'new';
+        activate('#filter-bar .filter-btn', 'filter', 'all'); activate('#range-bar .filter-btn', 'range', 'all'); applyFilter();
       });
 
-      // Search
+      // Search (ID atau email yang disamarkan)
       const searchInput = document.getElementById('search-input');
-      searchInput.addEventListener('input', Utils.debounce(() => {
-        searchQuery = searchInput.value.trim();
-        applyFilter();
-      }, 300));
+      searchInput.addEventListener('input', Utils.debounce(() => { F.q = searchInput.value.trim(); applyFilter(); }, 300));
 
       // Load history: tampil dari cache seketika, lalu segarkan di belakang layar
       async function loadHistory() {
         try {
           await Cache.swr(
-            'history:' + user.uid,
-            async () => (await AMApp.apiCall('GET', '/api/generator/history')).data || [],
+            'history300:' + user.uid,
+            async () => (await AMApp.apiCall('GET', '/api/generator/history?limit=300')).data || [],
             (data) => { allHistory = data; applyFilter(); }
           );
         } catch (err) {

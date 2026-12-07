@@ -52,7 +52,8 @@ router.get('/limit', verifyToken, async (req, res) => {
 router.get('/history', verifyToken, async (req, res) => {
   const { uid } = req.user;
   const db = getDb();
-  const snap = await db.ref(`usage/${uid}`).limitToLast(100).once('value');
+  const lim = Math.max(20, Math.min(300, parseInt(req.query.limit, 10) || 100));
+  const snap = await db.ref(`usage/${uid}`).limitToLast(lim).once('value');
   const history = [];
   snap.forEach(child => history.push({ id: child.key, ...child.val() }));
   history.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -80,6 +81,13 @@ router.get('/emails', verifyToken, async (req, res) => {
   // yang tersedia di atas, yang sedang dipakai di bawah
   emails.sort((a, b) => Number(a.inUse) - Number(b.inUse) || a.email.localeCompare(b.email));
   return res.json({ success: true, data: emails });
+});
+
+// Status untuk user: stok email sistem, beban proses, perkiraan waktu kirim verifikasi (di-cache 12 dtk per instance)
+router.get('/stock', verifyToken, async (req, res) => {
+  const db = getDb();
+  const [st, mt] = await Promise.all([require('../services/genLoadService').getStatus(db), maintainEmailsThrottled(db).catch(() => {})]);
+  return res.json({ success: true, data: st });
 });
 
 // Statistik GLOBAL (gabungan semua user) untuk kartu di dashboard

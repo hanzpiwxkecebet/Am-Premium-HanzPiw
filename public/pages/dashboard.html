@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Dashboard - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=16">
+  <link rel="stylesheet" href="/assets/css/main.css?v=18">
   <style>
     .welcome-card { background: var(--gradient-card); border: 1px solid var(--border-glass); border-radius: var(--radius-xl); padding: 20px; display: flex; gap: 16px; align-items: center; margin-bottom: 16px; position: relative; overflow: hidden; }
     .welcome-card::before { content: ''; position: absolute; top: -40px; right: -40px; width: 150px; height: 150px; background: radial-gradient(circle, rgba(156, 156, 156,0.15) 0%, transparent 70%); pointer-events: none; }
@@ -129,6 +129,9 @@
       </div>
     </div>
 
+    <div id="install-banner" hidden></div>
+    <a id="lv-mini" href="/leaderboard" hidden style="display:none;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:var(--radius-lg);border:1px solid var(--border-glass);background:var(--bg-glass);text-decoration:none;color:inherit"></a>
+    <div id="gen-status" hidden></div>
     <!-- Quick Actions -->
     <div id="team-strip" hidden></div>
 
@@ -232,6 +235,8 @@
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/team.js?v=2"></script>
+  <script src="/assets/js/genstatus.js?v=1"></script>
+  <script src="/assets/js/install-banner.js?v=1"></script>
   <script>
     function goAdmin() {
       const role = Auth.userData && Auth.userData.role;
@@ -403,6 +408,14 @@
         // Jangan tunggu profil dari backend — halaman tampil dulu
         user = await Auth.init({ waitProfile: false });
         if (window.AMTeam) AMTeam.mount('team-strip');
+        if (window.AMGenStatus) AMGenStatus.mount('gen-status');
+        AMApp.apiCall('GET', '/api/auth/level').then((r) => {
+          const st = r.data.stats, el = document.getElementById('lv-mini');
+          const tier = st.level >= 100 ? 'tmax' : st.level >= 60 ? 't3' : st.level >= 30 ? 't2' : st.level >= 10 ? 't1' : '';
+          el.hidden = false; el.style.display = 'flex';
+          el.innerHTML = `<span class="lvchip ${tier}">${st.max ? '<i class="ic ic-flame"></i>MAX' : 'Lv ' + st.level}</span><div style="flex:1;min-width:0"><div style="height:7px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden"><i style="display:block;height:100%;width:${st.pct}%;background:${st.max ? 'linear-gradient(90deg,#ff3d00,#ffd54a)' : 'var(--gradient-primary)'}"></i></div><div style="font-size:.7rem;color:var(--text-secondary);margin-top:4px">${st.max ? 'Level tertinggi' : st.cur + ' / ' + st.need + ' XP'}</div></div><span style="font-size:.78rem;font-weight:700;display:flex;align-items:center;gap:5px"><i class="ic ic-trophy"></i>Peringkat</span>`;
+        }).catch(() => {});
+        if (window.AMInstallBanner) AMInstallBanner.mount('install-banner');
       } catch (err) {
         console.error('[Dashboard] Auth error:', err);
         $('user-name').textContent = 'Gagal memuat';

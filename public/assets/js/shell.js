@@ -64,13 +64,17 @@
     return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   }
   window.AMInstall = {
-    // 'ready' = bisa langsung install, 'ios' = perlu langkah manual di Safari, 'installed' / 'none' = tidak ditampilkan
+    // 'ready' = bisa langsung install, 'ios' / 'manual' = perlu langkah manual lewat menu browser, 'installed' / 'none' = tidak ditampilkan
     status: function () {
       if (isStandalone()) return 'installed';
       if (deferredPrompt) return 'ready';
-      if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return 'ios';
+      var ua = navigator.userAgent || '';
+      if (/iphone|ipad|ipod/i.test(ua)) return 'ios';
+      // Android / desktop Chromium tanpa event install: petunjuk manual lewat menu browser
+      if (/android/i.test(ua) || /chrome|chromium|edg/i.test(ua)) return 'manual';
       return 'none';
     },
+    inApp: function () { return /FBAN|FBAV|Instagram|Line\/|; wv\)|TikTok|MicroMessenger/i.test(navigator.userAgent || ''); },
     prompt: function () {
       if (!deferredPrompt) return Promise.resolve('unavailable');
       var p = deferredPrompt;

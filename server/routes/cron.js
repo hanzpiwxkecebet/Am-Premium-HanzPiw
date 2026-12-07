@@ -31,6 +31,7 @@ router.get('/health', async (req, res) => {
   if (!secret) return res.status(503).json({ success: false, message: 'CRON_SECRET belum diisi' });
   const given = String(req.query.secret || '') || String(req.headers.authorization || '').replace(/^Bearer /, '');
   if (!safeEqual(given, secret)) return res.status(401).json({ success: false, message: 'Tidak diizinkan' });
+  try { await require('../controllers/communityController').runDaily(); } catch (e) { /* kuis harian opsional */ }
   const r = await require('../services/healthService').runHealth({ alert: true });
   return res.status(r.ok ? 200 : 503).json({ success: r.ok, data: r });
 });

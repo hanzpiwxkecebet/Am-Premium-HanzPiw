@@ -3,6 +3,7 @@ const { getDb, withTimeout } = require('../config/firebase');
 const { checkApiStatus } = require('./apiService');
 const tg = require('./telegramService');
 const stats = require('./statsService');
+const waAlert = require('./waAlertService');
 
 const LOW_EMAIL_STOCK = 10;
 
@@ -23,7 +24,12 @@ async function runHealth({ alert = true } = {}) {
   try {
     const snap = await withTimeout(db.ref('emails').orderByChild('status').equalTo('available').once('value'), 8000, 'timeout');
     const n = snap.numChildren();
-    add('Stok email', n >= LOW_EMAIL_STOCK, `${n} tersedia${n < LOW_EMAIL_STOCK ? ` (di bawah ${LOW_EMAIL_STOCK})` : ''}`);
+    if (await waAlert.isActive(db)) {
+      // Peringatan stok dikirim lewat WhatsApp (bukan Telegram) sesuai pengaturan owner
+      const low = n < (await waAlert.readSettings(db)).threshold;
+      add('Stok email', true, `${n} tersedia${low ? ' (menipis, dikabari lewat WhatsApp)' : ''}`);
+      await waAlert.check({ count: n, maxMs: 8000 });
+    } else add('Stok email', n >= LOW_EMAIL_STOCK, `${n} tersedia${n < LOW_EMAIL_STOCK ? ` (di bawah ${LOW_EMAIL_STOCK})` : ''}`);
   } catch (e) { add('Stok email', true, 'dilewati'); }
 
   try {

@@ -24,6 +24,7 @@
     ] },
     { title: 'Sistem', items: [
       { id: 'ops', label: 'Statistik & Backup', icon: 'chart', min: 'owner', owner: 'ops' },
+      { id: 'community', label: 'Komunitas', icon: 'users', min: 'owner', owner: 'community' },
       { id: 'stickers', label: 'Stiker Chat', icon: 'sticker', min: 'owner', owner: 'stickers' },
       { id: 'audio', label: 'Audio', icon: 'radio', min: 'owner', owner: 'audio' },
       { id: 'system', label: 'Sistem', icon: 'settings', min: 'owner', owner: 'system' },

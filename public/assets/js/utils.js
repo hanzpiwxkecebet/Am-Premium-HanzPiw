@@ -88,6 +88,7 @@ function getStatusBadge(status) {
     verifying: '<span class="badge badge-pending">Verifying</span>',
     expired: '<span class="badge badge-failed">Kedaluwarsa</span>',
     failed_send: '<span class="badge badge-failed">Gagal kirim</span>',
+    failed_system: '<span class="badge badge-pending">Gangguan sistem · limit kembali</span>',
   };
   return map[status] || `<span class="badge">${status}</span>`;
 }
@@ -214,4 +215,31 @@ function renderError(container, message, onRetry) {
   if (btn && onRetry) btn.addEventListener('click', onRetry);
 }
 
-window.Utils = { linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };
+// Salin teks ke clipboard (cadangan untuk browser/WebView yang menolak navigator.clipboard)
+async function copyText(text) {
+  text = String(text == null ? '' : text);
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch (e) { /* lanjut ke cadangan */ }
+  try {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); ta.remove(); return !!ok;
+  } catch (e) { return false; }
+}
+
+// Unduh teks sebagai file (mis. CSV). BOM supaya Excel membaca UTF-8 dengan benar.
+function downloadText(filename, text, mime) {
+  const blob = new Blob(['\ufeff' + text], { type: (mime || 'text/csv') + ';charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+}
+
+// Satu sel CSV: kutip ganda dilipat, dan awalan = + - @ dinetralkan (cegah formula Excel)
+function csvCell(v) {
+  let t = String(v == null ? '' : v);
+  if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+  return '"' + t.replace(/"/g, '""') + '"';
+}
+
+window.Utils = { copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };

@@ -260,6 +260,14 @@
       ".read": false,
       ".write": false
     },
+    // Level/XP, papan peringkat, giveaway, kuis: hanya server (Admin SDK) yang membaca/menulis.
+    // Klien mengambilnya lewat /api/auth/level, /api/auth/leaderboard, /api/chat/mine.
+    "userXp": { ".read": false, ".write": false },
+    "weeklyXp": { ".read": false, ".write": false },
+    "chatGv": { ".read": false, ".write": false },
+    "chatQuizKey": { ".read": false, ".write": false },
+    "chatQuizAns": { ".read": false, ".write": false },
+    "chatMine": { ".read": false, ".write": false },
 
     // ----------------------------------------------------------------
     // rateLimits/

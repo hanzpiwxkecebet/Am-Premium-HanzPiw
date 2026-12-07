@@ -12,6 +12,33 @@ const TIMEOUT = parseInt(process.env.API_TIMEOUT) || 40000;
 // Total waktu maksimal untuk satu panggilan (harus di bawah maxDuration function Vercel = 60 dtk)
 const TOTAL_BUDGET_MS = 50000;
 const MAX_RETRIES = 2;
+const VERIFY_TRIES = 3;
+
+// Jenis kegagalan panggilan ke API pihak ketiga:
+//  'transient' = permintaan hampir pasti belum diproses (koneksi gagal, 502/503/504/429) -> aman diulang
+//  'timeout'   = tidak tahu apakah sudah diproses (jangan diulang untuk verifikasi)
+//  'server'    = server pihak ketiga error (5xx lain)
+//  'client'    = ditolak karena isi permintaan (4xx), bukan gangguan sistem
+function failureKind(error) {
+  const st = error && error.response && error.response.status;
+  if (!st) {
+    const code = error && error.code;
+    if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || /timeout/i.test(String((error && error.message) || ''))) return 'timeout';
+    return 'transient';                                     // koneksi gagal sebelum ada jawaban (ECONNRESET, ENOTFOUND, dst.)
+  }
+  if (st === 502 || st === 503 || st === 504 || st === 429) return 'transient';
+  if (st >= 500) return 'server';
+  return 'client';
+}
+// Gangguan sistem = bukan salah user (dipakai untuk mengembalikan limit)
+const isSystemKind = (k) => k !== 'client';
+function apiError(error, fallback) {
+  const msg = (error.response && error.response.data && (error.response.data.message || error.response.data.error)) || error.message || fallback;
+  const e = new Error(msg);
+  e.kind = failureKind(error);
+  e.system = isSystemKind(e.kind);
+  return e;
+}
 
 const API_HEADERS = {
   Accept: 'application/json',
@@ -43,17 +70,13 @@ async function sendVerification(email) {
       lastError = error;
       const msg = error.response?.data?.message || error.response?.data?.error || error.message;
       console.error(`[API] sendVerification attempt ${attempt} failed: ${msg}`);
+      if (failureKind(error) === 'client') break;       // ditolak karena isi permintaan: mengulang tidak membantu
       if (attempt < MAX_RETRIES) {
         await delay(2000 * attempt);
       }
     }
   }
-  throw new Error(
-    lastError?.response?.data?.message ||
-    lastError?.response?.data?.error ||
-    lastError?.message ||
-    'Gagal mengirim verifikasi ke API'
-  );
+  throw apiError(lastError || new Error('Gagal mengirim verifikasi ke API'), 'Gagal mengirim verifikasi ke API');
 }
 
 /**
@@ -68,27 +91,29 @@ async function verifyLink(email, link) {
   if (!email) throw new Error('Email wajib diisi');
   if (!link) throw new Error('Link verifikasi wajib diisi');
 
-  try {
-    const response = await axios.get(`${BASE_URL}/verify`, {
-      params: { email, link },
-      headers: API_HEADERS,
-      timeout: Math.min(TIMEOUT, TOTAL_BUDGET_MS),
-    });
-
-    // Determine success from response
-    // ADAPTER: Adjust this if you know the exact response contract
-    const data = response.data;
-    const isSuccess = determineVerifySuccess(data);
-
-    return { success: isSuccess, data, raw: data };
-  } catch (error) {
-    throw new Error(
-      error.response?.data?.message ||
-      error.response?.data?.error ||
-      error.message ||
-      'Verifikasi gagal'
-    );
+  const startedAt = Date.now();
+  let lastError;
+  for (let attempt = 1; attempt <= VERIFY_TRIES; attempt++) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+    if (remaining < 4000) break;
+    try {
+      const response = await axios.get(`${BASE_URL}/verify`, {
+        params: { email, link },
+        headers: API_HEADERS,
+        timeout: Math.min(TIMEOUT, remaining - 500),
+      });
+      // Determine success from response
+      const data = response.data;
+      return { success: determineVerifySuccess(data), data, raw: data, attempt };
+    } catch (error) {
+      lastError = error;
+      console.error(`[API] verifyLink attempt ${attempt} failed: ${error.message}`);
+      // Hanya diulang bila permintaan belum diproses (link verifikasi tidak boleh terpakai dua kali)
+      if (failureKind(error) !== 'transient' || attempt >= VERIFY_TRIES) break;
+      await delay(1200 * attempt);
+    }
   }
+  throw apiError(lastError || new Error('Verifikasi gagal'), 'Verifikasi gagal');
 }
 
 /**
@@ -141,4 +166,4 @@ function delay(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-module.exports = { sendVerification, verifyLink, checkApiStatus };
+module.exports = { sendVerification, verifyLink, checkApiStatus, failureKind };

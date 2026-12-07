@@ -6,6 +6,8 @@ const { getDb } = require('../config/firebase');
 const { readPlaylist } = require('../services/playlistService');
 const chat = require('../services/chatService');
 const push = require('../services/pushService');
+const linkPreview = require('../services/linkPreviewService');
+const level = require('../services/levelService');
 
 const ONLINE_WINDOW_MS = 45 * 1000;
 
@@ -119,6 +121,7 @@ async function sendMessage(req, res) {
 
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role || 'user', ts: Date.now() };
+  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none') msg.fr = st.fr; } catch (e) { /* level opsional */ }
   if (text) msg.text = text;
 
   if (img) {
@@ -163,7 +166,9 @@ async function sendMessage(req, res) {
   if (target.dm) { try { await notifyDm(db, req.user, ident, target, msg, ref.key); } catch (e) { console.warn('[chat] notif DM gagal:', e.message); } }
   else if (text) { try { await notifyMentions(db, req.user, ident, msg, ref.key); } catch (e) { console.warn('[chat] notif gagal:', e.message); } }
   trimOld(db, mpath(target)).catch(() => {});
-  return res.json({ success: true, data: { id: ref.key, ts: msg.ts } });
+  let xp = null;
+  try { const r = await level.award(db, req.user.uid, 'chat', { role: msg.role }); if (r.gained) xp = { gained: r.gained, level: r.level, leveled: !!r.leveled }; } catch (e) { /* XP opsional */ }
+  return res.json({ success: true, data: { id: ref.key, ts: msg.ts, xp } });
 }
 
 // DM: catatan notifikasi untuk penerima + indeks percakapan (daftar DM) untuk kedua pihak
@@ -304,6 +309,44 @@ async function deleteMessage(req, res) {
   return res.json({ success: true });
 }
 
+// ─── Pratinjau link ───────────────────────────────────────────
+async function getPreview(req, res) {
+  const url = String(req.query.url || '');
+  if (!chat.isSafePublicUrl(url)) return res.json({ success: true, data: null });
+  const data = await linkPreview.fetchPreview(url);
+  res.set('Cache-Control', 'private, max-age=600');
+  return res.json({ success: true, data });
+}
+
+// ─── Edit pesan (hanya milik sendiri, maksimal 5 menit setelah dikirim) ───
+const EDIT_WINDOW_MS = 5 * 60 * 1000;
+async function editMessage(req, res) {
+  const db = getDb();
+  const id = String((req.body && req.body.id) || '').replace(/[.#$\[\]\/]/g, '');
+  if (!id) return fail(res, 400, 'ID pesan tidak valid');
+  const target = tgt(req);
+  if (!target) return fail(res, 400, 'Tujuan chat tidak valid');
+  const text = chat.cleanText(req.body && req.body.text);
+  if (!text) return fail(res, 400, 'Teks tidak boleh kosong');
+  const base = `${mpath(target)}/${id}`;
+  const m = (await db.ref(base).once('value')).val();
+  if (!m) return fail(res, 404, 'Pesan tidak ditemukan');
+  if (m.uid !== req.user.uid) return fail(res, 403, 'Kamu hanya bisa mengedit pesanmu sendiri');
+  if (m.poll || m.song || m.voice) return fail(res, 400, 'Pesan jenis ini tidak bisa diedit');
+  if (Date.now() - (m.ts || 0) > EDIT_WINDOW_MS) return fail(res, 403, 'Batas waktu edit (5 menit) sudah lewat');
+  if ((m.img || m.st) && text.length > 200) return fail(res, 400, 'Teks pesan bergambar/stiker maksimal 200 karakter');
+  if (text === m.text) return res.json({ success: true, data: { id, text, edited: !!m.edited } });
+  const now = Date.now();
+  const updates = { [`${base}/text`]: text, [`${base}/edited`]: true, [`${base}/editedAt`]: now };
+  if (!target.dm) {
+    const merged = Object.assign({}, m, { text });
+    const pv = (await db.ref(`chat/pins/${target.room}`).once('value')).val() || {};
+    Object.keys(pv).forEach((k) => { if (pv[k] && pv[k].msgId === id) updates[`chat/pins/${target.room}/${k}/text`] = chat.snippet(merged, 200); });
+  }
+  await db.ref('/').update(updates);
+  return res.json({ success: true, data: { id, text, edited: true, editedAt: now } });
+}
+
 // ─── Reaksi emoji (toggle) ───────────────────────────────────
 async function reactMessage(req, res) {
   const db = getDb();
@@ -331,6 +374,7 @@ async function createPoll(req, res) {
   if (!target || target.dm) return fail(res, 400, 'Polling hanya untuk room');
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role, ts: Date.now(), poll };
+  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none') msg.fr = st.fr; } catch (e) { /* level opsional */ }
   const ref = db.ref(mpath(target)).push();
   await ref.set(msg);
   return res.json({ success: true, data: { id: ref.key } });
@@ -668,4 +712,4 @@ async function postRead(req, res) {
   return res.json({ success: true });
 }
 
-module.exports = { _resetRoomCache: () => { membersCache = { t: 0, v: [] }; roomCache = { t: 0, closed: {} }; chat.setCustomRooms({}); }, loadRoomsMw, createRoom, deleteRoom, getRooms, postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };
+module.exports = { _resetRoomCache: () => { membersCache = { t: 0, v: [] }; roomCache = { t: 0, closed: {} }; chat.setCustomRooms({}); }, loadRoomsMw, createRoom, deleteRoom, getRooms, postTyping, postRead, createPoll, votePoll, uploadVoice, getDms, readDm, reactMessage, editMessage, getPreview, EDIT_WINDOW_MS, getMembers, getMentions, clearMentions, sendMessage, deleteMessage, setPin, clearPin, uploadImage, serveMedia, serveSticker, getAvatars, getState, importStickers, listStickers, deleteSticker, deletePack };

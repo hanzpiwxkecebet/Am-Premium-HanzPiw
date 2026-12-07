@@ -94,6 +94,11 @@
     'Menu ini khusus Owner': 'This menu is for Owner only', 'Menu ini khusus Manager ke atas': 'This menu is for Manager and above',
     'Menu ini khusus Admin ke atas': 'This menu is for Admin and above', 'Menu ini khusus Moderator ke atas': 'This menu is for Moderator and above',
 
+    'Mode Hemat Data': 'Data Saver Mode', 'Otomatis': 'Automatic', 'Install Aplikasi': 'Install App', 'Mengerti': 'Got it', 'Mengedit pesan': 'Editing message', 'Edit': 'Edit',
+    'Ketuk untuk memuat gambar (hemat data)': 'Tap to load image (data saver)', 'Pasang sebagai aplikasi biar lebih cepat dibuka.': 'Install as an app for faster access.',
+    'Batas waktu edit (5 menit) sudah lewat': 'Edit time limit (5 minutes) has passed', 'Gagal mengedit': 'Failed to edit', 'Mode hemat data aktif': 'Data saver is on', 'Mode hemat data mati': 'Data saver is off',
+    'Papan Peringkat': 'Leaderboard', 'Papan Peringkat Mingguan': 'Weekly Leaderboard', 'Frame Foto Profil': 'Profile Photo Frame', 'Tema Profil': 'Profile Theme', 'Komunitas': 'Community',
+    'Giveaway': 'Giveaway', 'Ikut': 'Join', 'Sudah ikut ✓': 'Joined ✓', 'Batalkan': 'Cancel', 'Akhiri sekarang': 'End now', 'Kuis harian': 'Daily quiz', 'Peringkat': 'Rank',
     'Pin dari': 'Pinned by', 'PIN DARI': 'PINNED BY', 'Pengumuman': 'Announcements', 'PENGUMUMAN': 'ANNOUNCEMENTS',
     'Perangkat ini sudah dipakai akun lain': 'This device is already used by another account', 'Memuat...': 'Loading...', 'Tidak ada data': 'No data', 'Belum ada riwayat': 'No history yet'
   };

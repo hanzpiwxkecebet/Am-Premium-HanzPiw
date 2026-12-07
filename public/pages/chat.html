@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Chat - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=16">
+  <link rel="stylesheet" href="/assets/css/main.css?v=18">
   <link rel="stylesheet" href="/assets/css/chat-icons.css?v=1">
   <style>
     /* Halaman chat: tinggi penuh, hanya daftar pesan yang bisa di-scroll */
@@ -193,7 +193,7 @@
     .chat-lightbox { position: fixed; inset: 0; z-index: 1500; background: rgba(0,0,0,.88); display: flex; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
     .chat-lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; }
   </style>
-  <link rel="stylesheet" href="/assets/css/chat-ui.css?v=4">
+  <link rel="stylesheet" href="/assets/css/chat-ui.css?v=6">
 </head>
 <body>
   <canvas id="particles-canvas"></canvas>
@@ -253,6 +253,17 @@
         <input class="form-input chat-poll-opt" maxlength="60" placeholder="Pilihan 3 (opsional)"><input class="form-input chat-poll-opt" maxlength="60" placeholder="Pilihan 4 (opsional)">
         <div class="pf-act"><button type="button" class="btn btn-secondary" id="chat-poll-x">Batal</button><button type="button" class="btn btn-primary" id="chat-poll-ok">Kirim polling</button></div>
       </div>
+      <div class="chat-pollform" id="chat-gvform">
+        <b>Buat giveaway</b>
+        <input class="form-input" id="gv-prize" maxlength="80" placeholder="Hadiah (mis. Premium 7 hari)">
+        <div class="gvform-grid">
+          <input class="form-input" id="gv-w" type="number" min="1" max="10" value="1" placeholder="Pemenang" aria-label="Jumlah pemenang">
+          <input class="form-input" id="gv-min" type="number" min="1" max="1440" value="30" placeholder="Menit" aria-label="Durasi menit">
+          <input class="form-input" id="gv-lv" type="number" min="0" max="100" value="0" placeholder="Min. level" aria-label="Level minimal">
+        </div>
+        <div class="chat-count" style="text-align:left">Pemenang · Durasi (menit) · Level minimal</div>
+        <div class="pf-act"><button type="button" class="btn btn-secondary" id="chat-gv-x">Batal</button><button type="button" class="btn btn-primary" id="chat-gv-ok">Mulai giveaway</button></div>
+      </div>
       <div class="chat-row">
         <div class="chat-pill">
           <button class="chat-ibtn" id="chat-clip" type="button" aria-label="Lampiran"><i class="ic ic-clip"></i></button>
@@ -267,6 +278,7 @@
         <button class="chat-tile t-cam" id="chat-cam-btn" type="button"><span class="tile-ic"><i class="ic ic-camera"></i></span><span>Kamera</span></button>
         <button class="chat-tile t-stk" id="chat-stk-btn" type="button"><span class="tile-ic"><i class="ic ic-sticker"></i></span><span>Stiker</span></button>
         <button class="chat-tile t-pol" id="chat-poll-btn" type="button" style="display:none"><span class="tile-ic"><i class="ic ic-poll"></i></span><span>Polling</span></button>
+        <button class="chat-tile t-gv" id="chat-gv-btn" type="button" style="display:none"><span class="tile-ic"><i class="ic ic-gift"></i></span><span>Giveaway</span></button>
       </div>
       <input type="file" id="chat-cam" accept="image/*" capture="environment" hidden>
       <input type="file" id="chat-file" accept="image/*" hidden>
@@ -287,7 +299,7 @@
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
-  <script src="/assets/js/chat.js?v=23"></script>
+  <script src="/assets/js/chat.js?v=25"></script>
   <script src="/assets/js/backsound.js?v=10"></script>
 </body>
 </html>

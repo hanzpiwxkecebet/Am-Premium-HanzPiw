@@ -191,3 +191,6 @@ Email sistem dibuat dan dikelola owner, user hanya memakainya:
 ## Role Manager
 Urutan role: user < premium < moderator < admin < manager < owner. Owner mengangkat Manager lewat Panel Owner → Staff → Edit Role.
 Republish `firebase/database.rules.json` (regex role kini memuat `manager`).
+
+## Peringatan stok email via WhatsApp
+Env `WA_NOTIFY_URL` dan `WA_NOTIFY_KEY` (lihat docs/WA-NOTIFY.md). Pengaturan di Panel Owner → Statistik & Backup.
