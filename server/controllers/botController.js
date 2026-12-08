@@ -105,7 +105,7 @@ async function staff(req, res) {
 
 // ─── AI untuk WhatsApp ──────────────────────────────────────
 // Bot mengirim pesan + konteks; server memakai pengaturan AI yang sama dengan Global Chat (system/ai:
-// nyala/mati, persona, model) dan kunci GEMINI_API_KEY di Vercel. Batas harian dihitung per nomor pengirim.
+// persona, model, batas total per hari; nyala/mati WhatsApp diatur dari bot) dan kunci GEMINI_API_KEY di Vercel. Batas harian dihitung per nomor pengirim.
 const dayKey = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10);
 const lastByNum = new Map();
 const WA_NOTE = '\nKamu sedang membalas lewat WhatsApp (bukan di situs). Jawab singkat dan jelas, tanpa markdown berat.';
@@ -120,7 +120,8 @@ async function askWa(req, res) {
   const db = getDb();
   const s = aiSvc.settingsOf((await db.ref('system/ai').once('value')).val());
   const key = process.env.GEMINI_API_KEY;
-  if (!s.enabled || !key) return no('off');
+  // Saklar AI WhatsApp ada di bot (1aiwa on). Di sini cukup kunci Gemini; persona & model tetap dari pengaturan website.
+  if (!key) return no('nokey');
 
   const group = b.chat === 'group';
   let trig = 'dm';

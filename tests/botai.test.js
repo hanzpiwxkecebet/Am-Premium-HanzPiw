@@ -49,8 +49,9 @@ test('wa ai: grup - mention/reply selalu, pertanyaan otomatis, obrolan biasa dia
 });
 
 test('wa ai: mati / tanpa kunci / gagal Gemini mengembalikan kuota', async () => {
-  fresh({ enabled: false });
-  assert.equal((await ask({ from: '6285555555555', text: 'halo', chat: 'dm' })).body.data.reason, 'off');
+  fresh({ enabled: false }); // saklar AI website mati tidak menghalangi AI WhatsApp
+  assert.equal((await ask({ from: '6285555555555', text: 'halo', chat: 'dm' })).body.data.replied, true);
+  bot._resetAi();
   const db = fresh();
   fail = true;
   const r = await ask({ from: '6285555555555', text: 'halo', chat: 'dm', limit: 5 });
@@ -58,7 +59,7 @@ test('wa ai: mati / tanpa kunci / gagal Gemini mengembalikan kuota', async () =>
   assert.equal(db.root.botAiUsage[day()].u['6285555555555'], 0);
   delete process.env.GEMINI_API_KEY;
   fresh(); fail = false;
-  assert.equal((await ask({ from: '6285555555555', text: 'halo', chat: 'dm' })).body.data.reason, 'off');
+  assert.equal((await ask({ from: '6285555555555', text: 'halo', chat: 'dm' })).body.data.reason, 'nokey');
   process.env.GEMINI_API_KEY = 'k';
 });
 
