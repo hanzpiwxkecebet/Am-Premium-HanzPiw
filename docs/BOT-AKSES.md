@@ -23,3 +23,8 @@ otomatis diarahkan ke halaman /owner yang hanya menampilkan menu miliknya.
 1. Vercel > Environment Variables: `BOT_API_KEY` = kunci rahasia panjang -> Redeploy.
 2. Bot `config.js`: `site.url` = alamat website (https://...), `site.key` = kunci yang sama. Restart bot.
 3. Firebase: publish ulang `firebase/database.rules.json` (menambah index role).
+
+## AI untuk WhatsApp
+Bot memakai AI website lewat `POST /api/bot/ai` (kunci sama: `BOT_API_KEY`). Persona, model, nyala/mati ada di panel Owner > Sistem > AI;
+kunci Gemini tetap di Vercel (`GEMINI_API_KEY`). Batas harian dihitung per nomor pengirim di `botAiUsage/<tanggal>` (hanya server yang menulis).
+Syarat: AI website harus dinyalakan (Owner > Sistem > AI) dan `GEMINI_API_KEY` terisi.

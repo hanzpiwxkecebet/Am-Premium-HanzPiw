@@ -7,6 +7,8 @@ const { getDb } = require('../config/firebase');
 const { invalidateUser } = require('../middleware/auth');
 const { logAction } = require('../services/auditService');
 const access = require('../services/accessService');
+const aiSvc = require('../services/aiService');
+const axios = require('axios');
 
 const HITS = [];
 function limited() {
@@ -101,4 +103,76 @@ async function staff(req, res) {
   return res.json({ success: true, data: out.slice(0, 100) });
 }
 
-module.exports = { botAuth, menus, getAccess, putAccess, staff };
+// ─── AI untuk WhatsApp ──────────────────────────────────────
+// Bot mengirim pesan + konteks; server memakai pengaturan AI yang sama dengan Global Chat (system/ai:
+// nyala/mati, persona, model) dan kunci GEMINI_API_KEY di Vercel. Batas harian dihitung per nomor pengirim.
+const dayKey = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10);
+const lastByNum = new Map();
+const WA_NOTE = '\nKamu sedang membalas lewat WhatsApp (bukan di situs). Jawab singkat dan jelas, tanpa markdown berat.';
+
+async function askWa(req, res) {
+  const b = req.body || {};
+  const from = String(b.from || '').replace(/\D/g, '').substring(0, 20);
+  const text = String(b.text || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().substring(0, 800);
+  if (from.length < 8 || !text) return fail(res, 400, 'from/text tidak valid');
+  const no = (reason, extra) => res.json({ success: true, data: Object.assign({ replied: false, reason }, extra || {}) });
+
+  const db = getDb();
+  const s = aiSvc.settingsOf((await db.ref('system/ai').once('value')).val());
+  const key = process.env.GEMINI_API_KEY;
+  if (!s.enabled || !key) return no('off');
+
+  const group = b.chat === 'group';
+  let trig = 'dm';
+  if (group) {
+    if (b.mentioned === true) trig = 'mention';
+    else if (b.replyToBot === true) trig = 'reply';
+    else {
+      trig = aiSvc.triggerOf({ text, uid: 'wa-user' }, s, b.replyToOther === true ? { uid: 'other' } : null);
+      if (trig === 'question' && b.auto === false) trig = null;
+    }
+    if (!trig) return no('skip');
+  }
+
+  const now = Date.now();
+  if (now - (lastByNum.get(from) || 0) < 3000) return no('cooldown');
+  lastByNum.set(from, now);
+  if (lastByNum.size > 3000) lastByNum.clear();
+
+  const limit = b.unlimited === true ? 0 : Math.max(1, Math.min(500, Math.floor(Number(b.limit)) || 20));
+  const day = dayKey();
+  const uRef = db.ref(`botAiUsage/${day}/u/${from}`);
+  const aRef = db.ref(`botAiUsage/${day}/all`);
+  const all = await aRef.transaction((n) => (Number(n) || 0) + 1);
+  if ((all.snapshot.val() || 0) > s.perDay) { aRef.transaction((n) => Math.max(0, (Number(n) || 1) - 1)).catch(() => {}); return no('daylimit'); }
+  const used = await uRef.transaction((n) => (Number(n) || 0) + 1);
+  const usedNow = used.snapshot.val() || 0;
+  if (limit && usedNow > limit) {
+    aRef.transaction((n) => Math.max(0, (Number(n) || 1) - 1)).catch(() => {});
+    return no('limit', { limit, used: limit });
+  }
+
+  try {
+    const hist = (Array.isArray(b.history) ? b.history : []).slice(-8).map((h) => ({
+      uid: h && h.ai ? aiSvc.AI_UID : 'wa-user', name: h && h.name, text: String((h && h.text) || '').substring(0, 300),
+    }));
+    const model = s.model || process.env.GEMINI_MODEL || aiSvc.DEFAULT_MODEL;
+    const raw = await aiSvc.askGemini({
+      key, model, system: aiSvc.systemPrompt(s) + WA_NOTE,
+      contents: aiSvc.buildContents(hist, { name: b.name, text }), http: axios, timeoutMs: 15000,
+    });
+    const reply = aiSvc.sanitizeReply(raw, s);
+    if (!reply) throw new Error('Balasan kosong');
+    return res.json({ success: true, data: { replied: true, text: reply, trigger: trig, used: usedNow, limit: limit || null, left: limit ? Math.max(0, limit - usedNow) : null } });
+  } catch (e) {
+    console.warn('[bot-ai] gagal:', e.message);
+    uRef.transaction((n) => Math.max(0, (Number(n) || 1) - 1)).catch(() => {});
+    aRef.transaction((n) => Math.max(0, (Number(n) || 1) - 1)).catch(() => {});
+    db.ref('system/aiStatus').set({ ts: Date.now(), error: String(e.message).substring(0, 200) }).catch(() => {});
+    return no('error');
+  }
+}
+
+function _resetAi() { lastByNum.clear(); }
+
+module.exports = { botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };
