@@ -148,3 +148,42 @@ test('lagu: sniff format audio & parse Range', () => {
   assert.equal(S.parseRange('bytes=abc', 1000), null);
   assert.equal(S.parseRange('bytes=900-100', 1000), null);
 });
+
+test('lagu: dibuang dari playlist -> masuk sampah, file aman, bisa dipulihkan / dihapus permanen', async () => {
+  const sc = require('../server/controllers/songController');
+  const admin = require('../server/controllers/adminController');
+  const old = Date.now() - 10 * S.ORPHAN_GRACE_MS;
+  const A = '/api/public/song/aaaa000000000001', B = '/api/public/song/bbbb000000000002';
+  state.db = new FakeDb({
+    system: { backsoundPlaylist: [{ title: 'A', url: A, cat: 'OLD' }, { title: 'B', url: B, cat: '' }] },
+    songMeta: { aaaa000000000001: { createdAt: old, complete: true }, bbbb000000000002: { createdAt: old, complete: true } },
+    songData: { aaaa000000000001: { 0: 'x' }, bbbb000000000002: { 0: 'y' } },
+  });
+  let r = res2();
+  await admin.updateSystemSettings({ user: owner, body: { backsoundPlaylist: [{ title: 'B', url: B }] } }, r);
+  assert.equal(r.body.success, true);
+  assert.equal(state.db.root.songData.aaaa000000000001[0], 'x'); // file tetap ada
+  const trash = Object.values(state.db.root.audioTrash);
+  assert.equal(trash.length, 1); assert.equal(trash[0].title, 'A');
+
+  r = res2(); await sc.listTrash({}, r);
+  assert.equal(r.body.data.length, 1); assert.equal(r.body.data[0].upload, true);
+  const key = r.body.data[0].key;
+
+  r = res2(); await sc.restoreTrash({ params: { key }, user: owner }, r);
+  assert.equal(r.body.success, true);
+  assert.equal(state.db.root.system.backsoundPlaylist.length, 2);
+  assert.ok(!state.db.root.audioTrash || !state.db.root.audioTrash[key]);
+
+  // buang lagi lalu hapus permanen
+  await admin.updateSystemSettings({ user: owner, body: { backsoundPlaylist: [{ title: 'B', url: B }] } }, res2());
+  r = res2(); await sc.purgeTrash({ params: { key }, user: owner }, r);
+  assert.equal(r.body.success, true);
+  assert.ok(!state.db.root.songData || !state.db.root.songData.aaaa000000000001);
+
+  // lewat 30 hari: otomatis hilang permanen
+  state.db.root.audioTrash = { cccc000000000003: { title: 'C', url: '/api/public/song/cccc000000000003', deletedAt: Date.now() - 31 * 86400000 } };
+  state.db.root.songMeta.cccc000000000003 = { createdAt: old, complete: true };
+  const upd = await sc.orphanCleanupUpdates(state.db, [{ url: B }], Date.now());
+  assert.ok('audioTrash/cccc000000000003' in upd && 'songMeta/cccc000000000003' in upd);
+});

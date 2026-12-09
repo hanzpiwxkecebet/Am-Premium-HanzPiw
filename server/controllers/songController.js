@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const { getDb } = require('../config/firebase');
 const { logAction } = require('../services/auditService');
 const S = require('../services/songService');
+const { readPlaylist, MAX_SONGS } = require('../services/playlistService');
 
 // ─── Upload (owner) ──────────────────────────────────────────────────────────
 // Alur dari browser: start -> chunk (berulang) -> finish. Lagu baru benar-benar dipakai
@@ -91,6 +92,12 @@ async function orphanCleanupUpdates(db, playlist, now = Date.now()) {
   const keep = new Set((playlist || []).map((s) => S.songIdFromUrl(s.url)).filter(Boolean));
   const metas = (await db.ref('songMeta').once('value')).val() || {};
   const updates = {};
+  // Lagu di tempat sampah tetap disimpan sampai masa pemulihan habis; setelah itu dihapus permanen
+  const trash = (await db.ref('audioTrash').once('value')).val() || {};
+  for (const [key, t] of Object.entries(trash)) {
+    if (now - ((t && t.deletedAt) || 0) > TRASH_TTL_MS) updates[`audioTrash/${key}`] = null;
+    else { const id = S.songIdFromUrl(t && t.url); if (id) keep.add(id); }
+  }
   for (const [id, m] of Object.entries(metas)) {
     if (keep.has(id)) continue;
     if (now - ((m && m.createdAt) || 0) < S.ORPHAN_GRACE_MS) continue;
@@ -98,6 +105,59 @@ async function orphanCleanupUpdates(db, playlist, now = Date.now()) {
     updates[`songData/${id}`] = null;
   }
   return updates;
+}
+
+// ─── Tempat sampah lagu (bisa dipulihkan) ────────────────────────────────────
+const TRASH_TTL_MS = 30 * 24 * 3600 * 1000;
+const trashKey = (url) => S.songIdFromUrl(url) || crypto.createHash('sha1').update(String(url)).digest('hex').substring(0, 16);
+
+// Lagu yang hilang dari playlist lama -> masuk sampah. Mengembalikan peta update.
+function trashUpdates(oldList, newList, now = Date.now()) {
+  const still = new Set((newList || []).map((x) => x.url));
+  const out = {};
+  (oldList || []).forEach((x) => {
+    if (!x || !x.url || still.has(x.url)) return;
+    out[`audioTrash/${trashKey(x.url)}`] = { title: String(x.title || '').substring(0, 60), cat: String(x.cat || '').substring(0, 20), url: x.url, deletedAt: now };
+  });
+  return out;
+}
+
+async function listTrash(req, res) {
+  const raw = (await getDb().ref('audioTrash').once('value')).val() || {};
+  const now = Date.now();
+  const items = Object.entries(raw).filter(([, t]) => t && now - t.deletedAt <= TRASH_TTL_MS)
+    .map(([key, t]) => ({ key, title: t.title, cat: t.cat, url: t.url, upload: !!S.songIdFromUrl(t.url), deletedAt: t.deletedAt, daysLeft: Math.max(0, Math.ceil((TRASH_TTL_MS - (now - t.deletedAt)) / 86400000)) }))
+    .sort((a, b) => b.deletedAt - a.deletedAt);
+  return res.json({ success: true, data: items });
+}
+
+async function restoreTrash(req, res) {
+  const key = String(req.params.key || '');
+  if (!/^[a-f0-9]{16,40}$/.test(key)) return res.status(400).json({ success: false, message: 'Lagu tidak valid' });
+  const db = getDb();
+  const t = (await db.ref(`audioTrash/${key}`).once('value')).val();
+  if (!t) return res.status(404).json({ success: false, message: 'Lagu tidak ada di tempat sampah' });
+  const list = readPlaylist((await db.ref('system/backsoundPlaylist').once('value')).val());
+  if (list.some((x) => x.url === t.url)) { await db.ref(`audioTrash/${key}`).remove(); return res.json({ success: true, message: 'Lagu sudah ada di playlist' }); }
+  if (list.length >= MAX_SONGS) return res.status(400).json({ success: false, message: `Playlist penuh (maks ${MAX_SONGS} lagu)` });
+  list.push({ title: t.title, cat: t.cat, url: t.url });
+  await db.ref('/').update({ 'system/backsoundPlaylist': list, [`audioTrash/${key}`]: null });
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'restore_song', summary: `Pulihkan lagu "${t.title}"` });
+  return res.json({ success: true, message: 'Lagu dipulihkan ke playlist', data: list });
+}
+
+async function purgeTrash(req, res) {
+  const key = String(req.params.key || '');
+  if (!/^[a-f0-9]{16,40}$/.test(key)) return res.status(400).json({ success: false, message: 'Lagu tidak valid' });
+  const db = getDb();
+  const t = (await db.ref(`audioTrash/${key}`).once('value')).val();
+  if (!t) return res.status(404).json({ success: false, message: 'Lagu tidak ada di tempat sampah' });
+  const up = { [`audioTrash/${key}`]: null };
+  const id = S.songIdFromUrl(t.url);
+  if (id) { up[`songMeta/${id}`] = null; up[`songData/${id}`] = null; }
+  await db.ref('/').update(up);
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'purge_song', summary: `Hapus permanen lagu "${t.title}"` });
+  return res.json({ success: true, message: 'Dihapus permanen' });
 }
 
 // ─── Penyajian (publik) ──────────────────────────────────────────────────────
@@ -142,4 +202,4 @@ async function streamSong(req, res) {
   return res.send(body);
 }
 
-module.exports = { startUpload, uploadChunk, finishUpload, orphanCleanupUpdates, streamSong };
+module.exports = { startUpload, uploadChunk, finishUpload, orphanCleanupUpdates, streamSong, trashUpdates, listTrash, restoreTrash, purgeTrash };

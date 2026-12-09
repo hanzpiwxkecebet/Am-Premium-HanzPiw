@@ -51,7 +51,9 @@ app.use(cors({
 // Dua endpoint butuh body lebih besar dari 10kb. Parser khusus harus dipasang SEBELUM parser global.
 //  - PUT /api/auth/profile : foto profil (data URL hasil resize di browser, maks ~150kb)
 //  - POST /api/admin/emails : tambah email bulk (maks 200 email)
-app.use('/api/auth/profile', express.json({ limit: '300kb' }));
+// Foto profil: gambar kecil (~150kb) atau animasi GIF (maks 900KB) / MP4 owner (maks 2MB) -> base64 ~2,8MB; batas Vercel 4,5MB
+app.use('/api/auth/profile', express.json({ limit: '3500kb' }));
+app.use(/^\/api\/admin\/users\/[^/]+\/photo$/, express.json({ limit: '3500kb' }));
 app.use('/api/admin/emails', express.json({ limit: '40kb' }));
 //  - POST /api/admin/background : gambar background (data URL hasil kompres di browser, maks ~1,5MB)
 app.use('/api/admin/background', express.json({ limit: '2mb' }));
@@ -68,19 +70,20 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 // Sanitize all inputs
 // Chat: teks disimpan apa adanya (dibersihkan di chatService), ditampilkan klien dengan textContent
-app.use((req, res, next) => (req.path.startsWith('/api/chat/') ? next() : sanitizeBody(req, res, next)));
+// Bot WhatsApp (/api/bot): dibersihkan sendiri di controller
+app.use((req, res, next) => (req.path.startsWith('/api/chat/') || req.path.startsWith('/api/bot/') ? next() : sanitizeBody(req, res, next)));
 
 // Batas waktu per request API: kalau database menggantung, balas JSON jelas
 // (bukan menunggu sampai Vercel memutus dengan halaman 504 kosong).
 // Pengecualian:
 //  - /api/health punya timeout sendiri per tahap diagnosa
 //  - /api/generator/send & /verify memanggil API pihak ketiga yang memang bisa makan puluhan detik
-const LONG_ROUTES = ['/api/generator/send', '/api/generator/verify', '/api/chat/stickers/import', '/api/admin/ops/backup', '/api/admin/ops/backup/download', '/api/admin/ops/restore', '/api/admin/ops/health'];   // impor stiker mengunduh banyak file dari Telegram/sticker.ly
+const LONG_ROUTES = ['/api/generator/send', '/api/generator/verify', '/api/chat/stickers/import', '/api/admin/ops/backup', '/api/admin/ops/backup/download', '/api/admin/ops/restore', '/api/admin/ops/health', '/api/bot/ai', '/api/auth/profile'];  // /api/bot/ai menunggu Gemini (bisa >8 detik)   // impor stiker mengunduh banyak file dari Telegram/sticker.ly
 app.use('/api/', (req, res, next) => {
   const path = req.originalUrl.split('?')[0].replace(/\/+$/, '');
   if (path === '/api/health') return next();
 
-  const isLong = LONG_ROUTES.includes(path);
+  const isLong = LONG_ROUTES.includes(path) || /^\/api\/admin\/users\/[^/]+\/photo$/.test(path);
   const timer = setTimeout(() => {
     if (res.headersSent) return;
     console.error('[Timeout]', req.method, req.originalUrl);

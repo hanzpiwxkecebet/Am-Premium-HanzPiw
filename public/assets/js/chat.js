@@ -117,6 +117,7 @@
   function setAva(d, url) {
     if (!url) return;
     d.textContent = '';
+    if (window.Utils && Utils.isAnimUrl(url)) { d.appendChild(Utils.mediaEl(url, 'border-radius:50%')); return; } // PP bergerak (GIF/MP4)
     var img = el('img'); img.alt = ''; img.src = url; img.loading = 'lazy';
     d.appendChild(img);
   }
@@ -1477,7 +1478,8 @@
     prof = prof || Auth.userData || {};
     S.uid = user.uid; S.role = prof.role || 'user';
     S.name = prof.name || user.displayName || 'User'; S.username = prof.username || '';
-    if (prof.photoURL && /^data:image\//.test(prof.photoURL)) avaCache[S.uid] = prof.photoURL;
+    if (prof.photoAnim && prof.photoAnim.url) avaCache[S.uid] = prof.photoAnim.url;
+    else if (prof.photoURL && /^data:image\//.test(prof.photoURL)) avaCache[S.uid] = prof.photoURL;
 
     bind(); bindTabs();
     AMApp.apiCall('GET', '/api/chat/ai').then(function (r) { if (r && r.data) S.ai = r.data; }).catch(function () { /* asisten tidak aktif */ });

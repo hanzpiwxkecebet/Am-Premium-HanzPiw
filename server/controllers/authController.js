@@ -250,7 +250,8 @@ async function getProfile(req, res) {
   await require('../services/statsService').markActive(uid);
   // Never send sensitive fields
   delete data.usedToday;
-  return res.json({ success: true, data: { ...data, photoURL, uid } });
+  const animMeta = await photos.getAnimMeta(db, uid).catch(() => null);
+  return res.json({ success: true, data: { ...data, photoURL, photoAnim: animMeta ? { type: animMeta.t, url: photos.animUrl(uid, animMeta) } : null, uid } });
 }
 
 /**
@@ -268,26 +269,18 @@ async function updateProfile(req, res) {
     updates.name = clean;
   }
 
-  let photoChange = null; // null | { main, thumb }
-  if (photoURL !== undefined || photoThumb !== undefined) {
-    const removing = photoURL === '' && (photoThumb === '' || photoThumb === undefined);
-    if (removing) {
-      photoChange = { main: '', thumb: '' };
-    } else {
-      const okMain = typeof photoURL === 'string' && photoURL.length <= PHOTO_MAX_LEN && PHOTO_RE.test(photoURL);
-      const okThumb = typeof photoThumb === 'string' && photoThumb.length <= THUMB_MAX_LEN && PHOTO_RE.test(photoThumb);
-      if (!okMain || !okThumb) {
-        return res.status(400).json({ success: false, message: 'Foto tidak valid. Gunakan gambar JPG, PNG, atau WebP.' });
-      }
-      photoChange = { main: photoURL, thumb: photoThumb };
-    }
+  let photoChange = null; // null | { main, thumb, anim }
+  try {
+    photoChange = photos.validatePhotoChange(req.body, { allowMp4: req.user.role === 'owner' });
+  } catch (e) {
+    return res.status(400).json({ success: false, message: e.message });
   }
 
   if (Object.keys(updates).length === 0 && !photoChange) {
     return res.status(400).json({ success: false, message: 'Tidak ada data yang diperbarui' });
   }
   const db = getDb();
-  if (photoChange) await photos.setPhoto(db, uid, photoChange.main, photoChange.thumb);
+  if (photoChange) await photos.setPhoto(db, uid, photoChange.main, photoChange.thumb, photoChange.anim);
   if (Object.keys(updates).length) await db.ref(`users/${uid}`).update(updates);
   return res.json({ success: true, message: 'Profil berhasil diperbarui' });
 }

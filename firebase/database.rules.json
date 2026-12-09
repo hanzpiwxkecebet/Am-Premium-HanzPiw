@@ -147,6 +147,14 @@
       ".read": false,
       ".write": false
     },
+    "userAnim": {
+      ".read": false,
+      ".write": false
+    },
+    "userAnimMeta": {
+      ".read": false,
+      ".write": false
+    },
 
     // ----------------------------------------------------------------
     // chat/ — Global Chat

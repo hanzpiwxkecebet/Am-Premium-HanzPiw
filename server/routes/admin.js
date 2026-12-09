@@ -37,6 +37,7 @@ update('/community/quiz', ...menu('community'), community.putQuiz);
 router.post('/community/quiz/now', ...menu('community'), community.quizNow);
 router.get('/level', ...menu('community'), community.lookupLevel);
 update('/level', ...menu('community'), community.setUserLevel);
+router.put('/users/:uid/photo', ...menu('staff'), ctrl.setUserPhoto);
 update('/users/:uid/role', ...menu('staff'), ctrl.updateUserRole);
 update('/users/:uid/limit', ...menu('users'), ctrl.updateUserLimit);
 update('/users/:uid/suspend', ...menu('users'), ctrl.suspendUser);
@@ -90,6 +91,9 @@ router.put('/wa-alert', ...menu('system'), require('../controllers/waAlertContro
 router.post('/wa-alert/test', ...menu('system'), require('../controllers/waAlertController').adminTest);
 router.get('/ai', ...menu('system'), require('../controllers/aiController').adminGet);
 router.put('/ai', ...menu('system'), require('../controllers/aiController').adminPut);
+router.get('/audio-trash', ...menu('audio'), songs.listTrash);
+router.post('/audio-trash/:key/restore', ...menu('audio'), songs.restoreTrash);
+router.delete('/audio-trash/:key', ...menu('audio'), songs.purgeTrash);
 router.post('/songs/start', ...menu('audio'), songs.startUpload);
 router.post('/songs/chunk', ...menu('audio'), songs.uploadChunk);
 router.post('/songs/finish', ...menu('audio'), songs.finishUpload);

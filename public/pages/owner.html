@@ -177,7 +177,7 @@
     <!-- ALL USERS (full list) -->
     <div class="tab-panel" id="tab-allusers">
       <div class="table-tools">
-        <input type="text" class="input-sm" id="alluser-search" placeholder="Cari..." style="flex:1">
+        <input type="text" class="input-sm" id="alluser-search" placeholder="Cari username / email / nama..." style="flex:1">
         <select class="input-sm" id="alluser-role">
           <option value="">Semua Role</option>
           <option value="user">User</option>
@@ -188,6 +188,7 @@
           <option value="owner">Owner</option>
         </select>
       </div>
+      <div id="alluser-info" class="text-xs text-muted" style="margin:6px 2px"></div>
       <div class="table-wrap">
         <table class="admin-table">
           <thead>
@@ -267,7 +268,6 @@
         <div class="form-group"><label class="form-label">Topik (opsional, kosong = umum)</label><input class="form-input" id="qz-topic" maxlength="80" placeholder="mis. teknologi, editing video"></div>
         <label class="ops-flag" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="qz-ai"> Buat soal dengan AI (Gemini); kalau gagal pakai bank soal bawaan</label>
         <div style="display:flex;gap:8px"><button class="btn btn-primary" id="qz-save" type="button" style="flex:1">Simpan</button><button class="btn btn-secondary" id="qz-now" type="button" style="flex:1">Kirim Kuis Sekarang</button></div>
-        <div class="text-muted text-xs" style="margin-top:6px">Soal AI butuh env <b>GEMINI_API_KEY</b>. Kuis terkirim saat ada yang membuka chat atau lewat pinger setelah jam kirim. Giveaway dibuat dari chat: tombol lampiran → Giveaway (admin ke atas).</div>
       </div>
     </div>
 
@@ -325,7 +325,6 @@
         <div id="ops-tg-status" class="text-sm" style="margin-bottom:8px">Memuat…</div>
         <div id="ops-flags" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px"></div>
         <button class="btn btn-secondary" id="ops-tg-test" type="button">Kirim Pesan Tes</button>
-        <div class="text-muted text-xs" style="margin-top:6px">Isi env <b>TELEGRAM_BOT_TOKEN</b> (dari @BotFather) dan <b>TELEGRAM_OWNER_CHAT_ID</b> (ID chat kamu; kirim /start ke bot, lalu cek lewat @userinfobot), kemudian Redeploy.</div>
       </div>
 
       <div class="glass-card" id="ai-card">
@@ -344,7 +343,6 @@
         <div class="form-group"><label class="form-label">Kepribadian &amp; aturan (kosong = bawaan)</label><textarea class="form-input" id="ai-persona" rows="6" maxlength="2000" style="resize:vertical"></textarea>
           <button class="btn btn-secondary" id="ai-persona-default" type="button" style="margin-top:6px">Isi dengan teks bawaan</button></div>
         <button class="btn btn-primary btn-full" id="ai-save" type="button">Simpan Asisten AI</button>
-        <div class="text-muted text-xs" style="margin-top:6px">Butuh env <b>GEMINI_API_KEY</b> (buat gratis di Google AI Studio), lalu Redeploy. Opsional: <b>GEMINI_MODEL</b>. Asisten membalas saat di-mention, saat pesannya dibalas, atau (jika diaktifkan) saat ada pertanyaan.</div>
       </div>
 
       <div class="glass-card" id="wa-card">
@@ -358,7 +356,6 @@
             <select class="form-input" id="wa-rem" style="flex:1"><option value="60">1 jam</option><option value="180">3 jam</option><option value="360">6 jam</option><option value="720">12 jam</option><option value="1440">24 jam</option></select></div></div>
         <label class="ops-flag" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="wa-rec"> Kabari juga kalau stok sudah pulih</label>
         <div style="display:flex;gap:8px"><button class="btn btn-primary" id="wa-save" type="button" style="flex:1">Simpan</button><button class="btn btn-secondary" id="wa-test" type="button" style="flex:1">Kirim Pesan Tes</button></div>
-        <div class="text-muted text-xs" style="margin-top:6px">Dikirim lewat bot WhatsApp kamu. Butuh env <b>WA_NOTIFY_URL</b> dan <b>WA_NOTIFY_KEY</b> di Vercel (lalu Redeploy). Kalau bot mati, situs tetap normal; hanya pesan WA yang tidak terkirim. Panduan: docs/WA-NOTIFY.md</div>
       </div>
 
       <div class="glass-card">
@@ -418,7 +415,10 @@
         </div>
         <div class="form-group">
           <label class="form-label">Playlist Lagu</label>
-          <div id="owner-pl-list" style="display:flex;flex-direction:column;gap:8px"></div>
+          <details id="owner-pl-folder" style="border:1px solid var(--border-glass);border-radius:12px;padding:8px">
+            <summary id="owner-pl-sum" style="cursor:pointer;font-weight:600">📁 Daftar lagu (0)</summary>
+            <div id="owner-pl-list" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+          </details>
           <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-primary" id="owner-pl-upload" style="flex:1 1 180px">Upload Lagu (MP3 dll)</button>
             <button type="button" class="btn btn-secondary" id="owner-pl-add" style="flex:1 1 140px">+ Tambah via Link</button>
@@ -434,6 +434,11 @@
           <div class="text-muted text-xs" style="margin-top:4px">Dipakai kalau playlist kosong. Link langsung ke file audio. Kosongkan untuk audio bawaan.</div>
         </div>
         <button class="btn btn-primary btn-full" id="owner-save-audio"><i class="ic ic-save"></i> Simpan Pengaturan Audio</button>
+      </div>
+
+      <div class="glass-card" id="audio-trash-card" style="margin-top:12px">
+        <div class="section-title" style="margin-top:0">Tempat Sampah Lagu</div>
+        <div id="audio-trash-list" class="text-xs" style="display:flex;flex-direction:column;gap:8px">Memuat…</div>
       </div>
     </div>
 
@@ -810,10 +815,17 @@
     };
 
     // ========== ALL USERS ==========
+    let topUsers = [], userTotal = 0;
+    const mergeUsers = (list) => { const m = new Map(allUsers.map((u) => [u.uid, u])); (list || []).forEach((u) => m.set(u.uid, u)); allUsers = Array.from(m.values()); };
     async function loadAllUsers() {
       try {
-        const res = await AMApp.apiCall('GET', '/api/admin/users');
-        allUsers = res.data || [];
+        // 50 user terbaru + semua staf (kecil). User lain dicari lewat kolom pencarian supaya tidak lag.
+        const [top, staff] = await Promise.all([
+          AMApp.apiCall('GET', '/api/admin/users?limit=50'),
+          AMApp.apiCall('GET', '/api/admin/users?staff=1').catch(() => ({ data: [] })),
+        ]);
+        topUsers = top.data || []; userTotal = (top.meta && top.meta.total) || topUsers.length;
+        allUsers = []; mergeUsers(staff.data); mergeUsers(topUsers);
         filterStaff();
         filterAllUsers();
       } catch (e) { Toast.error('Gagal muat users'); }
@@ -826,13 +838,26 @@
       renderStaff(filtered.length ? filtered : allUsers); // fallback: render all users filtered
     }
 
-    function filterAllUsers() {
-      const q = (document.getElementById('alluser-search')?.value || '').toLowerCase();
-      const role = document.getElementById('alluser-role')?.value;
-      let filtered = allUsers;
-      if (q) filtered = filtered.filter(u => (u.username||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q) || (u.name||'').toLowerCase().includes(q));
-      if (role) filtered = filtered.filter(u => u.role === role);
-      renderAllUsers(filtered);
+    let userSearchSeq = 0;
+    async function filterAllUsers() {
+      const q = (document.getElementById('alluser-search')?.value || '').trim();
+      const role = document.getElementById('alluser-role')?.value || '';
+      const info = document.getElementById('alluser-info');
+      if (!q && !role) {
+        renderAllUsers(topUsers);
+        if (info) info.textContent = 'Menampilkan ' + topUsers.length + ' user terbaru dari ' + userTotal + '. User lain: ketik username/email/nama di kolom cari.';
+        return;
+      }
+      const seq = ++userSearchSeq;
+      if (info) info.textContent = 'Mencari…';
+      try {
+        const r = await AMApp.apiCall('GET', '/api/admin/users?limit=50&q=' + encodeURIComponent(q) + (role ? '&role=' + encodeURIComponent(role) : ''));
+        if (seq !== userSearchSeq) return; // hasil lama, abaikan
+        mergeUsers(r.data);
+        renderAllUsers(r.data || []);
+        const t = (r.meta && r.meta.total) || (r.data || []).length;
+        if (info) info.textContent = t > (r.data || []).length ? 'Menampilkan ' + r.data.length + ' dari ' + t + ' hasil. Perjelas pencarian untuk mempersempit.' : t + ' hasil';
+      } catch (e) { if (info) info.textContent = e.message || 'Gagal mencari'; }
     }
 
     function renderAllUsers(list) {
@@ -858,6 +883,7 @@
             <div style="display:flex;gap:4px">
               ${u.role !== 'owner' ? `<button class="action-btn" style="color:var(--neon-blue);border-color:var(--border-neon-blue)" onclick="manageStaff('${Utils.escapeHtml(u.uid)}')">Role</button>` : ''}
               <button class="action-btn" style="color:var(--text-warning);border-color:rgba(255,170,0,0.3)" onclick="editLimit('${Utils.escapeHtml(u.uid)}')">Limit</button>
+              <button class="action-btn" onclick="changePhoto('${Utils.escapeHtml(u.uid)}')">PP</button>
               ${u.status === 'active' && u.role !== 'owner'
                 ? `<button class="action-btn" style="color:var(--text-error);border-color:rgba(255,34,68,0.3)" onclick="toggleUser('${Utils.escapeHtml(u.uid)}','${Utils.escapeHtml(u.username||'')}','suspend')">Suspend</button>`
                 : u.role !== 'owner' ? `<button class="action-btn" style="color:var(--text-success);border-color:rgba(0,255,136,0.3)" onclick="toggleUser('${Utils.escapeHtml(u.uid)}','${Utils.escapeHtml(u.username||'')}','activate')">Aktifkan</button>` : ''
@@ -892,6 +918,45 @@
       ]);
     };
 
+    // Owner: ganti / hapus PP user (boleh GIF atau MP4)
+    window.changePhoto = function(uid) {
+      const user = allUsers.find(u => u.uid === uid);
+      if (!user) return;
+      let pending = null;
+      const { overlay } = Utils.createModal(`PP: @${Utils.escapeHtml(user.username||'')}`, `
+        <div class="photo-edit">
+          <div class="photo-preview" id="pp-prev">${user.photoThumb ? `<img src="${Utils.escapeHtml(user.photoThumb)}" alt="">` : Utils.escapeHtml((user.name||'U')[0].toUpperCase())}</div>
+          <input type="file" id="pp-file" accept="image/*,video/mp4" style="display:none">
+          <div class="photo-actions">
+            <button type="button" class="btn btn-secondary" id="pp-pick">Pilih File</button>
+            <button type="button" class="btn btn-secondary" id="pp-del">Hapus PP</button>
+          </div>
+          <div class="text-xs text-muted" style="text-align:center">Gambar, GIF (maks 900 KB), atau MP4 (maks 2 MB).</div>
+        </div>`, [
+        { label: 'Batal', action: 'cancel', class: 'btn-secondary' },
+        { label: 'Simpan', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
+          if (!pending) { Toast.warning('Pilih file dulu atau tekan Hapus PP'); return; }
+          try {
+            await AMApp.apiCall('PUT', `/api/admin/users/${uid}/photo`, pending, {}, 60000);
+            Toast.success(pending.photoURL === '' ? 'PP dihapus' : 'PP diganti');
+            overlay.remove(); loadAllUsers();
+          } catch (e) { Toast.error(e.message || 'Gagal menyimpan'); }
+        }}
+      ]);
+      const prev = overlay.querySelector('#pp-prev'), file = overlay.querySelector('#pp-file');
+      overlay.querySelector('#pp-pick').addEventListener('click', () => file.click());
+      overlay.querySelector('#pp-del').addEventListener('click', () => { pending = { photoURL: '', photoThumb: '' }; prev.textContent = (user.name||'U')[0].toUpperCase(); });
+      file.addEventListener('change', async () => {
+        const f = file.files && file.files[0]; file.value = '';
+        if (!f) return;
+        try {
+          const r = await Utils.photoFromFile(f, true);
+          pending = { photoURL: r.photoURL, photoThumb: r.photoThumb }; if (r.anim) pending.anim = r.anim;
+          prev.textContent = ''; prev.appendChild(r.previewIsVideo ? Utils.mediaElBlob(r.previewUrl) : Object.assign(new Image(), { src: r.previewUrl, alt: '' }));
+        } catch (e) { Toast.warning(e.message); }
+      });
+    };
+
     window.toggleUser = async function(uid, username, action) {
       if (!confirm(`${action === 'suspend' ? 'Suspend' : 'Aktifkan'} @${username}?`)) return;
       try {
@@ -902,7 +967,7 @@
     };
 
     document.getElementById('staff-search')?.addEventListener('input', Utils.debounce(filterStaff, 300));
-    document.getElementById('alluser-search')?.addEventListener('input', Utils.debounce(filterAllUsers, 300));
+    document.getElementById('alluser-search')?.addEventListener('input', Utils.debounce(filterAllUsers, 450));
     document.getElementById('alluser-role')?.addEventListener('change', filterAllUsers);
 
     // ========== REDEEM ==========
@@ -1363,6 +1428,39 @@
       }
     });
 
+    // ── Tempat sampah lagu ──
+    async function loadAudioTrash() {
+      const box = document.getElementById('audio-trash-list');
+      try {
+        const items = (await AMApp.apiCall('GET', '/api/admin/audio-trash')).data || [];
+        box.textContent = '';
+        if (!items.length) { box.textContent = 'Kosong'; return; }
+        items.forEach((it) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--border-glass);border-radius:12px';
+          const info = document.createElement('div');
+          info.textContent = (it.title || 'Lagu') + (it.cat ? ' · ' + it.cat : '') + ' · sisa ' + it.daysLeft + ' hari';
+          const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'btn btn-secondary'; rs.textContent = 'Pulihkan';
+          const pg = document.createElement('button'); pg.type = 'button'; pg.className = 'btn btn-danger'; pg.textContent = '✕'; pg.setAttribute('aria-label', 'Hapus permanen');
+          rs.addEventListener('click', async () => {
+            try {
+              const r = await AMApp.apiCall('POST', '/api/admin/audio-trash/' + it.key + '/restore');
+              const have = Array.from(document.querySelectorAll('#owner-pl-list .pl-url')).some((u) => u.value.trim() === it.url);
+              if (!have) addPlaylistRow({ title: it.title, cat: it.cat, url: it.url });
+              Toast.success(r.message || 'Dipulihkan'); loadAudioTrash();
+              if (window.Backsound) window.Backsound.refresh();
+            } catch (e) { Toast.error(e.message); }
+          });
+          pg.addEventListener('click', async () => {
+            if (!confirm('Hapus permanen "' + (it.title || 'lagu') + '"?\n\nTidak bisa dipulihkan lagi.')) return;
+            try { await AMApp.apiCall('DELETE', '/api/admin/audio-trash/' + it.key); Toast.success('Dihapus permanen'); loadAudioTrash(); } catch (e) { Toast.error(e.message); }
+          });
+          row.append(info, rs, pg); box.appendChild(row);
+        });
+      } catch (e) { box.textContent = e.message || 'Gagal memuat'; }
+    }
+    document.querySelectorAll('.owner-tab[data-tab="audio"]').forEach((b) => b.addEventListener('click', loadAudioTrash));
+
     // ── Editor playlist backsound ──
     function addPlaylistRow(song) {
       const box = document.getElementById('owner-pl-list');
@@ -1375,7 +1473,11 @@
       cat.className = 'form-input pl-cat'; cat.placeholder = 'OLD'; cat.maxLength = 20; cat.setAttribute('list', 'owner-pl-cats'); cat.value = (song && song.cat) || '';
       const del = document.createElement('button');
       del.type = 'button'; del.className = 'btn btn-danger'; del.setAttribute('aria-label', 'Hapus lagu'); del.textContent = '✕'; del.style.padding = '0';
-      del.addEventListener('click', () => row.remove());
+      del.addEventListener('click', () => {
+        const nm = title.value.trim() || 'lagu ini';
+        if (!confirm('Hapus "' + nm + '" dari playlist?\n\nLagu masuk Tempat Sampah setelah kamu tekan Simpan Pengaturan Audio, dan bisa dipulihkan selama 30 hari.')) return;
+        row.remove(); updatePlCount();
+      });
       const url = document.createElement('input');
       url.className = 'form-input pl-url'; url.type = 'url'; url.placeholder = 'https://.../lagu.mp3'; url.style.gridColumn = '1 / -1'; url.value = (song && song.url) || '';
       row.append(title, cat, del, url);
@@ -1392,6 +1494,7 @@
         row.appendChild(tag);
       }
       box.appendChild(row);
+      updatePlCount();
     }
     // Lirik per lagu (boleh format LRC: [00:12.50]baris). Lagu harus sudah tersimpan di playlist.
     async function openLyricsEditor(row) {
@@ -1422,6 +1525,11 @@
     function renderPlaylistEditor(list) {
       document.getElementById('owner-pl-list').textContent = '';
       (list || []).forEach(addPlaylistRow);
+      updatePlCount();
+    }
+    function updatePlCount() {
+      const n = document.querySelectorAll('#owner-pl-list .owner-pl-row').length;
+      const sm = document.getElementById('owner-pl-sum'); if (sm) sm.textContent = '📁 Daftar lagu (' + n + ') — ketuk untuk buka';
     }
     function readPlaylistEditor() {
       return Array.from(document.querySelectorAll('#owner-pl-list .owner-pl-row')).map(r => ({
@@ -1529,7 +1637,7 @@
           backsoundUrl: document.getElementById('owner-bgm-url').value.trim(),
           backsoundPlaylist: readPlaylistEditor()
         });
-        Toast.success('Pengaturan audio disimpan');
+        Toast.success('Pengaturan audio disimpan'); loadAudioTrash();
         if (window.Backsound) window.Backsound.refresh(); // terapkan langsung di halaman ini
       } catch (e) { Toast.error(e.message); } finally { Utils.setButtonLoading(btn, false); }
     });
@@ -1954,7 +2062,7 @@
       loaded.add(tab);
       if (tab === 'overview') loadOverview();
       else if (tab === 'staff') { loadAllUsers().then(loadTeam, loadTeam); }
-      else if (tab === 'allusers') { if (!allUsers.length) loadAllUsers(); else filterAllUsers(); }
+      else if (tab === 'allusers') { if (!topUsers.length) loadAllUsers(); else filterAllUsers(); }
       else if (tab === 'redeem') loadCodes();
       else if (tab === 'emails') loadEmails();
       else if (tab === 'announce') loadAnnouncements();

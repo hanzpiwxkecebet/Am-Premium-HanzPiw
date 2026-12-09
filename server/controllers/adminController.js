@@ -7,9 +7,8 @@ const { getTodayJakarta, clearDefaultLimitCache } = require('../services/limitSe
 const { checkApiStatus } = require('../services/apiService');
 const { sanitizePlaylist, readPlaylist } = require('../services/playlistService');
 const { sanitizeTicker, readTicker } = require('../services/tickerService');
-const { orphanCleanupUpdates } = require('./songController');
+const { orphanCleanupUpdates, trashUpdates } = require('./songController');
 const { lookupProviders } = require('../services/providerService');
-const { getAllThumbs } = require('../services/photoService');
 const { v4: uuidv4 } = require('uuid');
 const waAlert = require('../services/waAlertService');
 
@@ -28,9 +27,8 @@ function canManageRole(actorRole, targetRole) {
  * Hanya jalan kalau ada user yang belum terisi; hasilnya disimpan jadi request berikutnya tidak perlu lagi.
  * Gagal = diabaikan (daftar user tetap tampil, provider kosong).
  */
-async function backfillProviders(db, snap) {
-  const missing = [];
-  snap.forEach(child => { if (!child.val().provider) missing.push(child.key); });
+async function backfillProviders(db, entries) {
+  const missing = entries.filter((e) => !(e.u || {}).provider).map((e) => e.uid);
   if (!missing.length) return {};
   try {
     const found = await lookupProviders(getAuth(), missing);
@@ -44,35 +42,53 @@ async function backfillProviders(db, snap) {
   }
 }
 
+const STAFF_ROLES = ['admin', 'moderator', 'manager', 'owner'];
+
+/**
+ * Daftar user. Supaya panel tidak lag, server hanya mengirim yang perlu:
+ *  - tanpa q/role: 50 user terbaru
+ *  - q (cari username/email/nama) dan/atau role: hasil pencarian, maks 50
+ *  - staff=1: semua akun staf (jumlahnya kecil), dipakai tab Staff
+ */
 async function getUsers(req, res) {
   const db = getDb();
-  const [snap, thumbs] = await Promise.all([db.ref('users').once('value'), getAllThumbs(db).catch(() => ({}))]);
-  const filled = await backfillProviders(db, snap);
+  const q = String(req.query.q || '').trim().toLowerCase().substring(0, 60);
+  const roleF = String(req.query.role || '').trim();
+  const staffOnly = req.query.staff === '1';
+  const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 50));
+  const snap = await db.ref('users').once('value');
+  let list = [];
+  snap.forEach((child) => { list.push({ uid: child.key, u: child.val() || {} }); });
+  if (staffOnly) list = list.filter((e) => STAFF_ROLES.includes(e.u.role));
+  if (roleF) list = list.filter((e) => e.u.role === roleF);
+  if (q) list = list.filter((e) => [e.u.username, e.u.email, e.u.name].some((v) => String(v || '').toLowerCase().includes(q)));
+  list.sort((a, b) => (b.u.createdAt || 0) - (a.u.createdAt || 0));
+  const total = list.length;
+  if (!staffOnly) list = list.slice(0, limit);
+  const [filled, thumbVals] = await Promise.all([
+    backfillProviders(db, list),
+    Promise.all(list.map((e) => db.ref(`userThumbs/${e.uid}`).once('value').then((x) => x.val()).catch(() => null))),
+  ]);
   const today = getTodayJakarta();
-  const users = [];
-  snap.forEach(child => {
-    const u = child.val();
-    users.push({
-      uid: child.key,
-      name: u.name,
-      username: u.username,
-      email: u.email,
-      role: u.role,
-      status: u.status,
-      createdAt: u.createdAt,
-      dailyLimit: u.dailyLimit,
-      // Metode daftar & login terakhir (untuk ikon di dashboard admin)
-      provider: u.provider || filled[child.key] || 'unknown',
-      lastLoginMethod: u.lastLoginMethod || null,
-      // Hanya thumbnail kecil (64px) yang dikirim ke daftar user; foto penuh tidak ikut supaya respons tetap ringan
-      photoThumb: thumbs[child.key] || u.photoThumb || '',
-      // usedToday hanya berlaku kalau tanggal reset = hari ini
-      usedToday: u.lastResetDate === today ? (u.usedToday || 0) : 0,
-      totalUsage: u.totalUsage || 0,
-    });
-  });
-  users.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  return res.json({ success: true, data: users });
+  const users = list.map(({ uid, u }, i) => ({
+    uid,
+    name: u.name,
+    username: u.username,
+    email: u.email,
+    role: u.role,
+    status: u.status,
+    createdAt: u.createdAt,
+    dailyLimit: u.dailyLimit,
+    // Metode daftar & login terakhir (untuk ikon di dashboard admin)
+    provider: u.provider || filled[uid] || 'unknown',
+    lastLoginMethod: u.lastLoginMethod || null,
+    // Hanya thumbnail kecil (64px); foto penuh tidak ikut supaya respons tetap ringan
+    photoThumb: thumbVals[i] || u.photoThumb || '',
+    // usedToday hanya berlaku kalau tanggal reset = hari ini
+    usedToday: u.lastResetDate === today ? (u.usedToday || 0) : 0,
+    totalUsage: u.totalUsage || 0,
+  }));
+  return res.json({ success: true, data: users, meta: { total, shown: users.length } });
 }
 
 async function getUserDetail(req, res) {
@@ -85,6 +101,23 @@ async function getUserDetail(req, res) {
   const thumbSnap = await getDb().ref(`userThumbs/${uid}`).once('value');
   if (thumbSnap.exists()) data.photoThumb = thumbSnap.val();
   return res.json({ success: true, data: { ...data, uid } });
+}
+
+// Owner mengganti / menghapus PP user lain (boleh GIF atau MP4)
+async function setUserPhoto(req, res) {
+  if (req.user.role !== 'owner') return res.status(403).json({ success: false, message: 'Hanya owner yang bisa mengganti PP user lain' });
+  const { uid } = req.params;
+  if (!/^[A-Za-z0-9_-]{6,128}$/.test(String(uid))) return res.status(400).json({ success: false, message: 'User tidak valid' });
+  const db = getDb();
+  const snap = await db.ref(`users/${uid}`).once('value');
+  if (!snap.exists()) return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
+  let change;
+  try { change = require('../services/photoService').validatePhotoChange(req.body, { allowMp4: true }); } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+  if (!change) return res.status(400).json({ success: false, message: 'Tidak ada foto yang dikirim' });
+  await require('../services/photoService').setPhoto(db, uid, change.main, change.thumb, change.anim);
+  const u = snap.val();
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: change.main ? 'set_user_photo' : 'remove_user_photo', targetUID: uid, targetUsername: u.username, summary: `${change.main ? 'Ganti' : 'Hapus'} PP @${u.username}${change.anim ? ' (' + change.anim.type.toUpperCase() + ')' : ''}` }).catch(() => {});
+  return res.json({ success: true, message: change.main ? 'PP diganti' : 'PP dihapus' });
 }
 
 async function updateUserRole(req, res) {
@@ -550,8 +583,13 @@ async function updateSystemSettings(req, res) {
       try {
         const list = sanitizePlaylist(backsoundPlaylist);
         updates['system/backsoundPlaylist'] = list.length ? list : null; // kosong = hapus playlist
+        // Lagu yang dibuang dari playlist masuk tempat sampah (bisa dipulihkan 30 hari)
+        const oldList = readPlaylist((await db.ref('system/backsoundPlaylist').once('value')).val());
+        Object.assign(updates, trashUpdates(oldList, list));
         // File lagu upload yang sudah tidak ada di playlist ikut dihapus (hemat penyimpanan database)
-        Object.assign(updates, await orphanCleanupUpdates(db, list));
+        const cleanup = await orphanCleanupUpdates(db, list);
+        Object.keys(updates).filter((k) => k.startsWith('audioTrash/') && updates[k]).forEach((k) => { /* baru masuk sampah: jangan ikut dibersihkan */ const id = String(updates[k].url).split('/').pop(); delete cleanup[`songMeta/${id}`]; delete cleanup[`songData/${id}`]; });
+        Object.assign(updates, cleanup);
       } catch (e) {
         return res.status(400).json({ success: false, message: e.message });
       }
@@ -822,6 +860,7 @@ async function deleteBackground(req, res) {
 }
 
 module.exports = {
+  setUserPhoto,
   MANAGER_REDEEM,
   uploadBackground, deleteBackground,
   getUsers, getUserDetail, updateUserRole, updateUserLimit, suspendUser, activateUser,

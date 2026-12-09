@@ -508,14 +508,16 @@ const serveMedia = (req, res) => serveBlob('chatMedia', req, res);
 const serveSticker = (req, res) => serveBlob('chatSticker', req, res);
 
 // ─── Avatar (thumbnail 64px) ─────────────────────────────────
+const photoSvc = require('../services/photoService');
 async function getAvatars(req, res) {
   const uids = String(req.query.uids || '').split(',').map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_-]{6,128}$/.test(s)).slice(0, 30);
   const db = getDb();
   const out = {};
   await Promise.all(uids.map(async (uid) => {
     if (uid === require('../services/aiService').AI_UID) { out[uid] = await require('./aiController').avatarUrl(db); return; }
-    const v = (await db.ref(`userThumbs/${uid}`).once('value')).val();
-    out[uid] = typeof v === 'string' && /^data:image\//.test(v) ? v : '';
+    const [v, am] = await Promise.all([db.ref(`userThumbs/${uid}`).once('value').then((x) => x.val()), photoSvc.getAnimMeta(db, uid).catch(() => null)]);
+    // PP bergerak: kirim URL animasinya (GIF/MP4); kalau tidak ada, thumbnail diam seperti biasa
+    out[uid] = am ? photoSvc.animUrl(uid, am) : (typeof v === 'string' && /^data:image\//.test(v) ? v : '');
   }));
   res.set('Cache-Control', 'private, max-age=300');
   return res.json({ success: true, data: out });

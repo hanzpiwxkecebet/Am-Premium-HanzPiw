@@ -41,6 +41,20 @@ router.get('/background', async (req, res) => {
 // Lagu yang diupload owner (mendukung HTTP Range). Lihat controllers/songController.js
 router.get('/song/:id', streamSong);
 router.get('/lyrics', extras.getLyrics);
+// PP bergerak (GIF/MP4). URL selalu membawa ?v=<versi> jadi aman di-cache. MP4 butuh HTTP Range (Safari).
+router.get('/avatar/:file', async (req, res) => {
+  const m = /^([A-Za-z0-9_-]{6,128})\.(gif|mp4)$/.exec(String(req.params.file || ''));
+  if (!m) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const rec = (await getDb().ref(`userAnim/${m[1]}`).once('value')).val();
+  if (!rec || rec.t !== m[2] || typeof rec.d !== 'string') return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const buf = Buffer.from(rec.d, 'base64');
+  const range = require('../services/songService').parseRange(req.headers.range, buf.length);
+  const head = { 'Content-Type': m[2] === 'gif' ? 'image/gif' : 'video/mp4', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable' };
+  if (!range) { res.set({ ...head, 'Content-Range': `bytes */${buf.length}` }); return res.status(416).end(); }
+  if (!range.partial) { res.set({ ...head, 'Content-Length': String(buf.length) }); return res.send(buf); }
+  res.set({ ...head, 'Content-Range': `bytes ${range.start}-${range.end}/${buf.length}`, 'Content-Length': String(range.end - range.start + 1) });
+  return res.status(206).send(buf.subarray(range.start, range.end + 1));
+});
 
 // Public announcements (active only) — di-cache di edge Vercel supaya tidak kena cold start
 router.get('/announcements', async (req, res) => {

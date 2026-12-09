@@ -242,4 +242,72 @@ function csvCell(v) {
   return '"' + t.replace(/"/g, '""') + '"';
 }
 
-window.Utils = { copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };
+// ─── PP bergerak ────────────────────────────────────────────
+// URL animasi dari server: /api/public/avatar/<uid>.gif|mp4?v=...  (GIF = <img>, MP4 = <video> loop tanpa suara)
+function isAnimUrl(u) { return typeof u === 'string' && /^\/api\/public\/avatar\/[A-Za-z0-9_-]+\.(gif|mp4)(\?|$)/.test(u); }
+function mediaEl(url, extraStyle) {
+  const st = 'width:100%;height:100%;object-fit:cover;display:block;' + (extraStyle || '');
+  if (/\.mp4(\?|$)/.test(url) && isAnimUrl(url)) {
+    const v = document.createElement('video');
+    v.src = url; v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('loop', ''); v.setAttribute('autoplay', '');
+    v.preload = 'auto'; v.disablePictureInPicture = true; v.style.cssText = st; v.style.pointerEvents = 'none';
+    const go = () => { const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+    v.addEventListener('loadeddata', go); setTimeout(go, 300);
+    return v;
+  }
+  const img = document.createElement('img');
+  img.alt = ''; img.src = url; img.style.cssText = st; img.decoding = 'async';
+  return img;
+}
+
+// Pratinjau MP4 lokal (blob URL) di modal
+function mediaElBlob(url) {
+  const v = document.createElement('video');
+  v.src = url; v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.setAttribute('playsinline', '');
+  v.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; v.play && v.play().catch(() => {});
+  return v;
+}
+
+// Baca file foto dari perangkat -> { photoURL(256), photoThumb(64), anim?, previewUrl }.
+// GIF boleh untuk semua user, MP4 hanya owner (allowMp4). Foto diam = frame pertama animasi.
+async function photoFromFile(file, allowMp4) {
+  const name = String(file.name || '').toLowerCase();
+  const isMp4 = file.type === 'video/mp4' || (!file.type && /\.mp4$/.test(name));
+  const isGif = file.type === 'image/gif';
+  if (isMp4 && !allowMp4) throw new Error('MP4 khusus owner. Pakai GIF.');
+  if (!isMp4 && !/^image\//.test(file.type)) throw new Error(allowMp4 ? 'File harus gambar, GIF, atau MP4' : 'File harus gambar atau GIF');
+  if (isGif && file.size > 900 * 1024) throw new Error('GIF maksimal 900 KB');
+  if (isMp4 && file.size > 2 * 1024 * 1024) throw new Error('MP4 maksimal 2 MB');
+  if (!isGif && !isMp4 && file.size > 2 * 1024 * 1024) throw new Error('Ukuran foto maksimal 2 MB');
+  const objUrl = URL.createObjectURL(file);
+  try {
+    let src, w, h;
+    if (isMp4) {
+      const v = document.createElement('video');
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = objUrl;
+      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('Video tidak bisa dibaca')); });
+      try { v.currentTime = 0.05; await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 800); }); } catch (e) { /* pakai frame yang ada */ }
+      src = v; w = v.videoWidth; h = v.videoHeight;
+    } else {
+      const img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Gambar tidak bisa dibaca. Coba JPG, PNG, WebP, atau GIF.')); img.src = objUrl; });
+      src = img; w = img.naturalWidth; h = img.naturalHeight;
+    }
+    if (!w || !h) throw new Error('File tidak bisa dibaca');
+    const sq = (size, q) => {
+      const side = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = size;
+      const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, size, size); x.imageSmoothingQuality = 'high';
+      x.drawImage(src, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+      return c.toDataURL('image/jpeg', q);
+    };
+    const out = { photoURL: sq(256, 0.82), photoThumb: sq(64, 0.75) };
+    if (isGif || isMp4) {
+      out.anim = { type: isMp4 ? 'mp4' : 'gif', data: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('File tidak bisa dibaca')); r.readAsDataURL(new Blob([file], { type: isMp4 ? 'video/mp4' : 'image/gif' })); }) };
+      out.previewUrl = objUrl; out.previewIsVideo = isMp4; // objUrl dibiarkan hidup untuk pratinjau
+    } else { out.previewUrl = out.photoURL; URL.revokeObjectURL(objUrl); }
+    return out;
+  } catch (e) { URL.revokeObjectURL(objUrl); throw e; }
+}
+
+window.Utils = { isAnimUrl, mediaEl, mediaElBlob, photoFromFile, copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };

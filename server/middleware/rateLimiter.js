@@ -11,7 +11,7 @@ const generalLimiter = rateLimit({
   message: { success: false, message: 'Terlalu banyak request. Coba lagi nanti.' },
   skipSuccessfulRequests: false,
   // Endpoint ringan/publik tidak ikut dihitung
-  skip: (req) => req.path === '/health' || req.path === '/firebase-config' || req.path.startsWith('/public/') ||
+  skip: (req) => req.path.startsWith('/bot/') || req.path === '/health' || req.path === '/firebase-config' || req.path.startsWith('/public/') ||
     req.path.startsWith('/chat/media/') || req.path.startsWith('/chat/sticker/') || req.path === '/chat/state' || req.path === '/chat/members' || req.path.startsWith('/chat/mentions') || req.path === '/chat/avatars',
 });
 
