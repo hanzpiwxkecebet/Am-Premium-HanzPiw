@@ -299,10 +299,29 @@ async function photoFromFile(file, allowMp4) {
     let src, w, h;
     if (isMp4) {
       const v = document.createElement('video');
-      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = objUrl;
-      await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('Video tidak bisa dibaca')); });
-      try { v.currentTime = 0.05; await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 800); }); } catch (e) { /* pakai frame yang ada */ }
-      src = v; w = v.videoWidth; h = v.videoHeight;
+      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
+      // Di Chrome Android, video yang tidak ada di halaman sering tidak mau memuat data -> tempel tersembunyi dulu
+      v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+      document.body.appendChild(v);
+      try {
+        await new Promise((ok, no) => {
+          let done = false;
+          const fin = (fn, a) => { if (!done) { done = true; clearTimeout(t); fn(a); } };
+          const t = setTimeout(() => fin(no, new Error('Video terlalu lama dibaca. Coba MP4 lain.')), 12000);
+          v.addEventListener('loadeddata', () => fin(ok));
+          v.addEventListener('canplay', () => fin(ok));
+          v.addEventListener('error', () => fin(no, new Error('Video tidak didukung browser ini (biasanya karena kodek H.265/HEVC). Ubah dulu ke MP4 H.264.')));
+          v.src = objUrl; v.load();
+          const p = v.play(); if (p && p.catch) p.catch(() => {});
+        });
+        try { v.pause(); v.currentTime = 0.05; await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 800); }); } catch (e) { /* pakai frame yang ada */ }
+        w = v.videoWidth; h = v.videoHeight;
+        src = v;
+        const draw = (size, q) => { const side = Math.min(w, h), c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, size, size); x.imageSmoothingQuality = 'high'; x.drawImage(v, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size); return c.toDataURL('image/jpeg', q); };
+        if (!w || !h) throw new Error('Video tidak punya gambar yang bisa dibaca');
+        const out = { photoURL: draw(256, 0.82), photoThumb: draw(64, 0.75), anim: { type: 'mp4' }, animFile: file, previewUrl: objUrl, previewIsVideo: true };
+        return out;
+      } finally { v.remove(); }
     } else {
       const img = new Image();
       await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('Gambar tidak bisa dibaca. Coba JPG, PNG, WebP, atau GIF.')); img.src = objUrl; });
