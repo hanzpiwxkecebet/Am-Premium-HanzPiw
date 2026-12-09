@@ -235,7 +235,7 @@
       try {
         const r = await AMApp.apiCall('GET', '/api/auth/team');
         const list = (r && r.data) || []; if (!list.length) return;
-        const LAB = { owner: 'OWNER', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD' };
+        const LAB = { owner: 'OWNER', righthand: 'TANGAN KANAN', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD' };
         const mk = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
         list.forEach((m) => {
           const row = mk('div', 'display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--glass-bg,rgba(255,255,255,.05));border:1px solid var(--border-glass,rgba(255,255,255,.1))');

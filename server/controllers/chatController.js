@@ -25,7 +25,7 @@ function isRepeatSpam(uid, text) {
 
 function newId() { return crypto.randomBytes(8).toString('hex'); }
 function fail(res, status, message) { return res.status(status).json({ success: false, message }); }
-const isStaff = (role) => role === 'moderator' || role === 'admin' || role === 'manager' || role === 'owner';
+const isStaff = (role) => role === 'moderator' || role === 'admin' || role === 'manager' || role === 'righthand' || role === 'owner';
 
 // username jarang berubah: simpan di memori instance
 const nameCache = new Map();
@@ -55,7 +55,7 @@ async function loadRoomsMw(req, res, next) {
   try { await refreshRooms(getDb()); } catch (e) { /* DB gagal: pakai cache terakhir */ }
   next();
 }
-const isAdminUp = (role) => role === 'admin' || role === 'manager' || role === 'owner';
+const isAdminUp = (role) => role === 'admin' || role === 'manager' || role === 'righthand' || role === 'owner';
 const roomList = () => {
   const out = Object.keys(chat.ROOMS).map((id) => ({ id, name: chat.ROOMS[id], custom: false, closed: !!roomCache.closed[id] }));
   const c = chat.customRooms();
@@ -119,6 +119,7 @@ async function sendMessage(req, res) {
   if (isRepeatSpam(req.user.uid, text)) return fail(res, 429, 'Jangan mengirim pesan yang sama berulang-ulang.');
   if ((img && st) || (song && (img || st)) || (voice && (img || st || song)) || ((img || st || song || voice) && text.length > 200)) return fail(res, 400, 'Kirim gambar/stiker/suara dengan teks singkat saja');
 
+  require('../services/adminActivityService').bump(req.user.uid, req.user.role, 'chat');
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role || 'user', ts: Date.now() };
   try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none') msg.fr = st.fr; } catch (e) { /* level opsional */ }
@@ -190,7 +191,7 @@ async function notifyMentions(db, user, ident, msg, msgId) {
   const updates = {};
   const pushTo = [];
   let pushAll = false;
-  if (men.all && user.role === 'owner') {
+  if (men.all && (user.role === 'owner' || user.role === 'righthand')) {
     // satu catatan untuk semua orang (tanpa menulis ke tiap user)
     updates['chat/allMention'] = { id: msgId, uid: user.uid, ...note };
     pushAll = true;

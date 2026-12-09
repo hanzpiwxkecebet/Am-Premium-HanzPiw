@@ -23,7 +23,7 @@ async function getOps(req, res) {
     backupInfo: sys.backupInfo || null,
     healthInfo: sys.healthInfo || null,
     sections: backup.SECTIONS,
-    maxAccounts: Number((await getDb().ref('system/maxAccountsPerDevice').once('value')).val()) || 0,
+    maxAccounts: await (async () => { const v = (await getDb().ref('system/maxAccountsPerDevice').once('value')).val(); return v === null || v === undefined ? 1 : Number(v) || 0; })(),
     referralBonus: await require('./accountController').readBonus(getDb()),
     push: require('../services/pushService').configured(),
   } });
@@ -103,6 +103,7 @@ async function allowDupe(req, res) {
   if (!/^[A-Za-z0-9_-]{2,128}$/.test(uid)) return fail(res, 400, 'UID tidak valid');
   const allow = req.body.allow !== false;
   await getDb().ref('/').update({ [`users/${uid}/multiAllowed`]: allow ? true : null, [`users/${uid}/multiBlocked`]: allow ? null : true });
+  require('../middleware/auth').invalidateUser(uid);
   await audit(req, 'dupe_allow', `${allow ? 'Izinkan' : 'Blokir'} akun ${uid}`);
   return res.json({ success: true });
 }

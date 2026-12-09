@@ -5,7 +5,9 @@
  * Owner selalu akses penuh. Menu halaman Owner (Sistem, Danger Zone, Staff, dll) bawaannya khusus owner,
  * tapi bisa diberikan ke staf oleh owner lewat bot (hanya owner yang bisa memakai perintah itu).
  */
-const LEVEL = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
+const LEVEL = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, righthand: 5, owner: 6 };
+// Tangan Kanan: semua menu seperti owner, kecuali yang berbahaya (selalu terkunci)
+const LOCKED_FOR_RIGHTHAND = ['danger'];
 
 // min = role minimum untuk akses bawaan
 const MENUS = [
@@ -25,7 +27,7 @@ const MENUS = [
   { id: 'danger', label: 'Danger Zone', min: 'owner' },
 ];
 const MENU_IDS = MENUS.map((m) => m.id);
-const STAFF = ['moderator', 'admin', 'manager'];
+const STAFF = ['moderator', 'admin', 'manager', 'righthand'];
 
 const isStaffRole = (role) => STAFF.includes(role);
 
@@ -33,6 +35,7 @@ const isStaffRole = (role) => STAFF.includes(role);
 function effective(role, menuAccess) {
   const out = {};
   if (role === 'owner') { MENU_IDS.forEach((id) => { out[id] = true; }); return out; }
+  if (role === 'righthand') { MENU_IDS.forEach((id) => { out[id] = !LOCKED_FOR_RIGHTHAND.includes(id); }); return out; }
   const staff = isStaffRole(role);
   const explicit = menuAccess && typeof menuAccess === 'object' && !Array.isArray(menuAccess);
   for (const m of MENUS) {
@@ -70,4 +73,4 @@ function sanitize(map) {
   return out;
 }
 
-module.exports = { MENUS, MENU_IDS, STAFF, isStaffRole, effective, can, requireMenu, requireAnyMenu, sanitize };
+module.exports = { LEVEL, LOCKED_FOR_RIGHTHAND, MENUS, MENU_IDS, STAFF, isStaffRole, effective, can, requireMenu, requireAnyMenu, sanitize };

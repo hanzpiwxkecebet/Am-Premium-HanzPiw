@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var KEY = 'am_team_v1', TTL = 3 * 60 * 1000;
-  var LAB = { owner: 'OWNER', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD' };
+  var LAB = { owner: 'OWNER', righthand: 'TANGAN KANAN', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD' };
 
   function injectCss() {
     if (document.getElementById('am-team-css')) return;

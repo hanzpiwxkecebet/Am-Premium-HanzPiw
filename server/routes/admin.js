@@ -77,7 +77,7 @@ router.put('/ops/alerts', ...menu('ops'), ops.putFlags);
 router.post('/ops/telegram-test', ...menu('ops'), ops.testTelegram);
 router.post('/ops/backup', ...menu('ops'), ops.backupNow);
 router.get('/ops/backup/download', ...menu('ops'), ops.backupDownload);
-router.post('/ops/restore', ...menu('ops'), ops.restoreBackup);
+router.post('/ops/restore', ...menu('ops'), requireMinRole('owner'), ops.restoreBackup); // berbahaya: khusus owner
 router.post('/ops/health', ...menu('ops'), ops.healthNow);
 router.get('/ops/dupes', ...menu('ops'), ops.getDupes);
 router.put('/ops/max-accounts', ...menu('ops'), ops.putMaxAccounts);
@@ -88,6 +88,7 @@ router.get('/lyrics/search', ...menu('audio'), extras.searchLyrics);
 router.put('/ops/referral', ...menu('ops'), ops.putReferralBonus);
 router.get('/team', ...menu('staff'), require('../controllers/teamController').adminGet);
 router.put('/team', ...menu('staff'), require('../controllers/teamController').adminPut);
+router.put('/role-colors', ...menu('system'), require('../controllers/roleColorController').put);
 router.get('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminGet);
 router.put('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminPut);
 router.post('/wa-alert/test', ...menu('system'), require('../controllers/waAlertController').adminTest);

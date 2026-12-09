@@ -5,7 +5,7 @@
    Hak akses sebenarnya tetap dicek server; ini hanya tampilan. */
 (function () {
   'use strict';
-  var LEVEL = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
+  var LEVEL = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, righthand: 5, owner: 6 };
   var ROLE_LABEL = { moderator: 'Moderator', admin: 'Admin', manager: 'Manager', owner: 'Owner' };
   var VIEW_KEY = 'am_panel_view';
 
@@ -82,6 +82,7 @@
   var STAFF_MENU_MIN = { overview: 'manager', announce: 'moderator', emails: 'admin', users: 'manager', redeem: 'manager', logs: 'manager', staff: 'owner', ops: 'owner', community: 'owner', stickers: 'owner', audio: 'owner', system: 'owner', danger: 'owner' };
   function effectiveAccess(role, ma) {
     var out = {}, staff = role === 'moderator' || role === 'admin' || role === 'manager';
+    if (role === 'righthand') { Object.keys(STAFF_MENU_MIN).forEach(function (id) { out[id] = id !== 'danger'; }); return out; } // Tangan Kanan: semua kecuali Danger Zone
     var explicit = ma && typeof ma === 'object';
     Object.keys(STAFF_MENU_MIN).forEach(function (id) {
       if (role === 'owner') out[id] = true;

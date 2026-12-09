@@ -12,7 +12,8 @@ const { lookupProviders } = require('../services/providerService');
 const { v4: uuidv4 } = require('uuid');
 const waAlert = require('../services/waAlertService');
 
-const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
+const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, righthand: 5, owner: 6 };
+const ownerLike = (role) => role === 'owner' || role === 'righthand';
 const OWNER_UID = process.env.OWNER_UID;
 const MANAGER_REDEEM = { perDay: 10, maxLimit: 50, maxPremiumDays: 30, maxUses: 100 };
 
@@ -42,7 +43,7 @@ async function backfillProviders(db, entries) {
   }
 }
 
-const STAFF_ROLES = ['admin', 'moderator', 'manager', 'owner'];
+const STAFF_ROLES = ['admin', 'moderator', 'manager', 'righthand', 'owner'];
 
 /**
  * Daftar user. Supaya panel tidak lag, server hanya mengirim yang perlu:
@@ -105,7 +106,7 @@ async function getUserDetail(req, res) {
 
 // Owner mengganti / menghapus PP user lain (boleh GIF atau MP4)
 async function setUserPhoto(req, res) {
-  if (req.user.role !== 'owner') return res.status(403).json({ success: false, message: 'Hanya owner yang bisa mengganti PP user lain' });
+  if (!ownerLike(req.user.role)) return res.status(403).json({ success: false, message: 'Hanya owner / Tangan Kanan yang bisa mengganti PP user lain' });
   const { uid } = req.params;
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(String(uid))) return res.status(400).json({ success: false, message: 'User tidak valid' });
   const db = getDb();
@@ -126,12 +127,12 @@ async function setUserPhoto(req, res) {
 
 // Unggah animasi PP user lain per potongan (owner)
 async function userAnimStart(req, res) {
-  if (req.user.role !== 'owner') return res.status(403).json({ success: false, message: 'Hanya owner' });
+  if (!ownerLike(req.user.role)) return res.status(403).json({ success: false, message: 'Hanya owner / Tangan Kanan' });
   try { return res.json({ success: true, data: await require('../services/photoService').startAnimUpload(getDb(), req.params.uid, req.body && req.body.type, req.body && req.body.size, { allowMp4: true }) }); }
   catch (e) { return res.status(400).json({ success: false, message: e.message }); }
 }
 async function userAnimChunk(req, res) {
-  if (req.user.role !== 'owner') return res.status(403).json({ success: false, message: 'Hanya owner' });
+  if (!ownerLike(req.user.role)) return res.status(403).json({ success: false, message: 'Hanya owner / Tangan Kanan' });
   try { await require('../services/photoService').putAnimChunk(getDb(), req.params.uid, req.body && req.body.index, req.body && req.body.data); return res.json({ success: true }); }
   catch (e) { return res.status(400).json({ success: false, message: e.message }); }
 }
@@ -141,7 +142,7 @@ async function updateUserRole(req, res) {
   const { role } = req.body;
   const actor = req.user;
 
-  const validRoles = ['user', 'premium', 'moderator', 'admin', 'manager', 'owner'];
+  const validRoles = ['user', 'premium', 'moderator', 'admin', 'manager', 'righthand', 'owner'];
   if (!validRoles.includes(role)) {
     return res.status(400).json({ success: false, message: 'Role tidak valid' });
   }

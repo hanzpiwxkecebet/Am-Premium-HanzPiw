@@ -17,7 +17,7 @@ const {
   updateUsername,
   recordLoginMethod,
   getRole,
-  animStart, animChunk,
+  animStart, animChunk, getTopAdmins,
 } = require('../controllers/authController');
 
 const extras = require('../controllers/songExtrasController');
@@ -30,6 +30,7 @@ const comm = require('../controllers/communityController');
 router.get('/level', verifyToken, comm.getLevel);
 router.put('/cosmetics', verifyToken, comm.putCosmetics);
 router.get('/leaderboard', verifyToken, comm.getLeaderboard);
+router.get('/top-admins', verifyToken, getTopAdmins);
 router.get('/team', verifyToken, require('../controllers/teamController').getTeam);
 router.get('/referral', verifyToken, acct.getReferral);
 router.post('/referral', verifyToken, dbRateLimit({ name: 'ref', windowMs: 10 * 60 * 1000, max: 6, key: (req) => req.user.uid, message: 'Terlalu banyak percobaan kode referral.' }), acct.applyReferral);

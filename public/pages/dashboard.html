@@ -281,7 +281,7 @@
         ? '<span class="badge badge-suspended">Suspended</span>'
         : '<span class="badge badge-active">Aktif</span>';
 
-      if (['admin', 'owner', 'moderator', 'manager'].includes(ud.role)) {
+      if (['admin', 'owner', 'moderator', 'manager', 'righthand'].includes(ud.role)) {
         $('admin-fab').style.display = 'block';
       }
     }

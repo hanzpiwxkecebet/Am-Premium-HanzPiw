@@ -68,7 +68,8 @@ async function putAccess(req, res) {
   if (f.error) return fail(res, 404, f.error);
   const u = f.user;
   if (u.role === 'owner') return fail(res, 400, 'Owner selalu punya akses penuh');
-  if (!access.isStaffRole(u.role)) return fail(res, 400, `@${f.username} bukan staf (role: ${u.role || 'user'}). Jadikan moderator/admin/manager dulu.`);
+  if (u.role === 'righthand') return fail(res, 400, 'Tangan Kanan aksesnya tetap: semua menu kecuali Danger Zone');
+  if (!access.isStaffRole(u.role)) return fail(res, 400, `@${f.username} bukan staf (role: ${u.role || 'user'}). Jadikan moderator/admin/manager/tangan kanan dulu.`);
 
   const b = req.body || {};
   const db = getDb();
@@ -90,6 +91,24 @@ async function putAccess(req, res) {
   invalidateUser(f.uid);
   await logAction({ actorUID: 'bot', actorRole: 'owner', action: 'update_menu_access', targetUID: f.uid, targetUsername: f.username, summary: `Akses menu @${f.username}: ${access.MENU_IDS.filter((id) => access.effective(u.role, u.menuAccess)[id]).join(', ') || 'tidak ada'}` }).catch(() => {});
   return res.json({ success: true, data: view(f.uid, f.username, u) });
+}
+
+// Ranking admin teraktif di website (untuk perintah bot)
+async function topAdmins(req, res) {
+  const svc = require('../services/adminActivityService');
+  const period = svc.PERIODS[req.query.period] === undefined ? 'week' : String(req.query.period);
+  return res.json({ success: true, data: { period, web: await svc.ranking(period, 10) } });
+}
+// Bot mengirim ranking admin grup WhatsApp (jumlah pesan admin grup) supaya tampil di website
+async function putWaAdmins(req, res) {
+  const list = (Array.isArray(req.body && req.body.list) ? req.body.list : []).slice(0, 20).map((x) => ({
+    name: String((x && x.name) || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().substring(0, 40) || 'Admin',
+    tag: String((x && x.tag) || '').replace(/[^0-9•*]/g, '').substring(0, 20),
+    n: Math.max(0, Math.min(1e9, parseInt(x && x.n, 10) || 0)),
+    groups: Math.max(0, Math.min(1e4, parseInt(x && x.groups, 10) || 0)),
+  })).filter((x) => x.n > 0);
+  await getDb().ref('system/waAdminTop').set({ list, at: Date.now() });
+  return res.json({ success: true, data: { saved: list.length } });
 }
 
 async function staff(req, res) {
@@ -176,4 +195,5 @@ async function askWa(req, res) {
 
 function _resetAi() { lastByNum.clear(); }
 
-module.exports = { botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };
+module.exports = {
+  topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

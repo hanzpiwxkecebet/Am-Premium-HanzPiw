@@ -6,7 +6,7 @@ const { logAction } = require('../services/auditService');
 const MAX_MEMBERS = 20;
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 const cleanTask = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001F\u007F​-‏‪-‮⁦-⁩﻿]/g, '').trim().substring(0, 40);
-const ROLE_ORDER = { owner: 0, manager: 1, admin: 2, moderator: 3 };
+const ROLE_ORDER = { owner: 0, righthand: 1, manager: 2, admin: 3, moderator: 4 };
 
 function cleanMembers(input) {
   const seen = new Set(); const out = [];

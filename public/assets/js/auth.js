@@ -236,7 +236,7 @@ const Auth = {
   },
 
   getRoleBadgeClass(role) {
-    const map = { owner: 'badge-owner', manager: 'badge-manager', admin: 'badge-admin', moderator: 'badge-moderator', premium: 'badge-premium', user: 'badge-user', ai: 'badge-ai' };
+    const map = { owner: 'badge-owner', righthand: 'badge-righthand', manager: 'badge-manager', admin: 'badge-admin', moderator: 'badge-moderator', premium: 'badge-premium', user: 'badge-user', ai: 'badge-ai' };
     return map[role] || 'badge-user';
   }
 };

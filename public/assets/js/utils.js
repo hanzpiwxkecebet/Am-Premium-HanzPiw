@@ -94,8 +94,8 @@ function getStatusBadge(status) {
 }
 
 function getRoleBadge(role) {
-  const labels = { owner: 'Owner', manager: 'Manager', admin: 'Admin', moderator: 'Mod', premium: 'Premium', user: 'User' };
-  const cls = { owner: 'badge-owner', manager: 'badge-manager', admin: 'badge-admin', moderator: 'badge-moderator', premium: 'badge-premium', user: 'badge-user' };
+  const labels = { owner: 'Owner', righthand: 'Tangan Kanan', manager: 'Manager', admin: 'Admin', moderator: 'Mod', premium: 'Premium', user: 'User' };
+  const cls = { owner: 'badge-owner', righthand: 'badge-righthand', manager: 'badge-manager', admin: 'badge-admin', moderator: 'badge-moderator', premium: 'badge-premium', user: 'badge-user' };
   return `<span class="badge ${cls[role] || 'badge-user'}">${labels[role] || role}</span>`;
 }
 
@@ -294,6 +294,11 @@ async function photoFromFile(file, allowMp4) {
   if (!isMp4 && !/^image\//.test(file.type)) throw new Error(allowMp4 ? 'File harus gambar, GIF, atau MP4' : 'File harus gambar atau GIF');
   if ((isGif || isMp4) && file.size > 5 * 1024 * 1024) throw new Error((isMp4 ? 'MP4' : 'GIF') + ' maksimal 5 MB');
   if (!isGif && !isMp4 && file.size > 2 * 1024 * 1024) throw new Error('Ukuran foto maksimal 2 MB');
+  // Salin ke memori sekarang juga: di HP, berkas pilihan sering "kadaluarsa" kalau dibaca belakangan (apalagi per potongan saat unggah)
+  if (isGif || isMp4) {
+    try { file = new Blob([await file.arrayBuffer()], { type: isMp4 ? 'video/mp4' : 'image/gif' }); }
+    catch (e) { throw new Error('File tidak bisa dibaca. Pilih ulang dari penyimpanan HP (bukan dari Drive/cloud).'); }
+  }
   const objUrl = URL.createObjectURL(file);
   try {
     let src, w, h;
@@ -343,4 +348,33 @@ async function photoFromFile(file, allowMp4) {
   } catch (e) { URL.revokeObjectURL(objUrl); throw e; }
 }
 
-window.Utils = { isAnimUrl, mediaEl, mediaElBlob, photoFromFile, uploadAnim, copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };
+// ─── Warna role custom (Owner & Tangan Kanan) ───────────────
+// Warna dipilih owner, disimpan di server, dibaca semua halaman lewat variabel CSS (badge di samping nama + garis bubble chat).
+const ROLE_COLOR_KEY = 'am_role_colors';
+function applyRoleColors(map) {
+  const root = document.documentElement.style;
+  ['owner', 'righthand'].forEach((r) => {
+    const hex = map && /^#[0-9a-f]{6}$/i.test(map[r] || '') ? map[r] : '';
+    const names = ['--rcol-' + r, '--rcol-' + r + '-fg', '--rcb1-' + r, '--rcb2-' + r, '--rcbg-' + r];
+    if (!hex) { names.forEach((n) => root.removeProperty(n)); return; }
+    const n = parseInt(hex.slice(1), 16), R = (n >> 16) & 255, G = (n >> 8) & 255, B = n & 255;
+    const mix = (a, b, t) => Math.round(a + (b - a) * t);
+    const lum = (0.299 * R + 0.587 * G + 0.114 * B) / 255;
+    root.setProperty('--rcol-' + r, hex);
+    root.setProperty('--rcol-' + r + '-fg', lum > 0.6 ? '#111111' : '#ffffff');
+    root.setProperty('--rcb1-' + r, 'rgb(' + mix(R, 0, 0.25) + ',' + mix(G, 0, 0.25) + ',' + mix(B, 0, 0.25) + ')');
+    root.setProperty('--rcb2-' + r, 'rgb(' + mix(R, 255, 0.55) + ',' + mix(G, 255, 0.55) + ',' + mix(B, 255, 0.55) + ')');
+    root.setProperty('--rcbg-' + r, 'rgba(' + R + ',' + G + ',' + B + ',.28)');
+  });
+}
+async function loadRoleColors() {
+  try { applyRoleColors(JSON.parse(localStorage.getItem(ROLE_COLOR_KEY) || 'null')); } catch (e) { /* abaikan */ }
+  try {
+    const r = await fetch('/api/public/role-colors', { credentials: 'omit' });
+    const j = await r.json();
+    if (j && j.success) { applyRoleColors(j.data); try { localStorage.setItem(ROLE_COLOR_KEY, JSON.stringify(j.data)); } catch (e) { /* abaikan */ } }
+  } catch (e) { /* offline: pakai warna tersimpan */ }
+}
+try { loadRoleColors(); } catch (e) { /* abaikan */ }
+
+window.Utils = { applyRoleColors, loadRoleColors, isAnimUrl, mediaEl, mediaElBlob, photoFromFile, uploadAnim, copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };

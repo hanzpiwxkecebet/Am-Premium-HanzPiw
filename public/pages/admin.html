@@ -108,6 +108,7 @@
           <option value="moderator">Moderator</option>
           <option value="admin">Admin</option>
           <option value="manager">Manager</option>
+          <option value="righthand">Tangan Kanan</option>
         </select>
       </div>
       <div class="table-wrap">
@@ -326,7 +327,7 @@
       if (!user) return;
       const actorRole = userData && userData.role;
       // Ubah role hanya lewat owner (server menolak yang lain)
-      const manageable = actorRole === 'owner' ? ['user', 'premium', 'moderator', 'admin', 'manager'] : [user.role];
+      const manageable = actorRole === 'owner' ? ['user', 'premium', 'moderator', 'admin', 'manager', 'righthand'] : [user.role];
       const roleOptions = manageable.map(r => `<option value="${r}" ${user.role===r?'selected':''}>${r}</option>`).join('');
 
       const { overlay } = Utils.createModal(`Edit User: @${Utils.escapeHtml(user.username||'')}`, `
@@ -677,7 +678,7 @@
 
       userData = Auth.userData;
       const role = userData && userData.role;
-      const allowed = ['moderator','admin','manager','owner'];
+      const allowed = ['moderator','admin','manager','righthand','owner'];
       const acc = window.PanelMenu ? PanelMenu.access(role, userData && userData.menuAccess) : null;
       if (!allowed.includes(role) || (acc && !Object.keys(acc).some(k => acc[k]))) {
         Toast.error('Akses ditolak');
@@ -691,7 +692,7 @@
       Nav.init('');
       // Tab dibatasi per role: moderator=pengumuman, admin=+email, manager=+statistik/user/redeem/log, sistem=owner
       // (akses per menu bisa diatur owner lewat bot: menuAccess; kosong = ikut role)
-      const lvl = { moderator: 2, admin: 3, manager: 4, owner: 5 }[role] || 0;
+      const lvl = { moderator: 2, admin: 3, manager: 4, righthand: 5, owner: 6 }[role] || 0;
       const tabMin = { announce: 2, emails: 3, stats: 4, users: 4, redeem: 4, logs: 4, system: 5 };
       const tabMenu = { stats: 'overview', announce: 'announce', emails: 'emails', users: 'users', redeem: 'redeem', logs: 'logs' };
       Object.keys(tabMin).forEach(t => {

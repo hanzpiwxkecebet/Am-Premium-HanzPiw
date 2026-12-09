@@ -185,6 +185,7 @@
           <option value="moderator">Moderator</option>
           <option value="admin">Admin</option>
           <option value="manager">Manager</option>
+          <option value="righthand">Tangan Kanan</option>
           <option value="owner">Owner</option>
         </select>
       </div>
@@ -443,6 +444,11 @@
     </div>
 
     <div class="tab-panel" id="tab-system">
+      <div class="glass-card" id="rolecolor-card">
+        <div class="section-title" style="margin-top:0">Warna Role</div>
+        <div id="rc-rows" style="display:flex;flex-direction:column;gap:10px"></div>
+        <button class="btn btn-primary btn-full" id="rc-save" type="button" style="margin-top:12px">Simpan Warna</button>
+      </div>
       <div class="glass-card">
         <div class="section-title" style="margin-top:0">Pengaturan Sistem (Owner)</div>
         <div class="form-group">
@@ -607,6 +613,7 @@
           <option value="admin">Admin</option>
           <option value="manager">Manager</option>
           <option value="moderator">Moderator</option>
+          <option value="righthand">Tangan Kanan</option>
           <option value="owner">Owner</option>
         </select>
         <button class="btn btn-secondary" style="padding:7px 12px;font-size:0.82rem" id="refresh-logs-btn"><i class="ic ic-refresh"></i></button>
@@ -702,8 +709,8 @@
           miniCard(num(d.totalActive), 'Akun Aktif', 'var(--text-success)', d.totalSuspended ? `${d.totalSuspended} suspended` : '') +
           miniCard(num(d.newUsersWeek), 'User Baru 7 Hari', null, `${num(d.newUsersToday)} dalam 24 jam`);
 
-        const colors = { owner: '#FFD700', manager: '#a855f7', admin: '#ff2244', moderator: '#ffaa44', premium: '#7aa7ff', user: document.documentElement.classList.contains('dash-rgb') ? '#00d9ff' : '#8a8a8a' };
-        const order = ['owner', 'manager', 'admin', 'moderator', 'premium', 'user'];
+        const colors = { owner: '#FFD700', righthand: '#ff6fae', manager: '#a855f7', admin: '#ff2244', moderator: '#ffaa44', premium: '#7aa7ff', user: document.documentElement.classList.contains('dash-rgb') ? '#00d9ff' : '#8a8a8a' };
+        const order = ['owner', 'righthand', 'manager', 'admin', 'moderator', 'premium', 'user'];
         const tot = order.reduce((a, k) => a + (r[k] || 0), 0) || 1;
         document.getElementById('role-bar').innerHTML = order.filter(k => r[k]).map(k => `<div style="width:${(r[k] / tot) * 100}%;background:${colors[k]}" title="${k}: ${r[k]}"></div>`).join('');
         document.getElementById('role-legend').innerHTML = order.map(k => `<span><i style="background:${colors[k]}"></i>${k} <b>${r[k] || 0}</b></span>`).join('');
@@ -742,7 +749,7 @@
     function teamRow(uid, task) {
       const row = document.createElement('div'); row.className = 'team-row'; row.style.cssText = 'display:flex;gap:6px;align-items:center';
       const sel = document.createElement('select'); sel.className = 'form-input'; sel.style.cssText = 'flex:1.2;min-width:0';
-      const staff = allUsers.filter(u => ['admin', 'moderator', 'manager', 'owner'].includes(u.role));
+      const staff = allUsers.filter(u => ['admin', 'moderator', 'manager', 'righthand', 'owner'].includes(u.role));
       const opts = staff.slice(); if (uid && !opts.some(u => u.uid === uid)) { const f = allUsers.find(u => u.uid === uid); opts.push(f || { uid, username: uid.substring(0, 8), role: '?' }); }
       const ph = document.createElement('option'); ph.value = ''; ph.textContent = 'Pilih akun…'; sel.appendChild(ph);
       opts.forEach(u => { const o = document.createElement('option'); o.value = u.uid; o.textContent = (u.name || u.username || u.uid) + ' (@' + (u.username || '-') + ', ' + u.role + ')'; sel.appendChild(o); });
@@ -766,7 +773,7 @@
     });
     function renderStaff(list) {
       const tbody = document.getElementById('staff-tbody');
-      const staff = list.filter(u => ['admin','moderator','manager','owner'].includes(u.role));
+      const staff = list.filter(u => ['admin','moderator','manager','righthand','owner'].includes(u.role));
       if (!staff.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">Tidak ada staff</td></tr>'; return; }
       tbody.innerHTML = staff.map(u => `
         <tr>
@@ -795,6 +802,7 @@
             <option value="moderator" ${user.role==='moderator'?'selected':''}>Moderator</option>
             <option value="admin" ${user.role==='admin'?'selected':''}>Admin</option>
             <option value="manager" ${user.role==='manager'?'selected':''}>Manager</option>
+            <option value="righthand" ${user.role==='righthand'?'selected':''}>Tangan Kanan</option>
           </select>
         </div>
         <div style="font-size:0.78rem;color:var(--text-secondary);background:rgba(156, 156, 156,0.06);padding:10px;border-radius:var(--radius-md)">
@@ -833,7 +841,7 @@
 
     function filterStaff() {
       const q = (document.getElementById('staff-search')?.value || '').toLowerCase();
-      const staff = allUsers.filter(u => ['admin','moderator','manager','owner'].includes(u.role));
+      const staff = allUsers.filter(u => ['admin','moderator','manager','righthand','owner'].includes(u.role));
       const filtered = q ? staff.filter(u => (u.username||'').toLowerCase().includes(q) || (u.email||'').toLowerCase().includes(q)) : staff;
       renderStaff(filtered.length ? filtered : allUsers); // fallback: render all users filtered
     }
@@ -1430,6 +1438,43 @@
         Utils.setButtonLoading(btn, false);
       }
     });
+
+    // ── Warna role (Owner & Tangan Kanan) ──
+    const RC_ROLES = [{ id: 'owner', label: 'Owner', def: '#ffd700' }, { id: 'righthand', label: 'Tangan Kanan', def: '#ff6fae' }];
+    const rcState = {};
+    function rcFg(hex) { const n = parseInt(hex.slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.6 ? '#111' : '#fff'; }
+    async function loadRoleColorsCard() {
+      let cur = {};
+      try { cur = (await (await fetch('/api/public/role-colors')).json()).data || {}; } catch (e) { /* bawaan */ }
+      const box = document.getElementById('rc-rows'); box.textContent = '';
+      RC_ROLES.forEach((r) => {
+        rcState[r.id] = cur[r.id] || '';
+        const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+        const prev = document.createElement('span'); prev.className = 'badge'; prev.textContent = r.label; prev.style.minWidth = '96px'; prev.style.textAlign = 'center';
+        const pick = document.createElement('input'); pick.type = 'color'; pick.style.cssText = 'width:46px;height:38px;border:none;background:none;padding:0';
+        const hex = document.createElement('input'); hex.type = 'text'; hex.className = 'form-input'; hex.maxLength = 7; hex.placeholder = '#RRGGBB'; hex.style.cssText = 'flex:1;min-width:90px';
+        const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'btn btn-secondary'; reset.textContent = 'Bawaan';
+        const paint = () => {
+          const v = rcState[r.id];
+          pick.value = v || r.def; hex.value = v || '';
+          if (v) { prev.style.background = v; prev.style.color = rcFg(v); prev.style.border = 'none'; }
+          else { prev.style.background = ''; prev.style.color = ''; prev.style.border = ''; prev.className = 'badge badge-' + r.id; }
+          if (v) prev.className = 'badge';
+        };
+        pick.addEventListener('input', () => { rcState[r.id] = pick.value.toLowerCase(); paint(); });
+        hex.addEventListener('input', () => { const v = hex.value.trim(); if (/^#[0-9a-fA-F]{6}$/.test(v)) { rcState[r.id] = v.toLowerCase(); paint(); } });
+        reset.addEventListener('click', () => { rcState[r.id] = ''; paint(); });
+        row.append(prev, pick, hex, reset); box.appendChild(row); paint();
+      });
+    }
+    document.getElementById('rc-save').addEventListener('click', async () => {
+      try {
+        const r = await AMApp.apiCall('PUT', '/api/admin/role-colors', { owner: rcState.owner || '', righthand: rcState.righthand || '' });
+        Utils.applyRoleColors(r.data); try { localStorage.setItem('am_role_colors', JSON.stringify(r.data)); } catch (e) { /* abaikan */ }
+        Toast.success('Warna role disimpan');
+      } catch (e) { Toast.error(e.message || 'Gagal menyimpan'); }
+    });
+    document.querySelectorAll('.owner-tab[data-tab="system"]').forEach((b) => b.addEventListener('click', loadRoleColorsCard));
 
     // ── Tempat sampah lagu ──
     async function loadAudioTrash() {
@@ -2094,7 +2139,7 @@
       // Owner penuh. Staf hanya boleh masuk kalau owner memberi akses menu (lewat bot WhatsApp).
       const acc = window.PanelMenu ? PanelMenu.access(role, Auth.userData && Auth.userData.menuAccess) : {};
       const anyGrant = Object.keys(acc).some(k => acc[k]);
-      if (role !== 'owner' && !(['moderator', 'admin', 'manager'].includes(role) && anyGrant)) {
+      if (role !== 'owner' && !(['moderator', 'admin', 'manager', 'righthand'].includes(role) && anyGrant)) {
         Toast.error('Halaman ini hanya untuk owner atau staf yang diberi akses');
         window.location.href = '/admin';
         return;

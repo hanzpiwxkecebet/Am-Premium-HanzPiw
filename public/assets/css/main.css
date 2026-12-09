@@ -281,7 +281,8 @@ a:hover { color: var(--neon-red); }
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
-.badge-owner { background: linear-gradient(135deg, #FFD700, #FFA500); color: #000; }
+.badge-owner { background: var(--rcol-owner, linear-gradient(135deg, #FFD700, #FFA500)); color: var(--rcol-owner-fg, #000); }
+.badge-righthand { background: var(--rcol-righthand, linear-gradient(135deg, #ff6fae, #ff9a5f)); color: var(--rcol-righthand-fg, #1a0a12); font-weight: 800; }
 .badge-manager { background: rgba(168,85,247,0.2); color: #c79bff; border: 1px solid rgba(168,85,247,0.45); }
 .badge-admin { background: rgba(255,34,68,0.2); color: var(--neon-red); border: 1px solid var(--border-neon-red); }
 .badge-moderator { background: rgba(255,165,0,0.2); color: #ffaa44; border: 1px solid rgba(255,165,0,0.3); }

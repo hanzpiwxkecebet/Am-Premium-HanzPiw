@@ -6,6 +6,8 @@ const push = require('../services/pushService');
 
 const DID_RE = /^[a-f0-9]{16,40}$/;
 const MAX_REFERRALS = 20;
+const DEFAULT_MAX_ACCOUNTS = 1; // 1 HP 1 akun
+const { invalidateUser } = require('../middleware/auth');
 const NEW_ACCOUNT_DAYS = 3;
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 const ipHash = (req) => {
@@ -28,21 +30,28 @@ async function postDevice(req, res) {
   if (!DID_RE.test(did)) return fail(res, 400, 'ID perangkat tidak valid');
   const db = getDb();
   const uid = req.user.uid, ip = ipHash(req), now = Date.now();
+  // Waktu pertama akun terlihat di perangkat ini TIDAK ditimpa, supaya urutan "akun pertama" tetap benar
+  const first = (await db.ref(`deviceLinks/${did}/${uid}`).once('value')).val();
   await db.ref('/').update({
     [`userMeta/${uid}`]: { did, ip, ts: now },
-    [`deviceLinks/${did}/${uid}`]: now,
+    [`deviceLinks/${did}/${uid}`]: first || now,
     [`ipLinks/${ip}/${uid}`]: now,
   });
-  // Batas akun per perangkat (diatur owner, 0 = tanpa batas): akun terbaru di atas batas diblokir dari generator
-  const max = Number((await db.ref('system/maxAccountsPerDevice').once('value')).val()) || 0;
-  if (max > 0) {
+  // 1 HP 1 akun (bawaan 1; owner bisa ubah di panel, 0 = tanpa batas). Owner dikecualikan.
+  const raw = (await db.ref('system/maxAccountsPerDevice').once('value')).val();
+  const max = raw === null || raw === undefined ? DEFAULT_MAX_ACCOUNTS : Number(raw) || 0;
+  if (max > 0 && req.user.role !== 'owner') {
     const links = (await db.ref(`deviceLinks/${did}`).once('value')).val() || {};
-    const ranked = Object.keys(links).sort((a, b) => links[a] - links[b]);
+    // akun owner tidak ikut dihitung; akun yang diizinkan manual juga tidak memakai jatah
+    const ids = Object.keys(links);
+    const infos = await Promise.all(ids.map((id) => db.ref(`users/${id}`).once('value').then((x) => x.val()).catch(() => null)));
+    const ranked = ids.filter((id, i) => infos[i] && infos[i].role !== 'owner' && !infos[i].multiAllowed).sort((x, y) => links[x] - links[y]);
     const idx = ranked.indexOf(uid);
     if (idx >= max) {
-      const u = (await db.ref(`users/${uid}`).once('value')).val() || {};
+      const u = infos[ids.indexOf(uid)] || {};
       if (!u.multiAllowed && !u.multiBlocked) {
-        await db.ref(`users/${uid}/multiBlocked`).set(true);
+        await db.ref('/').update({ [`users/${uid}/multiBlocked`]: true, [`users/${uid}/multiBlockedAt`]: now });
+        invalidateUser(uid);
         await require('../services/telegramService').notify('newUser', `🚫 Akun kembar diblokir: ${u.name || uid} (@${u.username || '-'}) — perangkat sudah punya ${max} akun`, { key: 'multi-' + uid, cooldownMs: 24 * 3600 * 1000 });
       }
     }

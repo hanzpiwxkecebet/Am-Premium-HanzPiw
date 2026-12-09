@@ -41,6 +41,7 @@ router.get('/background', async (req, res) => {
 // Lagu yang diupload owner (mendukung HTTP Range). Lihat controllers/songController.js
 router.get('/song/:id', streamSong);
 router.get('/lyrics', extras.getLyrics);
+router.get('/role-colors', require('../controllers/roleColorController').getPublic);
 // PP bergerak (GIF/MP4). URL selalu membawa ?v=<versi> jadi aman di-cache. MP4 butuh HTTP Range (Safari).
 router.get('/avatar/:file', async (req, res) => {
   const m = /^([A-Za-z0-9_-]{6,128})\.(gif|mp4)$/.exec(String(req.params.file || ''));

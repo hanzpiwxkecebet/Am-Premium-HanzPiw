@@ -145,9 +145,31 @@ async function apiCall(method, endpoint, body = null, extraHeaders = {}, timeout
     throw new Error(res.ok ? 'Respons server tidak valid' : `Server bermasalah (HTTP ${res.status})`);
   }
   if (!res.ok || data.success === false) {
-    throw new Error(data.message || `HTTP ${res.status}`);
+    if (data.code === 'MULTI_BLOCKED') showBlockedScreen(data.message);
+    const err = new Error(data.message || `HTTP ${res.status}`);
+    if (data.code) err.code = data.code;
+    throw err;
   }
   return data;
+}
+
+// Akun diblokir (1 HP 1 akun): layar penuh dengan tombol keluar
+function showBlockedScreen(message) {
+  if (document.getElementById('am-blocked')) return;
+  const box = document.createElement('div');
+  box.id = 'am-blocked';
+  box.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(8,8,14,.96);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#fff;font-family:Inter,system-ui,sans-serif';
+  const card = document.createElement('div');
+  card.style.cssText = 'max-width:380px;display:flex;flex-direction:column;gap:14px;align-items:center';
+  const t = document.createElement('div'); t.style.cssText = 'font-size:1.25rem;font-weight:800'; t.textContent = 'Akun diblokir';
+  const m = document.createElement('div'); m.style.cssText = 'font-size:.9rem;line-height:1.55;color:#c9c9d6'; m.textContent = message || 'Akun ini diblokir karena terdeteksi lebih dari 1 akun di 1 perangkat.';
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Keluar';
+  b.style.cssText = 'padding:11px 26px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-weight:700;font-size:.95rem';
+  b.addEventListener('click', async () => {
+    try { await firebase.auth().signOut(); } catch (e) { /* abaikan */ }
+    window.location.href = '/login';
+  });
+  card.append(t, m, b); box.appendChild(card); document.body.appendChild(box);
 }
 
 function generateRequestId() {

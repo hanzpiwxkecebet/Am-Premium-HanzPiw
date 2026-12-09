@@ -37,6 +37,8 @@
     .lb-h { font-size: .82rem; font-weight: 800; margin: 18px 0 8px; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
     .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
     .lb-how { font-size: .76rem; color: var(--text-secondary); line-height: 1.6; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px dashed var(--border-glass); }
+    .ta-tab.active { border-color: var(--neon-blue, #00d9ff); color: var(--neon-blue, #00d9ff); }
+    .ta-sub { font-size: .68rem; color: var(--text-muted); margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -54,6 +56,17 @@
     <div class="lb-me" id="lb-me" hidden></div>
     <div id="lb-list"><div class="skeleton" style="height:64px;border-radius:14px;margin-bottom:8px"></div><div class="skeleton" style="height:64px;border-radius:14px;margin-bottom:8px"></div><div class="skeleton" style="height:64px;border-radius:14px"></div></div>
     <div id="lb-last" hidden></div>
+    <div class="lb-h" style="margin-top:26px"><i class="ic ic-trophy"></i> Admin Teraktif</div>
+    <div id="ta-tabs" style="display:flex;gap:6px;margin-bottom:10px">
+      <button type="button" class="btn btn-secondary ta-tab active" data-p="week" style="padding:6px 12px;font-size:.78rem">Minggu ini</button>
+      <button type="button" class="btn btn-secondary ta-tab" data-p="month" style="padding:6px 12px;font-size:.78rem">Bulan ini</button>
+      <button type="button" class="btn btn-secondary ta-tab" data-p="all" style="padding:6px 12px;font-size:.78rem">Semua</button>
+    </div>
+    <div class="lb-h" style="margin-top:6px">Website</div>
+    <div id="ta-web"></div>
+    <div class="lb-h">Grup WhatsApp</div>
+    <div id="ta-wa"></div>
+
     <div class="lb-how">Peringkat dihitung dari XP yang kamu kumpulkan sejak Senin 00.00 WIB dan di-reset tiap minggu. Dapat XP dari chat, generate yang berhasil, buka situs tiap hari, serta menang kuis & giveaway. Owner tidak ikut peringkat.</div>
   </div>
 
@@ -123,6 +136,48 @@
         if (!DATA) Utils.renderError(document.getElementById('lb-list'), err.message, load);
       }
     }
+    // ── Admin teraktif (website + grup WhatsApp) ──
+    let TA_PERIOD = 'week', TA = null;
+    function taRow(r, i, kind) {
+      const rank = i + 1;
+      if (kind === 'web') {
+        const a = avatars[r.uid];
+        return `<div class="lb-row r${rank}">
+          <div class="lb-rank">${rank}</div>
+          <div class="lb-ava" data-uid="${esc(r.uid)}">${a ? (Utils.isAnimUrl(a) ? '' : `<img src="${esc(a)}" alt="">`) : esc((r.name || '?').charAt(0).toUpperCase())}</div>
+          <div class="lb-info"><div class="lb-name"><span>${esc(r.name)}</span>${Utils.getRoleBadge(r.role)}</div><div class="ta-sub">${r.act} aksi · ${r.chat} pesan · ${r.loginDays} hari login</div></div>
+          <div class="lb-xp">${Number(r.score).toLocaleString('id-ID')}<small>skor</small></div>
+        </div>`;
+      }
+      return `<div class="lb-row r${rank}">
+        <div class="lb-rank">${rank}</div>
+        <div class="lb-info"><div class="lb-name"><span>${esc(r.name)}</span></div><div class="ta-sub">${esc(r.tag ? '+' + r.tag : '')}${r.groups ? ' · ' + r.groups + ' grup' : ''}</div></div>
+        <div class="lb-xp">${Number(r.n).toLocaleString('id-ID')}<small>pesan</small></div>
+      </div>`;
+    }
+    function taPaint() {
+      if (!TA) return;
+      const w = document.getElementById('ta-web'), g = document.getElementById('ta-wa');
+      w.innerHTML = TA.web.length ? TA.web.map((r, i) => taRow(r, i, 'web')).join('') : '<div class="empty-state">Belum ada data</div>';
+      g.innerHTML = (TA.wa.list || []).length ? TA.wa.list.slice(0, 10).map((r, i) => taRow(r, i, 'wa')).join('') : '<div class="empty-state">Belum ada data</div>';
+      document.querySelectorAll('#ta-web .lb-ava[data-uid]').forEach((el) => {
+        const a = avatars[el.dataset.uid];
+        if (a && Utils.isAnimUrl(a)) { el.textContent = ''; el.appendChild(Utils.mediaEl(a)); }
+      });
+    }
+    async function loadTopAdmins() {
+      try {
+        const r = await AMApp.apiCall('GET', '/api/auth/top-admins?period=' + TA_PERIOD);
+        TA = r.data; taPaint();
+        await loadAvatars(TA.web); taPaint();
+      } catch (e) { /* bagian ini opsional */ }
+    }
+    document.getElementById('ta-tabs').addEventListener('click', (ev) => {
+      const b = ev.target.closest('.ta-tab'); if (!b) return;
+      TA_PERIOD = b.dataset.p;
+      document.querySelectorAll('.ta-tab').forEach((x) => x.classList.toggle('active', x === b));
+      loadTopAdmins();
+    });
     document.addEventListener('DOMContentLoaded', async () => {
       try { initParticles(); } catch (e) { /* abaikan */ }
       Nav.init('home');
@@ -131,6 +186,7 @@
       if (!user) { window.location.href = '/login'; return; }
       ME = user.uid;
       load();
+      loadTopAdmins();
       setInterval(() => { if (!document.hidden) load(); }, 60000);
       setInterval(() => { if (DATA && !document.hidden) { const t = document.querySelector('.lb-timer b'); if (t) t.textContent = left(DATA.endsAt - Date.now()); } }, 30000);
     });

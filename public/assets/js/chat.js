@@ -5,7 +5,7 @@
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
-  var LABELS = { owner: 'OWNER', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD', premium: 'PREMIUM', user: 'USER' };
+  var LABELS = { owner: 'OWNER', righthand: 'TANGAN KANAN', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD', premium: 'PREMIUM', user: 'USER' };
   var INITIAL = 60, OLDER = 40, POLL_MS = 3000, MAX_IMG_BYTES = 215 * 1024;
 
   var S = {
@@ -26,9 +26,9 @@
   function tquery() { return isDm() ? 'to=' + encodeURIComponent(S.target.to) : 'room=' + encodeURIComponent(S.target.room); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function icon(name) { var i = el('i', 'ic ic-' + name); return i; }
-  function isAdminUp() { return S.role === 'admin' || S.role === 'manager' || S.role === 'owner'; }
+  function isAdminUp() { return S.role === 'admin' || S.role === 'manager' || S.role === 'righthand' || S.role === 'owner'; }
   function roomLabel(k) { if (ROOM_LABELS[k]) return ROOM_LABELS[k]; for (var i = 0; i < S.rooms.length; i++) if (S.rooms[i].id === k) return S.rooms[i].name; return k; }
-  function isStaff() { return S.role === 'moderator' || S.role === 'admin' || S.role === 'manager' || S.role === 'owner'; }
+  function isStaff() { return S.role === 'moderator' || S.role === 'admin' || S.role === 'manager' || S.role === 'righthand' || S.role === 'owner'; }
   function isOwner() { return S.role === 'owner'; }
 
   // ─── Waktu (WIB) ──────────────────────────────────────────
@@ -145,7 +145,7 @@
 
   // ─── Render pesan ─────────────────────────────────────────
   // Kelas garis bubble berjalan per role (CSS: .cm-bub.r-<role>)
-  function roleCls(role, lv) { if (lv >= 100 && role !== 'ai') return ' r-fire'; return { owner: 1, manager: 1, admin: 1, moderator: 1, premium: 1, ai: 1 }[role] ? ' r-' + role : ''; }
+  function roleCls(role, lv) { if (lv >= 100 && role !== 'ai') return ' r-fire'; return { owner: 1, righthand: 1, manager: 1, admin: 1, moderator: 1, premium: 1, ai: 1 }[role] ? ' r-' + role : ''; }
   function lvTier(l) { return l >= 100 ? 'tmax' : l >= 60 ? 't3' : l >= 30 ? 't2' : l >= 10 ? 't1' : ''; }
   function lvChip(l) {
     var c = el('span', 'lvchip cm-lv ' + lvTier(l));

@@ -16,6 +16,7 @@ async function logAction({ actorUID, actorRole, action, targetUID, targetUsernam
     summary: summary || '',
     createdAt: Date.now(),
   });
+  require('./adminActivityService').bump(actorUID, actorRole, 'act'); // hitung keaktifan admin
 }
 
 module.exports = { logAction };

@@ -43,13 +43,13 @@ async function verifyToken(req, res, next) {
     if (!userData) {
       const db = getDb();
       const f = (k) => db.ref(`users/${uid}/${k}`).once('value').then((x) => x.val());
-      const [role, status, name, email, premiumExpiresAt, menuAccess] = await Promise.all([
-        f('role'), f('status'), f('name'), f('email'), f('premiumExpiresAt'), f('menuAccess'),
+      const [role, status, name, email, premiumExpiresAt, menuAccess, multiBlocked, multiAllowed] = await Promise.all([
+        f('role'), f('status'), f('name'), f('email'), f('premiumExpiresAt'), f('menuAccess'), f('multiBlocked'), f('multiAllowed'),
       ]);
       if (role === null && status === null && email === null) {
         return res.status(401).json({ success: false, message: 'Akun tidak ditemukan' });
       }
-      userData = { role, status, name, email, premiumExpiresAt, menuAccess };
+      userData = { role, status, name, email, premiumExpiresAt, menuAccess, multiBlocked: multiBlocked === true, multiAllowed: multiAllowed === true };
       // Premium habis -> otomatis jadi user biasa
       userData = await expirePremiumIfNeeded(db, uid, userData);
       writeUserCache(uid, userData);
@@ -64,6 +64,10 @@ async function verifyToken(req, res, next) {
 
     if (userData.status === 'suspended') {
       return res.status(403).json({ success: false, message: 'Akun kamu disuspend' });
+    }
+    // 1 HP 1 akun: akun tambahan di perangkat yang sama diblokir total (owner dikecualikan; owner bisa mengizinkan manual)
+    if (userData.multiBlocked && !userData.multiAllowed && userData.role !== 'owner') {
+      return res.status(403).json({ success: false, code: 'MULTI_BLOCKED', message: 'Akun ini diblokir karena terdeteksi lebih dari 1 akun di 1 perangkat. Hubungi admin kalau ini salah.' });
     }
 
     req.user = {
@@ -119,7 +123,7 @@ function requireRole(roles) {
   };
 }
 
-const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
+const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, righthand: 5, owner: 6 };
 
 function requireMinRole(minRole) {
   return (req, res, next) => {

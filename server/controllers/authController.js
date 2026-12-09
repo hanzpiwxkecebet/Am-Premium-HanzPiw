@@ -261,7 +261,7 @@ async function getProfile(req, res) {
 // Unggah PP bergerak per potongan: start -> chunk (berulang) -> simpan lewat PUT /profile dengan anim:{type}
 async function animStart(req, res) {
   try {
-    const out = await photos.startAnimUpload(getDb(), req.user.uid, req.body && req.body.type, req.body && req.body.size, { allowMp4: req.user.role === 'owner' });
+    const out = await photos.startAnimUpload(getDb(), req.user.uid, req.body && req.body.type, req.body && req.body.size, { allowMp4: req.user.role === 'owner' || req.user.role === 'righthand' });
     return res.json({ success: true, data: out });
   } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
 }
@@ -285,7 +285,7 @@ async function updateProfile(req, res) {
 
   let photoChange = null; // null | { main, thumb, anim: {type, buf}|null }
   try {
-    photoChange = photos.validatePhotoChange(req.body, { allowMp4: req.user.role === 'owner' });
+    photoChange = photos.validatePhotoChange(req.body, { allowMp4: req.user.role === 'owner' || req.user.role === 'righthand' });
     if (photoChange) photoChange.anim = photoChange.animType ? await photos.takeUploadedAnim(getDb(), uid, photoChange.animType) : null;
   } catch (e) {
     return res.status(400).json({ success: false, message: e.message });
@@ -369,7 +369,17 @@ async function recordLoginMethod(req, res) {
   const snap = await db.ref(`users/${uid}`).once('value');
   if (!snap.exists()) return res.json({ success: true, skipped: true });
   await db.ref(`users/${uid}`).update({ lastLoginMethod: method, lastLoginAt: Date.now() });
+  require('../services/adminActivityService').bump(uid, (snap.val() || {}).role, 'login');
   return res.json({ success: true });
+}
+
+// Admin paling rajin: web (aksi + chat + hari login) dan admin grup WhatsApp (dikirim bot)
+async function getTopAdmins(req, res) {
+  const svc = require('../services/adminActivityService');
+  const period = svc.PERIODS[req.query.period] === undefined ? 'week' : String(req.query.period);
+  const db = getDb();
+  const [web, wa] = await Promise.all([svc.ranking(period, 10), db.ref('system/waAdminTop').once('value').then((s) => s.val())]);
+  return res.json({ success: true, data: { period, web, wa: wa || { list: [], at: 0 } } });
 }
 
 /**
@@ -380,4 +390,4 @@ async function getRole(req, res) {
 }
 
 module.exports = {
-  animStart, animChunk, registerUser, checkUsernameAvailable, loginWithUsername, getProfile, updateProfile, updateUsername, recordLoginMethod, getRole };
+  animStart, animChunk, getTopAdmins, registerUser, checkUsernameAvailable, loginWithUsername, getProfile, updateProfile, updateUsername, recordLoginMethod, getRole };

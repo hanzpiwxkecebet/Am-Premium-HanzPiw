@@ -15,9 +15,12 @@
 
   async function syncDevice() {
     var last = Number(LS.get('am_dev_ts')) || 0;
-    if (Date.now() - last < 12 * 3600 * 1000) return true;
+    var u = ''; try { u = firebase.auth().currentUser.uid; } catch (e) { u = ''; }
+    // Ganti akun di HP yang sama -> langsung dilaporkan (jangan menunggu 12 jam), supaya 1 HP 1 akun terdeteksi seketika
+    if (u && LS.get('am_dev_u') === u && Date.now() - last < 12 * 3600 * 1000) return true;
     await AMApp.apiCall('POST', '/api/auth/device', { did: deviceId() });
     LS.set('am_dev_ts', String(Date.now()));
+    if (u) LS.set('am_dev_u', u);
     return true;
   }
 
