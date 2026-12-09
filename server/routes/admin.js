@@ -38,6 +38,8 @@ router.post('/community/quiz/now', ...menu('community'), community.quizNow);
 router.get('/level', ...menu('community'), community.lookupLevel);
 update('/level', ...menu('community'), community.setUserLevel);
 router.put('/users/:uid/photo', ...menu('staff'), ctrl.setUserPhoto);
+router.post('/users/:uid/anim/start', ...menu('staff'), ctrl.userAnimStart);
+router.post('/users/:uid/anim/chunk', ...menu('staff'), ctrl.userAnimChunk);
 update('/users/:uid/role', ...menu('staff'), ctrl.updateUserRole);
 update('/users/:uid/limit', ...menu('users'), ctrl.updateUserLimit);
 update('/users/:uid/suspend', ...menu('users'), ctrl.suspendUser);

@@ -258,6 +258,20 @@ async function getProfile(req, res) {
  * Update profile (name, foto profil)
  * Foto: kirim photoURL (256px) + photoThumb (64px) sebagai data URL gambar, atau string kosong untuk menghapus.
  */
+// Unggah PP bergerak per potongan: start -> chunk (berulang) -> simpan lewat PUT /profile dengan anim:{type}
+async function animStart(req, res) {
+  try {
+    const out = await photos.startAnimUpload(getDb(), req.user.uid, req.body && req.body.type, req.body && req.body.size, { allowMp4: req.user.role === 'owner' });
+    return res.json({ success: true, data: out });
+  } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+}
+async function animChunk(req, res) {
+  try {
+    await photos.putAnimChunk(getDb(), req.user.uid, req.body && req.body.index, req.body && req.body.data);
+    return res.json({ success: true });
+  } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+}
+
 async function updateProfile(req, res) {
   const { uid } = req.user;
   const { name, photoURL, photoThumb } = req.body;
@@ -269,9 +283,10 @@ async function updateProfile(req, res) {
     updates.name = clean;
   }
 
-  let photoChange = null; // null | { main, thumb, anim }
+  let photoChange = null; // null | { main, thumb, anim: {type, buf}|null }
   try {
     photoChange = photos.validatePhotoChange(req.body, { allowMp4: req.user.role === 'owner' });
+    if (photoChange) photoChange.anim = photoChange.animType ? await photos.takeUploadedAnim(getDb(), uid, photoChange.animType) : null;
   } catch (e) {
     return res.status(400).json({ success: false, message: e.message });
   }
@@ -364,4 +379,5 @@ async function getRole(req, res) {
   return res.json({ success: true, role: req.user.role });
 }
 
-module.exports = { registerUser, checkUsernameAvailable, loginWithUsername, getProfile, updateProfile, updateUsername, recordLoginMethod, getRole };
+module.exports = {
+  animStart, animChunk, registerUser, checkUsernameAvailable, loginWithUsername, getProfile, updateProfile, updateUsername, recordLoginMethod, getRole };

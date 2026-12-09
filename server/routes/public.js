@@ -45,9 +45,12 @@ router.get('/lyrics', extras.getLyrics);
 router.get('/avatar/:file', async (req, res) => {
   const m = /^([A-Za-z0-9_-]{6,128})\.(gif|mp4)$/.exec(String(req.params.file || ''));
   if (!m) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
-  const rec = (await getDb().ref(`userAnim/${m[1]}`).once('value')).val();
-  if (!rec || rec.t !== m[2] || typeof rec.d !== 'string') return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
-  const buf = Buffer.from(rec.d, 'base64');
+  const db = getDb();
+  const meta = (await db.ref(`userAnimMeta/${m[1]}`).once('value')).val();
+  if (!meta || meta.t !== m[2] || !meta.n) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const parts = await Promise.all(Array.from({ length: meta.n }, (_, i) => db.ref(`userAnimData/${m[1]}/${i}`).once('value').then((x) => x.val())));
+  if (parts.some((x) => typeof x !== 'string')) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const buf = Buffer.concat(parts.map((x) => Buffer.from(x, 'base64')));
   const range = require('../services/songService').parseRange(req.headers.range, buf.length);
   const head = { 'Content-Type': m[2] === 'gif' ? 'image/gif' : 'video/mp4', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable' };
   if (!range) { res.set({ ...head, 'Content-Range': `bytes */${buf.length}` }); return res.status(416).end(); }

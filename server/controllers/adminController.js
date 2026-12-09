@@ -114,10 +114,26 @@ async function setUserPhoto(req, res) {
   let change;
   try { change = require('../services/photoService').validatePhotoChange(req.body, { allowMp4: true }); } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
   if (!change) return res.status(400).json({ success: false, message: 'Tidak ada foto yang dikirim' });
-  await require('../services/photoService').setPhoto(db, uid, change.main, change.thumb, change.anim);
+  const PS = require('../services/photoService');
+  let anim = null;
+  try { if (change.animType) anim = await PS.takeUploadedAnim(db, uid, change.animType); } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+  change.anim = anim;
+  await PS.setPhoto(db, uid, change.main, change.thumb, anim);
   const u = snap.val();
   await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: change.main ? 'set_user_photo' : 'remove_user_photo', targetUID: uid, targetUsername: u.username, summary: `${change.main ? 'Ganti' : 'Hapus'} PP @${u.username}${change.anim ? ' (' + change.anim.type.toUpperCase() + ')' : ''}` }).catch(() => {});
   return res.json({ success: true, message: change.main ? 'PP diganti' : 'PP dihapus' });
+}
+
+// Unggah animasi PP user lain per potongan (owner)
+async function userAnimStart(req, res) {
+  if (req.user.role !== 'owner') return res.status(403).json({ success: false, message: 'Hanya owner' });
+  try { return res.json({ success: true, data: await require('../services/photoService').startAnimUpload(getDb(), req.params.uid, req.body && req.body.type, req.body && req.body.size, { allowMp4: true }) }); }
+  catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+}
+async function userAnimChunk(req, res) {
+  if (req.user.role !== 'owner') return res.status(403).json({ success: false, message: 'Hanya owner' });
+  try { await require('../services/photoService').putAnimChunk(getDb(), req.params.uid, req.body && req.body.index, req.body && req.body.data); return res.json({ success: true }); }
+  catch (e) { return res.status(400).json({ success: false, message: e.message }); }
 }
 
 async function updateUserRole(req, res) {
@@ -860,7 +876,7 @@ async function deleteBackground(req, res) {
 }
 
 module.exports = {
-  setUserPhoto,
+  setUserPhoto, userAnimStart, userAnimChunk,
   MANAGER_REDEEM,
   uploadBackground, deleteBackground,
   getUsers, getUserDetail, updateUserRole, updateUserLimit, suspendUser, activateUser,

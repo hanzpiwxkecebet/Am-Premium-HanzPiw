@@ -567,14 +567,18 @@
               <button type="button" class="btn btn-secondary" id="photo-pick"><i class="ic ic-user"></i> Pilih Foto</button>
               ${hasPhoto ? '<button type="button" class="btn btn-secondary" id="photo-remove"><i class="ic ic-x"></i> Hapus Foto</button>' : ''}
             </div>
-            <div class="text-xs text-muted" style="text-align:center">JPG, PNG, atau WebP maks 2 MB. GIF bergerak maks 900 KB${isOwnerRole ? ', MP4 maks 2 MB (khusus owner)' : ''}. Foto dipotong persegi.</div>
+            <div class="text-xs" id="photo-prog" style="text-align:center;min-height:1em"></div>
+            <div class="text-xs text-muted" style="text-align:center">JPG, PNG, atau WebP maks 2 MB. GIF bergerak maks 5 MB${isOwnerRole ? ', MP4 maks 5 MB (khusus owner)' : ''}. Foto dipotong persegi.</div>
           </div>
         `, [
           { label: 'Batalkan', action: 'cancel', class: 'btn-secondary' },
           { label: 'Simpan', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
             if (!pending) { Toast.warning('Pilih foto dulu'); return; }
             try {
-              const body = pending === 'remove' ? { photoURL: '', photoThumb: '' } : pending;
+              const body = pending === 'remove' ? { photoURL: '', photoThumb: '' } : { photoURL: pending.photoURL, photoThumb: pending.photoThumb, anim: pending.anim };
+              const prog = overlay.querySelector('#photo-prog');
+              if (pending !== 'remove' && pending.animFile) await Utils.uploadAnim(pending.animFile, pending.anim.type, '/api/auth/anim', (pc) => { prog.textContent = 'Mengunggah… ' + pc + '%'; });
+              if (prog) prog.textContent = 'Menyimpan…';
               await AMApp.apiCall('PUT', '/api/auth/profile', body, {}, 60000);
               let anim = null;
               if (pending !== 'remove' && body.anim) { try { anim = ((await AMApp.apiCall('GET', '/api/auth/profile')).data || {}).photoAnim || null; } catch (e) { /* tampil diam dulu */ } }
@@ -599,7 +603,7 @@
           try {
             const r = await Utils.photoFromFile(file, isOwnerRole);
             pending = { photoURL: r.photoURL, photoThumb: r.photoThumb };
-            if (r.anim) pending.anim = r.anim;
+            if (r.anim) { pending.anim = r.anim; pending.animFile = r.animFile; }
             showPrev(r);
           } catch (err) { Toast.warning(err.message); }
         });

@@ -269,6 +269,21 @@ function mediaElBlob(url) {
   return v;
 }
 
+// Unggah berkas animasi per potongan 512KB. base = '/api/auth/anim' atau '/api/admin/users/<uid>/anim'.
+async function uploadAnim(file, type, base, onProgress) {
+  const st = await AMApp.apiCall('POST', base + '/start', { type, size: file.size });
+  const cs = (st.data && st.data.chunkSize) || 512 * 1024, n = (st.data && st.data.chunks) || Math.ceil(file.size / cs);
+  for (let i = 0; i < n; i++) {
+    const data = await new Promise((ok, no) => {
+      const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error('File tidak bisa dibaca'));
+      r.readAsDataURL(file.slice(i * cs, Math.min(file.size, (i + 1) * cs)));
+    });
+    let tries = 0;
+    for (;;) { try { await AMApp.apiCall('POST', base + '/chunk', { index: i, data }, {}, 30000); break; } catch (e) { if (++tries >= 3) throw e; } }
+    if (onProgress) onProgress(Math.round(((i + 1) / n) * 100));
+  }
+}
+
 // Baca file foto dari perangkat -> { photoURL(256), photoThumb(64), anim?, previewUrl }.
 // GIF boleh untuk semua user, MP4 hanya owner (allowMp4). Foto diam = frame pertama animasi.
 async function photoFromFile(file, allowMp4) {
@@ -277,8 +292,7 @@ async function photoFromFile(file, allowMp4) {
   const isGif = file.type === 'image/gif';
   if (isMp4 && !allowMp4) throw new Error('MP4 khusus owner. Pakai GIF.');
   if (!isMp4 && !/^image\//.test(file.type)) throw new Error(allowMp4 ? 'File harus gambar, GIF, atau MP4' : 'File harus gambar atau GIF');
-  if (isGif && file.size > 900 * 1024) throw new Error('GIF maksimal 900 KB');
-  if (isMp4 && file.size > 2 * 1024 * 1024) throw new Error('MP4 maksimal 2 MB');
+  if ((isGif || isMp4) && file.size > 5 * 1024 * 1024) throw new Error((isMp4 ? 'MP4' : 'GIF') + ' maksimal 5 MB');
   if (!isGif && !isMp4 && file.size > 2 * 1024 * 1024) throw new Error('Ukuran foto maksimal 2 MB');
   const objUrl = URL.createObjectURL(file);
   try {
@@ -303,11 +317,11 @@ async function photoFromFile(file, allowMp4) {
     };
     const out = { photoURL: sq(256, 0.82), photoThumb: sq(64, 0.75) };
     if (isGif || isMp4) {
-      out.anim = { type: isMp4 ? 'mp4' : 'gif', data: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('File tidak bisa dibaca')); r.readAsDataURL(new Blob([file], { type: isMp4 ? 'video/mp4' : 'image/gif' })); }) };
+      out.anim = { type: isMp4 ? 'mp4' : 'gif' }; out.animFile = file; // berkas diunggah per potongan oleh uploadAnim()
       out.previewUrl = objUrl; out.previewIsVideo = isMp4; // objUrl dibiarkan hidup untuk pratinjau
     } else { out.previewUrl = out.photoURL; URL.revokeObjectURL(objUrl); }
     return out;
   } catch (e) { URL.revokeObjectURL(objUrl); throw e; }
 }
 
-window.Utils = { isAnimUrl, mediaEl, mediaElBlob, photoFromFile, copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };
+window.Utils = { isAnimUrl, mediaEl, mediaElBlob, photoFromFile, uploadAnim, copyText, downloadText, csvCell, linkify, truncateText, linkifyPreview, renderError, formatDate, formatDateShort, formatDuration, animateNumber, setButtonLoading, showElement, hideElement, createModal, getStatusBadge, getRoleBadge, escapeHtml, debounce, providerIcon, providerLabel, providerCell, avatarSm };

@@ -147,6 +147,14 @@
       ".read": false,
       ".write": false
     },
+    "userAnimData": {
+      ".read": false,
+      ".write": false
+    },
+    "userAnimUp": {
+      ".read": false,
+      ".write": false
+    },
     "userAnim": {
       ".read": false,
       ".write": false
