@@ -253,7 +253,7 @@ async function createRedeemCode(req, res) {
   const { code, type, value, maxUses, expiresAt, label } = req.body;
   const actor = req.user;
 
-  const validTypes = ['limit', 'premium', 'special'];
+  const validTypes = ['limit', 'premium', 'special', 'text'];
   if (!validTypes.includes(type)) return res.status(400).json({ success: false, message: 'Tipe kode tidak valid' });
   if (value === undefined || value === null || String(value).trim() === '') {
     return res.status(400).json({ success: false, message: 'Value kode diperlukan' });
@@ -261,6 +261,11 @@ async function createRedeemCode(req, res) {
   // limit & premium harus angka positif (kalau tidak, user yang redeem bisa kena NaN)
   if ((type === 'limit' || type === 'premium') && !(Number(value) > 0)) {
     return res.status(400).json({ success: false, message: 'Value untuk tipe limit/premium harus angka lebih dari 0' });
+  }
+
+  if (type === 'text') {
+    if (!ownerLike(actor.role)) return res.status(403).json({ success: false, message: 'Hadiah teks hanya untuk owner / Tangan Kanan' });
+    if (String(value).trim().length > 300) return res.status(400).json({ success: false, message: 'Teks maksimal 300 karakter' });
   }
 
   // Kode custom (opsional) atau auto-generate
@@ -284,7 +289,7 @@ async function createRedeemCode(req, res) {
   const maxUsesFinal = Number.isFinite(maxUsesNum) && maxUsesNum >= 0 ? Math.floor(maxUsesNum) : 1;
 
   // Manager (bukan owner): kode dibatasi supaya akun yang bocor tidak bisa membuat kode bernilai besar
-  if (actor.role !== 'owner') {
+  if (!ownerLike(actor.role)) {
     const L = MANAGER_REDEEM;
     if (type === 'special') return res.status(403).json({ success: false, message: 'Tipe special hanya untuk owner' });
     if (type === 'limit' && Number(value) > L.maxLimit) return res.status(403).json({ success: false, message: `Value limit maksimal ${L.maxLimit} untuk role kamu` });
@@ -310,7 +315,7 @@ async function createRedeemCode(req, res) {
 
   await db.ref(`redeem/${codeId}`).set({
     type,
-    value: (type === 'limit' || type === 'premium') ? Number(value) : String(value),
+    value: (type === 'limit' || type === 'premium') ? Number(value) : (type === 'text' ? String(value).trim().substring(0, 300) : String(value)),
     label: label ? String(label).substring(0, 50) : '',
     active: true,
     maxUses: maxUsesFinal,
@@ -330,7 +335,7 @@ async function getRedeemCodes(req, res) {
   const codes = [];
   snap.forEach(child => {
     const v = child.val();
-    if (req.user.role !== 'owner' && v.createdBy !== req.user.uid) return;   // non-owner hanya melihat kode buatannya sendiri
+    if (!ownerLike(req.user.role) && v.createdBy !== req.user.uid) return;   // non-owner hanya melihat kode buatannya sendiri
     codes.push({ id: child.key, code: child.key, ...v, isActive: v.active === true });
   });
   codes.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));

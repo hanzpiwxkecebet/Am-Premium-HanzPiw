@@ -95,6 +95,8 @@ async function redeemCode(req, res) {
         // Perpanjang dari sisa masa aktif kalau masih premium
         updates[`users/${uid}/premiumExpiresAt`] = extendPremium(curRole === 'premium' ? curExp : 0, days);
       }
+    } else if (result.type === 'text') {
+      // hadiah teks (prank): tidak mengubah akun, hanya ditampilkan ke user
     } else if (result.type === 'special') {
       updates[`users/${uid}/specialAccess`] = result.value;
     }
@@ -123,7 +125,7 @@ async function redeemCode(req, res) {
 
   return res.json({
     success: true,
-    message: `Kode berhasil diredeem! (${result.type})`,
+    message: result.type === 'text' ? 'Kode berhasil diredeem!' : `Kode berhasil diredeem! (${result.type})`,
     data: { type: result.type, value: result.value },
   });
 }

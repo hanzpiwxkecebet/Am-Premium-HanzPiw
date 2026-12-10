@@ -110,8 +110,8 @@
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script>
-    const TYPE_LABELS = { limit: 'Limit', premium: 'Premium', special: 'Special' };
-    const TYPE_BADGE_CLS = { limit: 'type-badge-limit', premium: 'type-badge-premium', special: 'type-badge-special' };
+    const TYPE_LABELS = { limit: 'Limit', premium: 'Premium', special: 'Special', text: 'Hadiah Teks' };
+    const TYPE_BADGE_CLS = { limit: 'type-badge-limit', premium: 'type-badge-premium', special: 'type-badge-special', text: 'type-badge-special' };
 
     function renderHistory(items) {
       const container = document.getElementById('redeem-history');
@@ -127,7 +127,7 @@
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
             <span class="badge ${TYPE_BADGE_CLS[item.type] || 'badge-user'}">${Utils.escapeHtml(TYPE_LABELS[item.type] || item.type)}</span>
-            <span class="text-xs text-muted">+${Utils.escapeHtml(String(item.value))}</span>
+            <span class="text-xs text-muted" style="max-width:180px;text-align:right;word-break:break-word">${item.type === 'text' ? Utils.escapeHtml(String(item.value)) : '+' + Utils.escapeHtml(String(item.value))}</span>
           </div>
         </div>
       `).join('');
@@ -172,6 +172,16 @@
             // Show reward modal
             const typeLabel = Utils.escapeHtml(TYPE_LABELS[res.data && res.data.type] || (res.data && res.data.type) || '');
             const val = res.data ? res.data.value : '';
+            if (res.data && res.data.type === 'text') {
+              Utils.createModal('<i class="ic ic-sparkles"></i> Hadiah Kamu',
+                `<div style="text-align:center;padding:12px 0">
+                  <div style="font-size:1.25rem;font-weight:800;line-height:1.5;word-break:break-word;white-space:pre-wrap">${Utils.escapeHtml(String(val))}</div>
+                </div>`,
+                [{ label: 'Tutup', action: 'close', class: 'btn-primary' }]
+              );
+              await loadHistory(true);
+              return;
+            }
             Utils.createModal('<i class="ic ic-sparkles"></i> Redeem Berhasil!',
               `<div style="text-align:center;padding:8px 0">
                 <div style="font-size:2.5rem;margin-bottom:12px"><i class="ic ic-sparkles"></i></div>

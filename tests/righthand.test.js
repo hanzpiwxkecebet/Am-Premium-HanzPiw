@@ -103,3 +103,25 @@ test('1 HP 1 akun: akun ke-2 diblokir, akun pertama aman, owner dikecualikan, iz
   await sync('d1abcdef', 'user');
   assert.ok(!state.db.root.users.d1abcdef.multiBlocked);
 });
+
+test('hadiah redeem teks: hanya owner/tangan kanan, tidak mengubah akun, teks tampil ke user', async () => {
+  const redeem = require('../server/controllers/redeemController');
+  state.db = new FakeDb({ users: { u1abcdef: { username: 'uu', role: 'user', dailyLimit: 5 } } });
+  let r = mockRes();
+  await adminCtl.createRedeemCode({ user: { uid: 'm1abcdef', role: 'manager' }, body: { type: 'text', value: 'Kena prank 🗿' } }, r);
+  assert.equal(r.statusCode, 403);
+  r = mockRes();
+  await adminCtl.createRedeemCode({ user: { uid: 'o1abcdef', role: 'owner' }, body: { type: 'text', value: 'x'.repeat(301) } }, r);
+  assert.equal(r.statusCode, 400);
+  r = mockRes();
+  await adminCtl.createRedeemCode({ user: { uid: 't1abcdef', role: 'righthand' }, body: { code: 'PRANK1', type: 'text', value: 'Kena prank 🗿', maxUses: 0 } }, r);
+  assert.equal(r.statusCode, 201);
+  r = mockRes();
+  await redeem.redeemCode({ user: { uid: 'u1abcdef', role: 'user' }, body: { code: 'PRANK1' } }, r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.data.type, 'text');
+  assert.equal(r.body.data.value, 'Kena prank 🗿');
+  assert.equal(state.db.root.users.u1abcdef.dailyLimit, 5);
+  assert.equal(state.db.root.users.u1abcdef.role, 'user');
+  assert.ok(Object.values(state.db.root.users.u1abcdef.redeemHistory)[0].value === 'Kena prank 🗿');
+});
