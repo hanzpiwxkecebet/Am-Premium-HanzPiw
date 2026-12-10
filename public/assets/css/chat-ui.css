@@ -168,3 +168,17 @@ html.datasaver .cm-bub.r-fire, html.datasaver .cm-bub.r-fire::before { animation
 .cm-ava.frm { overflow: hidden; }
 .gvform-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .t-gv .tile-ic { background: linear-gradient(135deg, #f59e0b, #ef4444); }
+
+/* Garis luar stiker: mengikuti bentuk stiker (bukan kotak), warna sesuai role pengirim */
+.cm-bub.sticker .cm-st {
+  --so: var(--rc1, rgba(255, 255, 255, .55));
+  filter: drop-shadow(1.5px 0 0 var(--so)) drop-shadow(-1.5px 0 0 var(--so)) drop-shadow(0 1.5px 0 var(--so)) drop-shadow(0 -1.5px 0 var(--so))
+          drop-shadow(0 0 7px var(--rcg, rgba(255, 255, 255, .22)));
+}
+.cm-bub.sticker.r-fire .cm-st { --so: #ff6d00; animation: cmStFlame 1.3s ease-in-out infinite; }
+@keyframes cmStFlame {
+  0%, 100% { filter: drop-shadow(1.5px 0 0 #ff3d00) drop-shadow(-1.5px 0 0 #ff3d00) drop-shadow(0 1.5px 0 #ff3d00) drop-shadow(0 -1.5px 0 #ff3d00) drop-shadow(0 0 7px rgba(255, 110, 0, .6)); }
+  50% { filter: drop-shadow(1.5px 0 0 #ffd54a) drop-shadow(-1.5px 0 0 #ffd54a) drop-shadow(0 1.5px 0 #ffd54a) drop-shadow(0 -1.5px 0 #ffd54a) drop-shadow(0 0 12px rgba(255, 190, 40, .85)); }
+}
+html.datasaver .cm-bub.sticker .cm-st { animation: none; filter: none; }
+@media (prefers-reduced-motion: reduce) { .cm-bub.sticker.r-fire .cm-st { animation: none; } }
