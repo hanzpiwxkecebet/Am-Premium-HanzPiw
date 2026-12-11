@@ -11,6 +11,7 @@ router.put('/access/:username', c.putAccess);
 router.post('/ai', c.askWa);
 router.get('/top-admins', c.topAdmins);
 router.put('/wa-admins', c.putWaAdmins);
+router.get('/user/:username', c.userInfo);
 router.get('/audio/playlists', c.audioPlaylists);
 router.post('/audio/start', c.audioStart);
 router.post('/audio/chunk', c.audioChunk);

@@ -240,6 +240,13 @@ async function twinsSet(req, res) {
   return res.json({ success: true, data: { username: f.username, blocked: block } });
 }
 
+// Info singkat sebuah akun website (untuk memetakan admin bot -> akun website)
+async function userInfo(req, res) {
+  const f = await findUser(req.params.username);
+  if (f.error) return fail(res, 404, f.error);
+  return res.json({ success: true, data: { username: f.username, role: f.user.role || 'user', staff: access.isStaffRole(f.user.role) } });
+}
+
 // ─── Upload lagu dari bot: start -> chunk -> finish (langsung masuk playlist) ──
 async function audioPlaylists(req, res) {
   const list = readPlaylist((await getDb().ref('system/backsoundPlaylist').once('value')).val());
@@ -273,11 +280,17 @@ async function audioFinish(req, res) {
   const updates = { 'system/backsoundPlaylist': list };
   if (lyrics) updates[`songLyrics/${lyricKey(url)}`] = { text: lyrics, ts: Date.now() };
   await db.ref('/').update(updates);
-  await logAction({ actorUID: 'bot', actorRole: 'owner', action: 'upload_song', summary: `Tambah lagu "${title}" ke playlist${cat ? ' ' + cat : ''} (via bot)` }).catch(() => {});
+  // kalau admin bot dipetakan ke akun website, lagu dihitung sebagai aksi akun itu (poin Admin Teraktif)
+  let actor = { uid: 'bot', role: 'owner', tag: '' };
+  if (req.body && req.body.by) {
+    const f = await findUser(req.body.by);
+    if (!f.error) actor = { uid: f.uid, role: f.user.role || 'user', tag: ` oleh @${f.username}` };
+  }
+  await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'upload_song', summary: `Tambah lagu "${title}" ke playlist${cat ? ' ' + cat : ''} (via bot${actor.tag})` }).catch(() => {});
   return res.json({ success: true, data: { url, title: list[list.length - 1].title, cat, total: list.length, lyrics: !!lyrics } });
 }
 
 module.exports = {
-  audioPlaylists, audioStart, audioChunk, audioFinish,
+  userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
   twinsList, twinsSet,
   topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

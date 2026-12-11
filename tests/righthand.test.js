@@ -176,3 +176,23 @@ test('bot upload lagu: start -> chunk -> finish masuk playlist + lirik, playlist
   assert.equal(r.statusCode, 400);
   assert.equal(state.db.root.system.backsoundPlaylist.length, 1);
 });
+
+test('bot upload lagu atas nama akun website: poin aksi admin bertambah', async () => {
+  state.db = new FakeDb({
+    usernames: { adminx: { uid: 'a9abcdef' } },
+    users: { a9abcdef: { name: 'AdminX', username: 'adminx', role: 'admin' } },
+  });
+  let r = mockRes(); await bot.userInfo({ params: { username: 'adminx' } }, r);
+  assert.deepEqual(r.body.data, { username: 'adminx', role: 'admin', staff: true });
+  r = mockRes(); await bot.userInfo({ params: { username: 'tidakada' } }, r);
+  assert.equal(r.statusCode, 404);
+  const buf = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(3000, 1)]);
+  r = mockRes(); await bot.audioStart({ body: { name: 'a.mp3', size: buf.length } }, r);
+  const id = r.body.data.id;
+  r = mockRes(); await bot.audioChunk({ body: { id, index: 0, data: buf.toString('base64') } }, r);
+  r = mockRes(); await bot.audioFinish({ body: { id, title: 'Lagu', by: 'adminx' } }, r);
+  assert.equal(r.statusCode, 200);
+  await new Promise((ok) => setTimeout(ok, 30));
+  const act = Object.values(state.db.root.adminActivity || {})[0];
+  assert.equal(act.a9abcdef.act, 1);
+});
