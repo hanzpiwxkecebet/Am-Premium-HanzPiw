@@ -62,6 +62,8 @@ app.use('/api/admin/background', express.json({ limit: '2mb' }));
 app.use('/api/admin/songs/chunk', express.json({ limit: '1mb' }));
 //  - POST /api/chat/upload : gambar chat (data URL hasil kompres, maks ~230kb) | /api/chat/stickers/import : daftar link
 app.use('/api/admin/lyrics', express.json({ limit: '60kb' }));
+app.use('/api/bot/audio/chunk', express.json({ limit: '1mb' }));   // potongan lagu dari bot WA
+app.use('/api/bot/audio/finish', express.json({ limit: '60kb' }));
 app.use('/api/admin/ops/restore', express.json({ limit: '4mb' }));
 app.use('/api/chat/upload', express.json({ limit: '400kb' }));
 app.use('/api/chat/voice', express.json({ limit: '400kb' }));
@@ -79,7 +81,7 @@ app.use((req, res, next) => (req.path.startsWith('/api/chat/') || req.path.start
 // Pengecualian:
 //  - /api/health punya timeout sendiri per tahap diagnosa
 //  - /api/generator/send & /verify memanggil API pihak ketiga yang memang bisa makan puluhan detik
-const LONG_ROUTES = ['/api/generator/send', '/api/generator/verify', '/api/chat/stickers/import', '/api/admin/ops/backup', '/api/admin/ops/backup/download', '/api/admin/ops/restore', '/api/admin/ops/health', '/api/bot/ai'];  // /api/bot/ai menunggu Gemini (bisa >8 detik)   // impor stiker mengunduh banyak file dari Telegram/sticker.ly
+const LONG_ROUTES = ['/api/generator/send', '/api/generator/verify', '/api/chat/stickers/import', '/api/admin/ops/backup', '/api/admin/ops/backup/download', '/api/admin/ops/restore', '/api/admin/ops/health', '/api/bot/ai', '/api/bot/audio/finish'];  // /api/bot/ai menunggu Gemini (bisa >8 detik)   // impor stiker mengunduh banyak file dari Telegram/sticker.ly
 app.use('/api/', (req, res, next) => {
   const path = req.originalUrl.split('?')[0].replace(/\/+$/, '');
   if (path === '/api/health') return next();

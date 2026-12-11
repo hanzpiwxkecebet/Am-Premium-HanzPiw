@@ -125,3 +125,54 @@ test('hadiah redeem teks: hanya owner/tangan kanan, tidak mengubah akun, teks ta
   assert.equal(state.db.root.users.u1abcdef.role, 'user');
   assert.ok(Object.values(state.db.root.users.u1abcdef.redeemHistory)[0].value === 'Kena prank 🗿');
 });
+
+test('bot akun kembar: cek daftar, blokir & buka (izin manual), owner/tangan kanan ditolak', async () => {
+  const did = 'abcdef0123456789abcd';
+  state.db = new FakeDb({
+    usernames: { aaa: { uid: 'a1abcdef' }, bbb: { uid: 'b1abcdef' }, oww: { uid: 'o1abcdef' } },
+    users: { a1abcdef: { name: 'A', username: 'aaa', role: 'user', multiBlocked: true }, b1abcdef: { name: 'B', username: 'bbb', role: 'user' }, o1abcdef: { name: 'O', username: 'oww', role: 'owner' } },
+    userMeta: { a1abcdef: { did, ip: 'h1' }, b1abcdef: { did, ip: 'h1' } },
+    deviceLinks: { [did]: { a1abcdef: 100, b1abcdef: 200 } },
+  });
+  let r = mockRes(); await bot.twinsList({ params: { username: 'aaa' } }, r);
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.body.data.accounts.map((x) => x.username), ['aaa', 'bbb']);
+  assert.equal(r.body.data.accounts[0].blocked, true);
+  r = mockRes(); await bot.twinsSet({ params: { username: 'bbb' }, body: { blocked: true } }, r);
+  assert.equal(state.db.root.users.b1abcdef.multiBlocked, true);
+  r = mockRes(); await bot.twinsSet({ params: { username: 'aaa' }, body: { blocked: false } }, r);
+  assert.ok(!state.db.root.users.a1abcdef.multiBlocked);
+  assert.equal(state.db.root.users.a1abcdef.multiAllowed, true);
+  r = mockRes(); await bot.twinsSet({ params: { username: 'oww' }, body: { blocked: true } }, r);
+  assert.equal(r.statusCode, 400);
+  r = mockRes(); await bot.twinsList({ params: { username: 'nope' } }, r);
+  assert.equal(r.statusCode, 404);
+});
+
+test('bot upload lagu: start -> chunk -> finish masuk playlist + lirik, playlist penuh ditolak', async () => {
+  state.db = new FakeDb({});
+  const buf = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(3000, 1)]);
+  let r = mockRes(); await bot.audioPlaylists({}, r);
+  assert.equal(r.body.data.total, 0);
+  r = mockRes(); await bot.audioStart({ body: { name: 'a.mp3', size: buf.length } }, r);
+  assert.equal(r.statusCode, 200);
+  const id = r.body.data.id;
+  r = mockRes(); await bot.audioChunk({ body: { id, index: 0, data: buf.toString('base64') } }, r);
+  assert.equal(r.statusCode, 200);
+  r = mockRes(); await bot.audioFinish({ body: { id, title: 'Lagu Tes', cat: 'santai ', lyrics: 'baris 1\r\nbaris 2' } }, r);
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body));
+  const pl = state.db.root.system.backsoundPlaylist;
+  assert.equal(pl.length, 1);
+  assert.equal(pl[0].title, 'Lagu Tes'); assert.equal(pl[0].cat, 'SANTAI');
+  assert.match(pl[0].url, /^\/api\/public\/song\/[a-f0-9]{16}$/);
+  assert.equal(Object.values(state.db.root.songLyrics)[0].text, 'baris 1\nbaris 2');
+  r = mockRes(); await bot.audioPlaylists({}, r);
+  assert.deepEqual(r.body.data.cats, [{ name: 'SANTAI', count: 1 }]);
+  // bukan audio -> ditolak
+  r = mockRes(); await bot.audioStart({ body: { name: 'x.mp3', size: 2048 } }, r);
+  const id2 = r.body.data.id;
+  r = mockRes(); await bot.audioChunk({ body: { id: id2, index: 0, data: Buffer.alloc(2048, 65).toString('base64') } }, r);
+  r = mockRes(); await bot.audioFinish({ body: { id: id2, title: 'x' } }, r);
+  assert.equal(r.statusCode, 400);
+  assert.equal(state.db.root.system.backsoundPlaylist.length, 1);
+});

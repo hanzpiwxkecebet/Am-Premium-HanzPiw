@@ -9,6 +9,9 @@ const { logAction } = require('../services/auditService');
 const access = require('../services/accessService');
 const aiSvc = require('../services/aiService');
 const axios = require('axios');
+const songs = require('./songController');
+const { lyricKey } = require('./songExtrasController');
+const { readPlaylist, cleanCat, MAX_SONGS } = require('../services/playlistService');
 
 const HITS = [];
 function limited() {
@@ -195,5 +198,86 @@ async function askWa(req, res) {
 
 function _resetAi() { lastByNum.clear(); }
 
+// ─── Akun kembar (1 HP 1 akun): cek & blokir / buka dari bot ──────────────
+async function twinsList(req, res) {
+  const f = await findUser(req.params.username);
+  if (f.error) return fail(res, 404, f.error);
+  const db = getDb();
+  const meta = (await db.ref(`userMeta/${f.uid}`).once('value')).val() || {};
+  const ids = new Set([f.uid]);
+  let links = {};
+  if (meta.did) {
+    links = (await db.ref(`deviceLinks/${meta.did}`).once('value')).val() || {};
+    Object.keys(links).forEach((id) => ids.add(id));
+  }
+  // jaringan (IP) yang sama: info tambahan, bukan dasar pemblokiran
+  let sameIp = [];
+  if (meta.ip) {
+    const ipl = (await db.ref(`ipLinks/${meta.ip}`).once('value')).val() || {};
+    sameIp = Object.keys(ipl).filter((id) => !ids.has(id)).slice(0, 10);
+  }
+  const load = async (id) => {
+    const u = (await db.ref(`users/${id}`).once('value')).val();
+    return u ? { uid: id, username: u.username || '', name: u.name || '', role: u.role || 'user', blocked: u.multiBlocked === true, allowed: u.multiAllowed === true, banned: u.status === 'banned', firstSeen: Number(links[id]) || null, you: id === f.uid } : null;
+  };
+  const accounts = (await Promise.all([...ids].map(load))).filter(Boolean).sort((a, b) => (a.firstSeen || 9e15) - (b.firstSeen || 9e15));
+  const ipAccounts = (await Promise.all(sameIp.map(load))).filter(Boolean);
+  return res.json({ success: true, data: { target: f.username, hasDevice: !!meta.did, accounts, ipAccounts } });
+}
+
+async function twinsSet(req, res) {
+  const f = await findUser(req.params.username);
+  if (f.error) return fail(res, 404, f.error);
+  if (f.user.role === 'owner' || f.user.role === 'righthand') return fail(res, 400, 'Owner / Tangan Kanan tidak bisa diblokir lewat fitur ini');
+  const block = !!(req.body && req.body.blocked);
+  const db = getDb();
+  // buka = izinkan manual (multiAllowed) supaya sinkron perangkat berikutnya tidak memblokirnya lagi
+  await db.ref('/').update(block
+    ? { [`users/${f.uid}/multiBlocked`]: true, [`users/${f.uid}/multiBlockedAt`]: Date.now(), [`users/${f.uid}/multiAllowed`]: null }
+    : { [`users/${f.uid}/multiBlocked`]: null, [`users/${f.uid}/multiBlockedAt`]: null, [`users/${f.uid}/multiAllowed`]: true });
+  invalidateUser(f.uid);
+  await logAction({ actorUID: 'bot', actorRole: 'owner', action: 'dupe_allow', targetUID: f.uid, targetUsername: f.username, summary: `${block ? 'Blokir' : 'Buka blokir'} akun kembar @${f.username} (via bot)` }).catch(() => {});
+  return res.json({ success: true, data: { username: f.username, blocked: block } });
+}
+
+// ─── Upload lagu dari bot: start -> chunk -> finish (langsung masuk playlist) ──
+async function audioPlaylists(req, res) {
+  const list = readPlaylist((await getDb().ref('system/backsoundPlaylist').once('value')).val());
+  const cats = {};
+  list.forEach((s) => { if (s.cat) cats[s.cat] = (cats[s.cat] || 0) + 1; });
+  return res.json({ success: true, data: { total: list.length, max: MAX_SONGS, cats: Object.entries(cats).map(([name, count]) => ({ name, count })) } });
+}
+
+async function audioStart(req, res) {
+  const list = readPlaylist((await getDb().ref('system/backsoundPlaylist').once('value')).val());
+  if (list.length >= MAX_SONGS) return fail(res, 400, `Playlist penuh (maks ${MAX_SONGS} lagu). Hapus lagu lama di panel owner dulu.`);
+  return songs.startUpload(req, res);
+}
+const audioChunk = (req, res) => songs.uploadChunk(req, res);
+
+async function audioFinish(req, res) {
+  const id = String((req.body && req.body.id) || '');
+  const title = String((req.body && req.body.title) || '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim().substring(0, 60);
+  const cat = cleanCat(req.body && req.body.cat);
+  const lyrics = String((req.body && req.body.lyrics) || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+  if (lyrics.length > 12000) return fail(res, 400, 'Lirik terlalu panjang (maks 12000 karakter)');
+  const db = getDb();
+  const list = readPlaylist((await db.ref('system/backsoundPlaylist').once('value')).val());
+  if (list.length >= MAX_SONGS) return fail(res, 400, `Playlist penuh (maks ${MAX_SONGS} lagu)`);
+  const cap = { code: 200, body: null };
+  const proxy = { status(c) { cap.code = c; return this; }, json(b) { cap.body = b; return this; } };
+  await songs.finishUpload({ body: { id }, user: { uid: 'bot', role: 'owner' } }, proxy);
+  if (!cap.body || !cap.body.success) return res.status(cap.code || 400).json(cap.body || { success: false, message: 'Upload gagal' });
+  const url = cap.body.data.url;
+  list.push({ title: title || String(cap.body.data.title || '').substring(0, 60) || `Lagu ${list.length + 1}`, url, cat });
+  const updates = { 'system/backsoundPlaylist': list };
+  if (lyrics) updates[`songLyrics/${lyricKey(url)}`] = { text: lyrics, ts: Date.now() };
+  await db.ref('/').update(updates);
+  await logAction({ actorUID: 'bot', actorRole: 'owner', action: 'upload_song', summary: `Tambah lagu "${title}" ke playlist${cat ? ' ' + cat : ''} (via bot)` }).catch(() => {});
+  return res.json({ success: true, data: { url, title: list[list.length - 1].title, cat, total: list.length, lyrics: !!lyrics } });
+}
+
 module.exports = {
+  audioPlaylists, audioStart, audioChunk, audioFinish,
+  twinsList, twinsSet,
   topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

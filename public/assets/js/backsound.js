@@ -153,8 +153,35 @@
     return { enabled: isEnabled(), playing: isPlaying(), loading: isLoading(), blocked: blocked, failed: failed,
              track: { title: cur.title || '', cat: cur.cat || '', url: curUrl }, cat: currentCat(), cats: categories(), count: queue().length };
   }
+
+  // ─── Notifikasi media (Android/iOS): musik tetap jalan di latar belakang & layar kunci ───
+  function setupMediaSession() {
+    if (!('mediaSession' in navigator)) return;
+    var h = function (n, fn) { try { navigator.mediaSession.setActionHandler(n, fn); } catch (e) { /* tidak didukung */ } };
+    h('play', function () { if (!isEnabled()) toggle(); else play(); });
+    h('pause', function () { if (isEnabled()) toggle(); });
+    h('nexttrack', function () { next(); });
+    h('previoustrack', function () { prev(); });
+    h('seekto', function (d) { if (audio && d && typeof d.seekTime === 'number') { try { audio.currentTime = d.seekTime; } catch (e) { /* abaikan */ } } });
+  }
+  var lastMsKey = '';
+  function updateMediaSession() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      var cur = findSong(curUrl) || {};
+      var key = curUrl + '|' + (cur.title || '');
+      if (key !== lastMsKey && window.MediaMetadata) {
+        lastMsKey = key;
+        navigator.mediaSession.metadata = new MediaMetadata({ title: cur.title || 'Backsound', artist: 'AM Premium', album: cur.cat || 'AM Premium Generator', artwork: [{ src: '/assets/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] });
+      }
+      navigator.mediaSession.playbackState = (audio && !audio.paused) ? 'playing' : 'paused';
+    } catch (e) { /* abaikan */ }
+  }
+  setupMediaSession();
+
   function emit() {
     var st = getState();
+    updateMediaSession();
     subs = subs.filter(function (fn) {
       try { fn(st); return true; } catch (e) { return false; } // halaman pemilik fungsi sudah ditutup
     });
@@ -237,11 +264,13 @@
     lsSet(KEY_POS, JSON.stringify({ url: audio.src ? curUrl : '', t: audio.currentTime || 0, ts: now }));
   }
 
+  var resumeTries = 0;
   function ensureAudio() {
     if (audio && audio.dataset.src === curUrl) return audio;
     if (audio) { try { audio.pause(); } catch (e) { /* abaikan */ } }
     audio = new Audio();
     audio.dataset.src = curUrl;
+    var me0 = audio;
     audio.loop = loopFlag();   // ulang satu lagu / satu lagu saja: loop; selain itu lanjut ke berikutnya
     audio.preload = (window.AMDataSaver && window.AMDataSaver.active()) ? 'none' : 'auto';
     audio.volume = VOLUME;
@@ -256,6 +285,14 @@
       });
     }
     audio.addEventListener('timeupdate', function () { savePos(false); });
+    // Dijeda sistem (layar mati / pindah aplikasi) padahal user tidak mematikan: lanjutkan lagi
+    audio.addEventListener('pause', function () {
+      if (me0 !== audio || !isEnabled() || audio.ended) return;
+      resumeTries = (resumeTries || 0) + 1;
+      if (resumeTries > 6) return;
+      setTimeout(function () { if (me0 === audio && isEnabled() && audio.paused && !audio.ended) { try { var r = audio.play(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* abaikan */ } } }, 350);
+    });
+    audio.addEventListener('playing', function () { resumeTries = 0; });
     ['play', 'playing', 'pause', 'ended', 'waiting', 'stalled', 'loadstart', 'loadeddata', 'canplay', 'seeking', 'seeked'].forEach(function (ev) { audio.addEventListener(ev, emit); });
     audio.addEventListener('playing', function () { if (audio && !audio.paused) failCount = 0; });
     var me = audio;   // abaikan kejadian dari audio lama yang sudah diganti (mis. error terlambat)
@@ -441,7 +478,9 @@
   // Simpan posisi saat halaman ditinggalkan / disembunyikan
   window.addEventListener('pagehide', function () { savePos(true); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) savePos(true);
+    if (document.hidden) { savePos(true); return; }
+    // Kembali ke aplikasi: kalau musik dijeda sistem padahal masih nyala, lanjutkan
+    if (started && isEnabled() && audio && audio.paused && !blocked) play();
   });
 
   // Sinkron antar tab: pilihan user berubah di tab lain
