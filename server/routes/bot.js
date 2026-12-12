@@ -10,6 +10,7 @@ router.get('/access/:username', c.getAccess);
 router.put('/access/:username', c.putAccess);
 router.post('/ai', c.askWa);
 router.get('/top-admins', c.topAdmins);
+router.get('/rating', c.rating);
 router.put('/wa-admins', c.putWaAdmins);
 router.get('/user/:username', c.userInfo);
 router.get('/audio/playlists', c.audioPlaylists);

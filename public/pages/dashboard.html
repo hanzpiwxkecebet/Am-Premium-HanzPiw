@@ -127,6 +127,10 @@
         <div class="stat-number text-info" id="stat-rate"><span class="skeleton skeleton-inline" style="width:54px;height:1.4em"></span></div>
         <div class="stat-label">Sukses Rate</div>
       </div>
+      <div class="stat-card glass-card" id="stat-rating-card" style="grid-column:1/-1" hidden>
+        <div class="stat-number" id="stat-rating" style="color:#ffc83d"></div>
+        <div class="stat-label">Rating</div>
+      </div>
     </div>
 
     <div id="install-banner" hidden></div>
@@ -292,6 +296,8 @@
       Utils.animateNumber($('stat-success'), 0, Number(g.success) || 0);
       Utils.animateNumber($('stat-failed'), 0, Number(g.failed) || 0);
       $('stat-rate').textContent = (Number(g.rate) || 0) + '%';
+      const rt = g.rating;
+      if (rt && rt.count > 0) { $('stat-rating').textContent = '\u2605 ' + Number(rt.avg).toFixed(1) + ' (' + rt.count + ')'; $('stat-rating-card').hidden = false; }
     }
 
     async function loadGlobalStats(user) {

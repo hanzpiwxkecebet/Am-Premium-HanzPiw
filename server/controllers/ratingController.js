@@ -14,11 +14,31 @@ function cleanText(raw) {
     .replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
 }
 
-function buildMessage(r) {
+// Statistik ringkas (counter), supaya rata-rata tidak perlu membaca semua rating
+async function bumpStats(db, stars) {
+  await db.ref('system/ratingStats').transaction((cur) => {
+    const c = cur && typeof cur === 'object' ? cur : {};
+    const out = { sum: (Number(c.sum) || 0) + stars, count: (Number(c.count) || 0) + 1 };
+    for (let i = 1; i <= 5; i++) out['d' + i] = (Number(c['d' + i]) || 0) + (i === stars ? 1 : 0);
+    return out;
+  });
+}
+function shape(c) {
+  c = c && typeof c === 'object' ? c : {};
+  const count = Number(c.count) || 0;
+  const avg = count ? Math.round(((Number(c.sum) || 0) / count) * 10) / 10 : 0;
+  return { avg, count, dist: [1, 2, 3, 4, 5].map((i) => Number(c['d' + i]) || 0) };
+}
+async function getStats(db) {
+  try { return shape((await (db || getDb()).ref('system/ratingStats').once('value')).val()); } catch (e) { return shape(null); }
+}
+
+function buildMessage(r, st) {
   const s = Math.max(1, Math.min(5, r.stars | 0));
   const lines = ['*Ulasan AM Premium*', `${'⭐'.repeat(s)} (${s}/5)`];
   if (r.text) lines.push(`"${r.text}"`);
   lines.push(`— ${r.username}`);
+  if (st && st.count) lines.push('', `Rata-rata: ⭐ ${st.avg.toFixed(1)} dari ${st.count} ulasan`);
   return lines.join('\n');
 }
 
@@ -70,7 +90,8 @@ async function submit(req, res) {
   if (!had) return res.status(409).json({ success: false, message: 'Rating sudah dikirim' });
 
   const ref = db.ref('ratings').push();
-  const message = buildMessage(rec);
+  try { await bumpStats(db, stars); } catch (e) { /* abaikan */ }
+  const message = buildMessage(rec, await getStats(db));
   let posted = false;
   try {
     try { await flushOutbox(db, 5); } catch (e) { /* antrean gagal dibaca: lanjut */ }
@@ -86,4 +107,4 @@ async function submit(req, res) {
   return res.json({ success: true, message: 'Terima kasih atas ratingnya!' });
 }
 
-module.exports = { pending, submit, cleanText, buildMessage };
+module.exports = { pending, submit, cleanText, buildMessage, getStats, bumpStats };

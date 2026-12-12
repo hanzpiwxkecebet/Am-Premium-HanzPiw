@@ -254,3 +254,14 @@ test('rating wajib: pending setelah sukses, blokir generate, kirim rating, post 
     assert.equal(Object.keys(state.db.root.system.ratingOutbox).length, 1);
   } finally { delete process.env.WA_NOTIFY_KEY; }
 });
+
+test('rata-rata rating: counter naik, tampil di pesan & bot endpoint', async () => {
+  const rating = require('../server/controllers/ratingController');
+  state.db = new FakeDb({});
+  await rating.bumpStats(state.db, 5); await rating.bumpStats(state.db, 4); await rating.bumpStats(state.db, 4);
+  const st = await rating.getStats(state.db);
+  assert.equal(st.count, 3); assert.equal(st.avg, 4.3); assert.deepEqual(st.dist, [0, 0, 0, 2, 1]);
+  assert.match(rating.buildMessage({ stars: 5, text: '', username: 'x' }, st), /Rata-rata: ⭐ 4\.3 dari 3 ulasan$/);
+  const r = mockRes(); await bot.rating({}, r);
+  assert.equal(r.body.count, 3);
+});

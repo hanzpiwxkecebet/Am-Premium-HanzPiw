@@ -98,6 +98,10 @@ async function putAccess(req, res) {
 }
 
 // Ranking admin teraktif di website (untuk perintah bot)
+async function rating(req, res) {
+  return res.json({ success: true, ...(await require('./ratingController').getStats(getDb())) });
+}
+
 async function topAdmins(req, res) {
   const svc = require('../services/adminActivityService');
   const period = svc.PERIODS[req.query.period] === undefined ? 'week' : String(req.query.period);
@@ -320,4 +324,4 @@ async function audioFinish(req, res) {
 module.exports = {
   audioList, audioDelete, userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
   twinsList, twinsSet,
-  topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };
+  rating, topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

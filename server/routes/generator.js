@@ -111,6 +111,7 @@ router.get('/global-stats', verifyToken, async (req, res) => {
         success,
         failed,
         rate: finished > 0 ? Math.round((success / finished) * 100) : 0,
+        rating: await require('../controllers/ratingController').getStats(getDb()),
       },
     };
   }
