@@ -238,7 +238,7 @@ test('rating wajib: pending setelah sukses, blokir generate, kirim rating, post 
     assert.equal(r.statusCode, 200);
     assert.equal(sent.length, 1);
     const call = state.axiosCalls.find((c) => c.body && c.body.to).body;
-    assert.equal(call.to, '120363432707241417@newsletter');
+    assert.equal(call.to, 'https://whatsapp.com/channel/0029Vb9cOSV11ulXw8v4Q522');
     assert.match(call.message, /⭐⭐⭐⭐⭐ \(5\/5\)\n"keren"\n— hanz/);
     const saved = Object.values(state.db.root.ratings)[0];
     assert.equal(saved.stars, 5); assert.equal(saved.posted, true);

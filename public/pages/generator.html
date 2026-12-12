@@ -159,6 +159,7 @@
           <div class="btn-loader"></div>
           <span class="btn-text"><i class="ic ic-bolt"></i> Mulai Generate</span>
         </button>
+        <a id="tutor-btn" class="btn btn-secondary btn-full" href="https://vt.tiktok.com/ZSGFe9rVe/" target="_blank" rel="noopener" style="margin-top:8px;text-align:center;text-decoration:none"><i class="ic ic-play"></i> Tonton Tutorial</a>
       </div>
     </div>
 
@@ -468,6 +469,7 @@
           currentMethod = tab.dataset.method;
           document.getElementById('custom-email-wrap').classList.toggle('hidden', currentMethod !== 'custom');
           document.getElementById('system-email-wrap').classList.toggle('hidden', currentMethod !== 'system');
+          document.getElementById('tutor-btn').href = currentMethod === 'system' ? 'https://vt.tiktok.com/ZSs8oJ3nq/' : 'https://vt.tiktok.com/ZSGFe9rVe/';
           if (currentMethod === 'system') { loadSystemEmails(); startEmailPoll(); } else { stopEmailPoll(); }
         });
       });

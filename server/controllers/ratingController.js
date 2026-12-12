@@ -1,9 +1,9 @@
 // Rating wajib setelah generate berhasil. Diposting bot ke saluran WhatsApp lewat WA_NOTIFY_URL.
-// Env: RATING_CHANNEL_JID (default saluran AM Premium). Gagal posting -> masuk antrean system/ratingOutbox, dicoba lagi di rating berikutnya.
+// Env: RATING_CHANNEL_JID (default: link saluran; bot mengubahnya jadi ID otomatis. Boleh juga isi ID ...@newsletter). Gagal posting -> masuk antrean system/ratingOutbox, dicoba lagi di rating berikutnya.
 const axios = require('axios');
 const { getDb } = require('../config/firebase');
 
-const CHANNEL = () => String(process.env.RATING_CHANNEL_JID || '120363432707241417@newsletter');
+const CHANNEL = () => String(process.env.RATING_CHANNEL_JID || 'https://whatsapp.com/channel/0029Vb9cOSV11ulXw8v4Q522');
 const MAX_TEXT = 200;
 const MAX_OUTBOX = 50;
 
