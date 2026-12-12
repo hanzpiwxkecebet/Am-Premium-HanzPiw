@@ -196,3 +196,21 @@ test('bot upload lagu atas nama akun website: poin aksi admin bertambah', async 
   const act = Object.values(state.db.root.adminActivity || {})[0];
   assert.equal(act.a9abcdef.act, 1);
 });
+
+test('bot hapus lagu: masuk tempat sampah, bisa dipulihkan, urls kosong ditolak', async () => {
+  const pl = [{ title: 'A', url: '/api/public/song/aaaaaaaaaaaaaaaa', cat: 'SANTAI' }, { title: 'B', url: '/api/public/song/bbbbbbbbbbbbbbbb', cat: 'SANTAI' }, { title: 'C', url: 'https://x.test/c.mp3', cat: '' }];
+  state.db = new FakeDb({ system: { backsoundPlaylist: pl } });
+  let r = mockRes(); await bot.audioList({}, r);
+  assert.equal(r.body.data.total, 3);
+  r = mockRes(); await bot.audioDelete({ body: { urls: [] } }, r);
+  assert.equal(r.statusCode, 400);
+  r = mockRes(); await bot.audioDelete({ body: { urls: [pl[0].url, pl[1].url] } }, r);
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.data.removed, 2);
+  assert.equal(state.db.root.system.backsoundPlaylist.length, 1);
+  assert.equal(Object.keys(state.db.root.audioTrash).length, 2);
+  r = mockRes(); await bot.audioDelete({ body: { urls: [pl[2].url] } }, r);
+  assert.ok(!(state.db.root.system && state.db.root.system.backsoundPlaylist));
+  r = mockRes(); await bot.audioDelete({ body: { urls: ['/nggak/ada'] } }, r);
+  assert.equal(r.body.data.removed, 0);
+});

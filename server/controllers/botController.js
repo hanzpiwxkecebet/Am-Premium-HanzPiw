@@ -10,6 +10,7 @@ const access = require('../services/accessService');
 const aiSvc = require('../services/aiService');
 const axios = require('axios');
 const songs = require('./songController');
+const { orphanCleanupUpdates, trashUpdates } = songs;
 const { lyricKey } = require('./songExtrasController');
 const { readPlaylist, cleanCat, MAX_SONGS } = require('../services/playlistService');
 
@@ -255,6 +256,32 @@ async function audioPlaylists(req, res) {
   return res.json({ success: true, data: { total: list.length, max: MAX_SONGS, cats: Object.entries(cats).map(([name, count]) => ({ name, count })) } });
 }
 
+// Daftar semua lagu playlist (urutan sama dengan di website)
+async function audioList(req, res) {
+  const list = readPlaylist((await getDb().ref('system/backsoundPlaylist').once('value')).val());
+  return res.json({ success: true, data: { total: list.length, songs: list.map((s) => ({ title: s.title, cat: s.cat || '', url: s.url })) } });
+}
+
+// Hapus lagu (berdasarkan url) -> masuk Tempat Sampah 30 hari, bisa dipulihkan dari panel owner
+async function audioDelete(req, res) {
+  const urls = Array.isArray(req.body && req.body.urls) ? req.body.urls.map(String).slice(0, 200) : [];
+  if (!urls.length) return fail(res, 400, 'Tidak ada lagu yang dipilih');
+  const db = getDb();
+  const oldList = readPlaylist((await db.ref('system/backsoundPlaylist').once('value')).val());
+  const gone = new Set(urls);
+  const removed = oldList.filter((x) => gone.has(x.url));
+  if (!removed.length) return res.json({ success: true, data: { removed: 0, titles: [], total: oldList.length } });
+  const list = oldList.filter((x) => !gone.has(x.url));
+  const updates = { 'system/backsoundPlaylist': list.length ? list : null };
+  Object.assign(updates, trashUpdates(oldList, list));
+  const cleanup = await orphanCleanupUpdates(db, list);
+  Object.keys(updates).filter((k) => k.startsWith('audioTrash/') && updates[k]).forEach((k) => { const id = String(updates[k].url).split('/').pop(); delete cleanup[`songMeta/${id}`]; delete cleanup[`songData/${id}`]; });
+  Object.assign(updates, cleanup);
+  await db.ref('/').update(updates);
+  await logAction({ actorUID: 'bot', actorRole: 'owner', action: 'delete_song', summary: `Hapus ${removed.length} lagu dari playlist (via bot): ${removed.map((x) => x.title).join(', ').substring(0, 150)}` }).catch(() => {});
+  return res.json({ success: true, data: { removed: removed.length, titles: removed.map((x) => x.title), total: list.length } });
+}
+
 async function audioStart(req, res) {
   const list = readPlaylist((await getDb().ref('system/backsoundPlaylist').once('value')).val());
   if (list.length >= MAX_SONGS) return fail(res, 400, `Playlist penuh (maks ${MAX_SONGS} lagu). Hapus lagu lama di panel owner dulu.`);
@@ -291,6 +318,6 @@ async function audioFinish(req, res) {
 }
 
 module.exports = {
-  userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
+  audioList, audioDelete, userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
   twinsList, twinsSet,
   topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

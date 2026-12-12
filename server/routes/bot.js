@@ -13,6 +13,8 @@ router.get('/top-admins', c.topAdmins);
 router.put('/wa-admins', c.putWaAdmins);
 router.get('/user/:username', c.userInfo);
 router.get('/audio/playlists', c.audioPlaylists);
+router.get('/audio/list', c.audioList);
+router.post('/audio/delete', c.audioDelete);
 router.post('/audio/start', c.audioStart);
 router.post('/audio/chunk', c.audioChunk);
 router.post('/audio/finish', c.audioFinish);
