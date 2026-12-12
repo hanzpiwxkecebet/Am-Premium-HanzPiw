@@ -263,5 +263,5 @@ test('rata-rata rating: counter naik, tampil di pesan & bot endpoint', async () 
   assert.equal(st.count, 3); assert.equal(st.avg, 4.3); assert.deepEqual(st.dist, [0, 0, 0, 2, 1]);
   assert.match(rating.buildMessage({ stars: 5, text: '', username: 'x' }, st), /Rata-rata: ⭐ 4\.3 dari 3 ulasan$/);
   const r = mockRes(); await bot.rating({}, r);
-  assert.equal(r.body.count, 3);
+  assert.equal(r.body.data.count, 3);
 });

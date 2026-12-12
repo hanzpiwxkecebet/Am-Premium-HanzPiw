@@ -99,7 +99,7 @@ async function putAccess(req, res) {
 
 // Ranking admin teraktif di website (untuk perintah bot)
 async function rating(req, res) {
-  return res.json({ success: true, ...(await require('./ratingController').getStats(getDb())) });
+  return res.json({ success: true, data: await require('./ratingController').getStats(getDb()) });
 }
 
 async function topAdmins(req, res) {
