@@ -30,6 +30,9 @@ const verifyPerUser = dbRateLimit({ name: 'gen-verify', windowMs: 60 * 1000, max
 const inboxPerUser = dbRateLimit({ name: 'gen-inbox', windowMs: 60 * 1000, max: 30, key: (req) => req.user.uid, message: 'Terlalu sering cek inbox. Tunggu sebentar.' });
 
 router.post('/send', verifyToken, checkLock, generatorLimiter, sendPerUser, checkMaintenance, sendVerify);
+const rating = require('../controllers/ratingController');
+router.get('/rating/pending', verifyToken, rating.pending);
+router.post('/rating', verifyToken, rating.submit);
 router.post('/verify', verifyToken, checkLock, verifyPerUser, checkMaintenance, submitVerify);
 
 // Email otomatis (generator.email): buat alamat baru & cek isi inbox. Klien memanggil /inbox berulang (polling).

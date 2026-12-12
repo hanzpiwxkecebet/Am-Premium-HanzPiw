@@ -37,6 +37,7 @@ async function sendVerify(req, res) {
   {
     const flag = (await db.ref(`users/${uid}`).once('value')).val() || {};
     if (flag.multiBlocked && !flag.multiAllowed) return res.status(403).json({ success: false, message: 'Akun ini diblokir karena terdeteksi akun kembar di satu perangkat. Hubungi owner.' });
+    if (flag.ratingPending) return res.status(403).json({ success: false, code: 'RATING_REQUIRED', message: 'Beri rating untuk generate sebelumnya dulu.' });
   }
 
   // Satu proses /send per user pada satu waktu: cegah double-tap / request ganda yang memakai limit dua kali
@@ -242,6 +243,9 @@ async function submitVerify(req, res) {
   await bumpGlobalStat(isSuccess ? 'totalSuccess' : 'totalFailed', 1);
   await stats.bump(isSuccess ? 'ok' : 'fail');
   await stats.markActive(uid);
+
+  // Wajib rating sebelum generate berikutnya
+  if (isSuccess) { try { await db.ref(`users/${uid}/ratingPending`).set(requestId); } catch (e) { /* abaikan */ } }
 
   // XP untuk proses yang berhasil (opsional: kegagalan XP tidak boleh mengganggu hasil generate)
   let xp = null;

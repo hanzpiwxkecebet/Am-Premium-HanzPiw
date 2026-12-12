@@ -96,7 +96,7 @@
         <button class="btn btn-secondary" id="gen-lock-check" type="button"><span class="btn-text"><i class="ic ic-refresh"></i> Cek Status</span></button>
         <div class="gl-timer">Auto-check dalam <span id="gen-lock-cd">30</span>s</div>
         <div style="margin-top:14px"><a class="btn btn-secondary" href="/dashboard">Kembali ke Home</a></div>
-        <div class="gl-credit">Developed by <a href="https://instagram.com/itshanzpiw" target="_blank" rel="noopener">@itshanzpiw</a><br>AM Premium Generator V2.0 Beta</div>
+        <div class="gl-credit">Developed by <a href="https://instagram.com/itshanzpiw" target="_blank" rel="noopener">@itshanzpiw</a><br>AM Premium Generator VVIP</div>
       </div>
     </div>
     <div class="page-header">
@@ -223,6 +223,16 @@
 
   <nav id="bottom-nav"></nav>
 
+  <style>#rate-modal[hidden]{display:none!important}</style>
+  <div id="rate-modal" hidden style="position:fixed;inset:0;z-index:2147482000;background:rgba(8,8,14,.88);display:flex;align-items:center;justify-content:center;padding:20px">
+    <div style="width:100%;max-width:380px;background:var(--bg-card,#16161f);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;text-align:center">
+      <div style="font-size:1.15rem;font-weight:800">Beri Rating</div>
+      <div id="rate-stars" style="display:flex;justify-content:center;gap:6px;font-size:2.2rem;line-height:1;cursor:pointer;user-select:none"></div>
+      <textarea id="rate-text" maxlength="200" rows="3" placeholder="Ulasan (opsional)" style="width:100%;resize:none;border-radius:12px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.05);color:inherit;padding:10px;font:inherit"></textarea>
+      <button id="rate-send" type="button" class="btn btn-primary" style="padding:12px;border-radius:12px;font-weight:700" disabled>Kirim</button>
+    </div>
+  </div>
+
   <script src="/assets/js/boot.js"></script>
 
   <script src="/assets/js/theme.js"></script>
@@ -334,7 +344,43 @@
       });
     }
 
+
+    // ===== Rating wajib =====
+    let rateStars = 0, rateBusy = false;
+    function showRatingModal() {
+      const m = document.getElementById('rate-modal');
+      if (!m.hidden) return;
+      rateStars = 0; document.getElementById('rate-text').value = '';
+      document.getElementById('rate-send').disabled = true;
+      paintStars(); m.hidden = false;
+    }
+    function paintStars() {
+      const box = document.getElementById('rate-stars');
+      box.innerHTML = '';
+      for (let i = 1; i <= 5; i++) {
+        const sp = document.createElement('span');
+        sp.textContent = i <= rateStars ? '\u2605' : '\u2606';
+        sp.style.color = i <= rateStars ? '#ffc83d' : 'rgba(255,255,255,.4)';
+        sp.addEventListener('click', () => { rateStars = i; document.getElementById('rate-send').disabled = false; paintStars(); });
+        box.appendChild(sp);
+      }
+    }
+    async function submitRating() {
+      if (rateBusy || !rateStars) return;
+      rateBusy = true;
+      const btn = document.getElementById('rate-send'); Utils.setButtonLoading(btn);
+      try {
+        await AMApp.apiCall('POST', '/api/generator/rating', { stars: rateStars, text: document.getElementById('rate-text').value }, {}, 20000);
+        document.getElementById('rate-modal').hidden = true;
+        Toast.success('Terima kasih atas ratingnya!');
+      } catch (e) {
+        if (/sudah dikirim|tidak ada rating/i.test(String(e.message))) document.getElementById('rate-modal').hidden = true;
+        else Toast.error(e.message || 'Gagal mengirim rating');
+      } finally { rateBusy = false; Utils.setButtonLoading(btn, false); btn.disabled = !rateStars; }
+    }
+
     function showResult(success, duration, requestId) {
+      if (success) setTimeout(showRatingModal, 600);
       setStep(3);
       stopTimer();
       const card = document.getElementById('result-card');
@@ -375,6 +421,8 @@
       }
       if (!user) { window.location.href = '/login'; return; }
       renderProgressSteps();
+      document.getElementById('rate-send').addEventListener('click', submitRating);
+      AMApp.apiCall('GET', '/api/generator/rating/pending').then((r) => { if (r.data && r.data.pending) showRatingModal(); }).catch(() => {});
 
       // Lock create: kalau owner mengunci, user biasa hanya melihat kartu kunci + pesan dari owner
       let lockOn = false;
@@ -532,6 +580,7 @@
         } catch (err) {
           renderProgressSteps([], 'sending', true);
           logTerminal('ERROR: ' + err.message, 'err');
+          if (err.code === 'RATING_REQUIRED') showRatingModal();
           Toast.error(err.message || 'Gagal mengirim verifikasi');
           if (currentMethod === 'system') loadSystemEmails(true);
           setStep(1);

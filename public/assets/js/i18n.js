@@ -15,7 +15,7 @@
     'Aksi Cepat': 'Quick Actions', 'Sisa Limit Hari Ini': 'Remaining Limit Today', 'Statistik Global': 'Global Stats', 'Status Layanan': 'Service Status',
     'Total Proses': 'Total Processes', 'Sukses Rate': 'Success Rate', 'Pengumuman': 'Announcements', 'Update & pengumuman': 'Updates & announcements',
     'Hubungi Owner': 'Contact Owner', 'Komunitas & Kontak': 'Community & Contact', 'Panel Admin': 'Admin Panel', 'Semua pengguna': 'All users',
-    'Channel WA Info': 'WA Info Channel', 'Channel WA Utama': 'Main WA Channel', 'Channel Telegram': 'Telegram Channel', 'Info website AM Premium': 'AM Premium website info',
+    'Channel Informasi AM': 'AM Info Channel', 'Channel Utama HanzPiw': 'HanzPiw Main Channel', 'Channel Telegram': 'Telegram Channel', 'Info website AM Premium': 'AM Premium website info',
     '0 dipakai': '0 used', '/ 20 limit': '/ 20 limit',
     // generator
     'Generate akun Alight Motion Premium': 'Generate Alight Motion Premium accounts', 'Metode Email': 'Email Method', 'Email Sendiri': 'Own Email', 'Email Sistem': 'System Email',

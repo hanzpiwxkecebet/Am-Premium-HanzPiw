@@ -214,3 +214,43 @@ test('bot hapus lagu: masuk tempat sampah, bisa dipulihkan, urls kosong ditolak'
   r = mockRes(); await bot.audioDelete({ body: { urls: ['/nggak/ada'] } }, r);
   assert.equal(r.body.data.removed, 0);
 });
+
+test('rating wajib: pending setelah sukses, blokir generate, kirim rating, post ke saluran', async () => {
+  const rating = require('../server/controllers/ratingController');
+  const gen = require('../server/controllers/generatorController');
+  assert.equal(rating.cleanText('bagus https://x.com/a banget www.spam.id ok'), 'bagus banget ok');
+  assert.equal(rating.cleanText('a'.repeat(500)).length, 200);
+  assert.match(rating.buildMessage({ stars: 4, text: 'mantap', username: 'hanz' }), /⭐⭐⭐⭐ \(4\/5\)\n"mantap"\n— hanz$/);
+
+  state.db = new FakeDb({ users: { rr1abcdef: { username: 'hanz', role: 'user', ratingPending: 'req12345' } } });
+  const sent = { get length() { return state.axiosCalls.filter((c) => c.body && c.body.to).length; }, 0: null };
+  process.env.WA_NOTIFY_URL = 'http://x/notify'; process.env.WA_NOTIFY_KEY = 'k';
+  try {
+    let r = mockRes();
+    await gen.sendVerify({ body: { email: 'a@b.co' }, headers: {}, user: { uid: 'rr1abcdef', role: 'user' } }, r);
+    assert.equal(r.statusCode, 403); assert.equal(r.body.code, 'RATING_REQUIRED');
+
+    r = mockRes(); await rating.pending({ user: { uid: 'rr1abcdef' } }, r);
+    assert.equal(r.body.data.pending, true);
+    r = mockRes(); await rating.submit({ user: { uid: 'rr1abcdef' }, body: { stars: 9 } }, r);
+    assert.equal(r.statusCode, 400);
+    r = mockRes(); await rating.submit({ user: { uid: 'rr1abcdef' }, body: { stars: 5, text: 'keren' } }, r);
+    assert.equal(r.statusCode, 200);
+    assert.equal(sent.length, 1);
+    const call = state.axiosCalls.find((c) => c.body && c.body.to).body;
+    assert.equal(call.to, '120363432707241417@newsletter');
+    assert.match(call.message, /⭐⭐⭐⭐⭐ \(5\/5\)\n"keren"\n— hanz/);
+    const saved = Object.values(state.db.root.ratings)[0];
+    assert.equal(saved.stars, 5); assert.equal(saved.posted, true);
+    assert.ok(!(state.db.root.users.rr1abcdef.ratingPending));
+    r = mockRes(); await rating.submit({ user: { uid: 'rr1abcdef' }, body: { stars: 5 } }, r);
+    assert.equal(r.statusCode, 400);
+
+    // bot mati -> masuk antrean, rating tetap tersimpan
+    state.db.root.users.rr1abcdef.ratingPending = 'req2';
+    delete process.env.WA_NOTIFY_URL;
+    r = mockRes(); await rating.submit({ user: { uid: 'rr1abcdef' }, body: { stars: 3 } }, r);
+    assert.equal(r.statusCode, 200);
+    assert.equal(Object.keys(state.db.root.system.ratingOutbox).length, 1);
+  } finally { delete process.env.WA_NOTIFY_KEY; }
+});
