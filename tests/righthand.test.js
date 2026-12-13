@@ -265,3 +265,20 @@ test('rata-rata rating: counter naik, tampil di pesan & bot endpoint', async () 
   const r = mockRes(); await bot.rating({}, r);
   assert.equal(r.body.data.count, 3);
 });
+
+test('warna Liquid Glass: hanya owner (tangan kanan ditolak), hex valid, kosong = bawaan', async () => {
+  const ui = require('../server/controllers/uiConfigController');
+  state.db = new FakeDb({});
+  let r = mockRes();
+  await ui.put({ user: { uid: 'x', role: 'righthand' }, body: { glassColor: '#112233' } }, r);
+  assert.equal(r.statusCode, 403);
+  r = mockRes(); await ui.put({ user: { uid: 'o', role: 'owner' }, body: { glassColor: 'biru' } }, r);
+  assert.equal(r.statusCode, 400);
+  r = mockRes(); await ui.put({ user: { uid: 'o', role: 'owner' }, body: { glassColor: '#3366FF' } }, r);
+  assert.equal(r.statusCode, 200);
+  r = mockRes(); await ui.getPublic({}, Object.assign(r, { set() {} }));
+  assert.equal(r.body.data.glassColor, '#3366ff');
+  r = mockRes(); await ui.put({ user: { uid: 'o', role: 'owner' }, body: { glassColor: '' } }, r);
+  r = mockRes(); await ui.getPublic({}, Object.assign(r, { set() {} }));
+  assert.equal(r.body.data.glassColor, null);
+});

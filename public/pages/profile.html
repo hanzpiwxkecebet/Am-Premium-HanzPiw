@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Profil - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=18">
+  <link rel="stylesheet" href="/assets/css/main.css?v=19">
   <style>
     .profile-hero { text-align: center; padding: 24px 20px; border-radius: var(--radius-xl); background: var(--gradient-card); border: 1px solid var(--border-glass); margin-bottom: 16px; position: relative; overflow: hidden; }
     .profile-hero::before { content: ''; position: absolute; top: -40px; left: 50%; transform: translateX(-50%); width: 200px; height: 200px; background: radial-gradient(circle, rgba(156, 156, 156,0.15) 0%, transparent 70%); pointer-events: none; }
@@ -130,6 +130,14 @@
         <div class="toggle-switch on" id="theme-toggle-sw" onclick="toggleTheme(this)">
           <div class="toggle-thumb"></div>
         </div>
+      </div>
+      <div class="settings-item" style="flex-wrap:wrap;gap:8px">
+        <div><span class="settings-icon"><i class="ic ic-palette"></i></span><span class="settings-label">Tampilan</span></div>
+        <div class="ui-seg" id="ui-style-seg" style="width:100%"><button type="button" data-v="glass">Liquid Glass</button><button type="button" data-v="flat">Ringan</button></div>
+      </div>
+      <div class="settings-item" style="flex-wrap:wrap;gap:8px">
+        <div><span class="settings-icon"><i class="ic ic-layers"></i></span><span class="settings-label">Sudut</span></div>
+        <div class="ui-seg" id="ui-radius-seg" style="width:100%"><button type="button" data-v="sharp">Tajam</button><button type="button" data-v="medium">Sedang</button><button type="button" data-v="round">Bulat</button></div>
       </div>
       <div class="settings-item" id="install-app-row" style="display:none;cursor:pointer" onclick="installApp()">
         <div><span class="settings-icon"><i class="ic ic-rocket"></i></span><span class="settings-label">Install Aplikasi</span></div>
@@ -705,5 +713,17 @@
     });
   </script>
   <script src="/assets/js/backsound.js?v=10"></script>
+<script>
+(function () {
+  function sync() {
+    var u = UIPrefs.get();
+    document.querySelectorAll('#ui-style-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === u.style); });
+    document.querySelectorAll('#ui-radius-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === u.radius); });
+  }
+  document.getElementById('ui-style-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { UIPrefs.set({ style: b.dataset.v }); sync(); } });
+  document.getElementById('ui-radius-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { UIPrefs.set({ radius: b.dataset.v }); sync(); } });
+  sync();
+})();
+</script>
 </body>
 </html>

@@ -89,6 +89,7 @@ router.put('/ops/referral', ...menu('ops'), ops.putReferralBonus);
 router.get('/team', ...menu('staff'), require('../controllers/teamController').adminGet);
 router.put('/team', ...menu('staff'), require('../controllers/teamController').adminPut);
 router.put('/role-colors', ...menu('system'), require('../controllers/roleColorController').put);
+router.put('/ui-config', ...menu('system'), require('../controllers/uiConfigController').put);
 router.get('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminGet);
 router.put('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminPut);
 router.post('/wa-alert/test', ...menu('system'), require('../controllers/waAlertController').adminTest);
