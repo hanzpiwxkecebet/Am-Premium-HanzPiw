@@ -58,7 +58,8 @@ async function sendOne(to, message) {
     const r = await axios.post(process.env.WA_NOTIFY_URL, { to, message }, {
       headers: { 'x-api-key': process.env.WA_NOTIFY_KEY, 'Content-Type': 'application/json' }, timeout: 6000, validateStatus: () => true,
     });
-    if (r.status >= 200 && r.status < 300 && !(r.data && r.data.ok === false)) return { ok: true };
+    if (r.status >= 200 && r.status < 300 && r.data && r.data.ok === true) return { ok: true };
+    if (r.status >= 200 && r.status < 300) return { ok: false, error: 'Alamat WA_NOTIFY_URL bukan endpoint bot (balasan tidak dikenali)' };
     return { ok: false, error: `Bot menjawab HTTP ${r.status}${r.data && r.data.message ? ': ' + String(r.data.message).substring(0, 80) : ''}` };
   } catch (e) {
     return { ok: false, error: String(e.code || e.message).substring(0, 100) };
