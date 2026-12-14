@@ -614,6 +614,7 @@
     '.bgm-cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}' +
     '.bgm-cats::-webkit-scrollbar{display:none}' +
     '.bgm-chip{flex:0 0 auto;padding:7px 14px;border-radius:999px;border:1px solid var(--border-glass,rgba(255,255,255,.2));background:var(--bg-glass,rgba(255,255,255,.08));color:inherit;font-size:.78rem;font-weight:700;letter-spacing:.5px;cursor:pointer}' +
+    '.bgm-req{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.bgm-req[hidden]{display:none}.bgm-reqin{flex:1 1 120px;min-width:0;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border-glass,rgba(255,255,255,.2));background:var(--bg-glass,rgba(255,255,255,.08));color:inherit;font:inherit;font-size:.82rem}' +
     '.bgm-chip.active{background:var(--text-primary,#fff);color:var(--bg-primary,#000)}' +
     // Saat lagu banyak, hanya daftar yang boleh menyusut/scroll; judul, tombol, dan chip kategori tidak boleh gepeng
     '.bgm-panel>*{flex-shrink:0}.bgm-panel>.bgm-list{flex:1 1 auto;min-height:0}' +
@@ -729,8 +730,27 @@
     var lyrBtn = el('button', 'bgm-chip bgm-lyrbtn'); lyrBtn.appendChild(ic('mic')); lyrBtn.appendChild(document.createTextNode(' Lirik')); lyrBtn.type = 'button';
     lyrBtn.addEventListener('click', function () { lyrOpen = !lyrOpen; lyrBtn.classList.toggle('active', lyrOpen); loadLyrics(); });
     tools.appendChild(lyrBtn);
+    var reqBtn = el('button', 'bgm-chip bgm-reqbtn'); reqBtn.appendChild(ic('music')); reqBtn.appendChild(document.createTextNode(' Request')); reqBtn.type = 'button';
+    tools.appendChild(reqBtn);
+    var reqBox = el('div', 'bgm-req'); reqBox.hidden = true;
+    var rTitle = document.createElement('input'); rTitle.className = 'bgm-reqin'; rTitle.maxLength = 80; rTitle.placeholder = 'Judul lagu'; rTitle.setAttribute('aria-label', 'Judul lagu');
+    var rArtist = document.createElement('input'); rArtist.className = 'bgm-reqin'; rArtist.maxLength = 60; rArtist.placeholder = 'Artis (opsional)'; rArtist.setAttribute('aria-label', 'Artis');
+    var rSend = el('button', 'bgm-chip bgm-reqsend', 'Kirim'); rSend.type = 'button';
+    reqBox.appendChild(rTitle); reqBox.appendChild(rArtist); reqBox.appendChild(rSend);
+    reqBtn.addEventListener('click', function () { reqBox.hidden = !reqBox.hidden; reqBtn.classList.toggle('active', !reqBox.hidden); if (!reqBox.hidden) rTitle.focus(); });
+    rSend.addEventListener('click', function () {
+      var t = rTitle.value.trim(); if (t.length < 2 || rSend.disabled) return;
+      rSend.disabled = true;
+      api('POST', '/api/auth/song-request', { title: t, artist: rArtist.value.trim() }).then(function () {
+        rSend.textContent = 'Terkirim'; rTitle.value = ''; rArtist.value = '';
+        setTimeout(function () { rSend.textContent = 'Kirim'; rSend.disabled = false; reqBox.hidden = true; reqBtn.classList.remove('active'); }, 1500);
+      }).catch(function (e) {
+        rSend.textContent = (e && e.message) ? String(e.message).slice(0, 40) : 'Gagal';
+        setTimeout(function () { rSend.textContent = 'Kirim'; rSend.disabled = false; }, 2500);
+      });
+    });
     var lyr = el('div', 'bgm-lyr'); lyr.hidden = true;
-    panel.appendChild(head); panel.appendChild(now); panel.appendChild(ctrl); panel.appendChild(prog); panel.appendChild(tools); panel.appendChild(lyr);
+    panel.appendChild(head); panel.appendChild(now); panel.appendChild(ctrl); panel.appendChild(prog); panel.appendChild(tools); panel.appendChild(reqBox); panel.appendChild(lyr);
     panel.appendChild(el('div', 'bgm-cats')); panel.appendChild(el('div', 'bgm-list'));
     sheet.appendChild(backdrop); sheet.appendChild(panel);
     document.body.appendChild(sheet);

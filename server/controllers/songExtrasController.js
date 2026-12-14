@@ -64,3 +64,35 @@ async function searchLyrics(req, res) {
 }
 
 module.exports = { searchLyrics, getLyrics, putLyrics, getFavSongs, putFavSongs, lyricKey };
+
+// ── Request lagu: user mengirim judul (+ artis), diteruskan ke nomor WhatsApp peringatan owner ──
+function cleanReq(v, max) {
+  return String(v == null ? '' : v)
+    .replace(/(https?:\/\/|www\.)\S+/gi, '')
+    .replace(/[\u0000-\u001F\u007F*_~`]/g, ' ')
+    .replace(/\s+/g, ' ').trim().slice(0, max);
+}
+async function requestSong(req, res) {
+  const title = cleanReq(req.body && req.body.title, 80);
+  const artist = cleanReq(req.body && req.body.artist, 60);
+  if (title.length < 2) return fail(res, 400, 'Judul lagu wajib diisi');
+  const db = getDb();
+  const u = (await db.ref(`users/${req.user.uid}`).once('value')).val() || {};
+  const username = String(u.username || u.name || req.user.name || 'user').slice(0, 30);
+  await db.ref('songRequests').push().set({ uid: req.user.uid, username, title, artist, at: Date.now() });
+  const wa = require('../services/waAlertService');
+  let sent = false;
+  try {
+    if (wa.configured()) {
+      const s = await wa.readSettings(db);
+      if (s.numbers.length) {
+        const wib = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16);
+        const msg = `🎵 *Request Lagu*\nJudul: *${title}*\n${artist ? `Artis: ${artist}\n` : ''}Dari: ${username}\nWaktu: ${wib} WIB`;
+        sent = (await wa.sendAll(s.numbers, msg)).sent > 0;
+      }
+    }
+  } catch (e) { /* request tetap tersimpan */ }
+  return res.json({ success: true, message: 'Request terkirim', data: { sent } });
+}
+module.exports.requestSong = requestSong;
+module.exports.cleanReq = cleanReq;

@@ -102,6 +102,12 @@ async function rating(req, res) {
   return res.json({ success: true, data: await require('./ratingController').getStats(getDb()) });
 }
 
+async function stok(req, res) {
+  const db = getDb(), wa = require('../services/waAlertService');
+  const [available, cfg] = await Promise.all([wa.countAvailable(db), wa.readSettings(db)]);
+  return res.json({ success: true, data: { available, threshold: cfg.threshold, low: available < cfg.threshold, empty: available < 1 } });
+}
+
 async function topAdmins(req, res) {
   const svc = require('../services/adminActivityService');
   const period = svc.PERIODS[req.query.period] === undefined ? 'week' : String(req.query.period);
@@ -324,4 +330,4 @@ async function audioFinish(req, res) {
 module.exports = {
   audioList, audioDelete, userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
   twinsList, twinsSet,
-  rating, topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };
+  rating, stok, topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

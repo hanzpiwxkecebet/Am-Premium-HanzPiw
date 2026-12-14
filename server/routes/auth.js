@@ -23,6 +23,9 @@ const {
 const extras = require('../controllers/songExtrasController');
 router.get('/fav-songs', verifyToken, extras.getFavSongs);
 router.put('/fav-songs', verifyToken, extras.putFavSongs);
+const reqShort = dbRateLimit({ name: 'song-req', windowMs: 10 * 60 * 1000, max: 3, key: (req) => req.user.uid, message: 'Too many requests. Try again later.' });
+const reqDay = dbRateLimit({ name: 'song-req-day', windowMs: 24 * 3600 * 1000, max: 10, key: (req) => req.user.uid, message: 'Daily request limit reached.' });
+router.post('/song-request', verifyToken, reqShort, reqDay, extras.requestSong);
 const acct = require('../controllers/accountController');
 const acctLimit = dbRateLimit({ name: 'acct', windowMs: 60 * 1000, max: 12, key: (req) => req.user.uid, message: 'Terlalu cepat, coba lagi sebentar.' });
 router.post('/device', verifyToken, acctLimit, acct.postDevice);

@@ -76,6 +76,14 @@ async function countAvailable(db) {
 }
 
 const lowText = (n, th) => `⚠️ *AM Premium*\nStok Email Sistem menipis.\nTersisa: *${n}* (batas peringatan: ${th}).\nMohon segera tambah stok email.`;
+// Level peringatan bertahap: batas owner, lalu 10, 5, dan habis (<1). Hanya level di bawah batas owner yang dipakai.
+const levelsOf = (th) => [...new Set([th, 10, 5, 1].filter((x) => x <= th))].sort((a, b) => b - a);
+const levelIdx = (n, th) => levelsOf(th).filter((l) => n < l).length;   // 0 = aman
+const lowText2 = (n, th, idx, total) => {
+  if (n < 1) return '🚫 *AM Premium*\nStok Email Sistem *HABIS* (0).\nGenerator tidak bisa dipakai sampai stok ditambah.';
+  if (idx > 1 && n <= 5) return `🔴 *AM Premium*\nStok Email Sistem menipis, hampir habis.\nTersisa: *${n}*.\nSegera tambah stok email.`;
+  return lowText(n, th);
+};
 const okText = (n) => `✅ *AM Premium*\nStok Email Sistem sudah pulih. Tersedia: *${n}*.`;
 
 // Bandingkan stok dengan batas, kirim peringatan seperlunya.
@@ -93,9 +101,12 @@ async function check(opts = {}) {
     const st = (await stRef.once('value')).val() || {};
     const now = Date.now();
     const low = n < s.threshold;
+    const idx = levelIdx(n, s.threshold);
     let text = null, kind = '';
-    if (low && (!st.low || now - (st.lastSent || 0) >= s.reminderMin * 60000)) { text = lowText(n, s.threshold); kind = 'low'; }
-    else if (!low && st.low) { if (s.notifyRecovery) { text = okText(n); kind = 'ok'; } else { await stRef.update({ low: false, n }); return { n, sent: false }; } }
+    if (low && (!st.low || idx > (st.lvl == null ? idx : st.lvl) || now - (st.lastSent || 0) >= s.reminderMin * 60000)) { text = lowText2(n, s.threshold, idx); kind = 'low'; }
+    else if (!low && st.low) { if (s.notifyRecovery) { text = okText(n); kind = 'ok'; } else { await stRef.update({ low: false, n, lvl: 0 }); return { n, sent: false }; } }
+    // stok naik tapi masih menipis: turunkan level tersimpan supaya penurunan berikutnya diberi tahu lagi
+    if (!text && low && idx < (st.lvl == null ? idx : st.lvl)) stRef.update({ lvl: idx, n }).catch(() => {});
     if (!text) { if (st.n !== n) stRef.update({ n }).catch(() => {}); return { n, sent: false }; }
     if (st.failTs && now - st.failTs < FAIL_BACKOFF_MS && !opts.force) return { n, sent: false, skipped: 'backoff' };
 
@@ -104,7 +115,7 @@ async function check(opts = {}) {
     if (!claim.committed) return { n, sent: false, skipped: 'lock' };
 
     const r = await sendAll(s.numbers, text);
-    if (r.sent > 0) await stRef.update({ low, n, lastSent: now, failTs: null, lock: null });
+    if (r.sent > 0) await stRef.update({ low, n, lvl: low ? idx : 0, lastSent: now, failTs: null, lock: null });
     else await stRef.update({ n, failTs: now, lock: null });
     await db.ref('system/waAlertStatus').set({ ts: now, ok: r.ok, kind, sent: r.sent, total: r.total, error: r.error || '' }).catch(() => {});
     return { n, sent: r.sent > 0, kind, result: r };
@@ -119,4 +130,4 @@ async function check(opts = {}) {
 
 function _reset() { lastAuto = 0; }
 
-module.exports = { DEFAULTS, MAX_NUMBERS, configured, normalizeNumber, clean, settingsOf, readSettings, isActive, sendAll, countAvailable, check, lowText, okText, _reset };
+module.exports = { levelsOf, levelIdx, DEFAULTS, MAX_NUMBERS, configured, normalizeNumber, clean, settingsOf, readSettings, isActive, sendAll, countAvailable, check, lowText, okText, _reset };

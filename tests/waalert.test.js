@@ -94,3 +94,37 @@ test('controller: simpan pengaturan, tolak nomor salah, tolak aktif tanpa nomor,
   botStatus = 500;
   assert.equal((await call(ctrl.adminTest, { user: owner, body: {} })).statusCode, 502);
 });
+
+test('peringatan bertahap: turun melewati level 10, 5, habis tetap dikabari tanpa menunggu pengingat', async () => {
+  assert.deepEqual(wa.levelsOf(15), [15, 10, 5, 1]);
+  assert.deepEqual(wa.levelsOf(8), [8, 5, 1]);
+  seed(14, { threshold: 15 }, { low: true, lvl: 1, lastSent: Date.now() - 60000, n: 14 });
+  assert.equal((await wa.check({ count: 14 })).sent, false, 'level sama, belum waktunya');
+  const r1 = await wa.check({ count: 9 }); assert.equal(r1.sent, true);
+  seed(9, { threshold: 15 }, { low: true, lvl: 2, lastSent: Date.now() - 60000, n: 9 });
+  const r2 = await wa.check({ count: 4 }); assert.equal(r2.sent, true); assert.match(sent()[0].body.message, /hampir habis/);
+  seed(4, { threshold: 15 }, { low: true, lvl: 3, lastSent: Date.now() - 60000, n: 4 });
+  const r3 = await wa.check({ count: 0 }); assert.equal(r3.sent, true); assert.match(sent()[0].body.message, /HABIS/);
+});
+
+test('stok naik tapi masih menipis lalu turun lagi: dikabari lagi', async () => {
+  seed(12, { threshold: 15 }, { low: true, lvl: 3, lastSent: Date.now() - 60000, n: 4 });
+  assert.equal((await wa.check({ count: 12 })).sent, false);
+  await new Promise((r) => setTimeout(r, 10));
+  wa._reset();
+  assert.equal((await wa.check({ count: 9 })).sent, true);
+});
+
+test('request lagu: dikirim ke nomor peringatan dengan judul & pengirim, teks dibersihkan', async () => {
+  const x = require('../server/controllers/songExtrasController');
+  seed(30, {}, undefined);
+  state.db = new FakeDb({ users: { u1: { username: 'hanz' } }, emails: emails(30), system: { waAlert: { enabled: false, numbers: ['6281234567890'] } } });
+  let r = mockRes();
+  await x.requestSong({ user: { uid: 'u1' }, body: { title: ' *Lathi* https://x.com/a ', artist: 'Weird Genius' } }, r);
+  assert.equal(r.body.success, true); assert.equal(r.body.data.sent, true);
+  const m = sent()[0].body.message;
+  assert.match(m, /Request Lagu/); assert.match(m, /Judul: \*Lathi\*/); assert.match(m, /Artis: Weird Genius/); assert.match(m, /Dari: hanz/);
+  assert.doesNotMatch(m, /https/);
+  r = mockRes(); await x.requestSong({ user: { uid: 'u1' }, body: { title: ' ' } }, r);
+  assert.equal(r.statusCode, 400);
+});
