@@ -53,12 +53,20 @@ async function post(message) {
   } catch (e) { return { ok: false, error: String(e.code || e.message).slice(0, 100) }; }
 }
 
+// Pesan yang tertunda diperbarui ke rata-rata terbaru, supaya angkanya tidak basi / terlihat mundur
+function refreshAvg(message, st) {
+  if (!st || !st.count) return message;
+  const line = `Rata-rata: ⭐ ${st.avg.toFixed(1)} dari ${st.count} ulasan`;
+  return /Rata-rata: .*ulasan/.test(message) ? message.replace(/Rata-rata: .*ulasan/, line) : message + '\n\n' + line;
+}
+
 async function flushOutbox(db, max) {
   const snap = await db.ref('system/ratingOutbox').once('value');
   const items = [];
   snap.forEach((c) => { items.push([c.key, c.val()]); });
+  const st = items.length ? await getStats(db) : null;
   for (const [k, v] of items.slice(0, max)) {
-    const r = await post(v.message);
+    const r = await post(refreshAvg(v.message, st));
     if (!r.ok) break;
     await db.ref(`system/ratingOutbox/${k}`).remove();
   }
@@ -94,7 +102,7 @@ async function submit(req, res) {
   const message = buildMessage(rec, await getStats(db));
   let posted = false;
   try {
-    try { await flushOutbox(db, 5); } catch (e) { /* antrean gagal dibaca: lanjut */ }
+    try { await flushOutbox(db, 20); } catch (e) { /* antrean gagal dibaca: lanjut */ }
     const r = await post(message);
     posted = r.ok;
     if (!r.ok) {
@@ -107,4 +115,4 @@ async function submit(req, res) {
   return res.json({ success: true, message: 'Terima kasih atas ratingnya!' });
 }
 
-module.exports = { pending, submit, cleanText, buildMessage, getStats, bumpStats };
+module.exports = { refreshAvg, pending, submit, cleanText, buildMessage, getStats, bumpStats };

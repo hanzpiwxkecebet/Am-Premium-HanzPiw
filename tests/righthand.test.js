@@ -282,3 +282,10 @@ test('warna Liquid Glass: hanya owner (tangan kanan ditolak), hex valid, kosong 
   r = mockRes(); await ui.getPublic({}, Object.assign(r, { set() {} }));
   assert.equal(r.body.data.glassColor, null);
 });
+
+test('rating tertunda: rata-rata diperbarui ke angka terbaru', () => {
+  const { refreshAvg } = require('../server/controllers/ratingController');
+  const old = '*Ulasan AM Premium*\n⭐⭐⭐⭐⭐ (5/5)\n— a\n\nRata-rata: ⭐ 4.7 dari 124 ulasan';
+  assert.match(refreshAvg(old, { avg: 4.7, count: 173 }), /dari 173 ulasan/);
+  assert.equal(refreshAvg(old, null), old);
+});
