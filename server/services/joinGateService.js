@@ -1,7 +1,7 @@
 // Wajib join grup WhatsApp sebelum Generator bisa dipakai. Channel hanya disarankan (tidak bisa dicek).
 // Pengaturan owner: system/joinGate = { items: [{ id, name, type: 'group'|'channel', link, required, jid? }] } (maks 10).
-// Data user: users/{uid}/joinPhone, joinPhoneAt, joinCheck {t, ok}. Nomor unik: joinPhones/{nomor} = uid. OTP: joinOtp/{uid}.
-// Pengecekan keanggotaan dilakukan bot (POST {WA_NOTIFY_URL dengan /notify -> /join/check}); OTP dikirim lewat /notify.
+// Data user: users/{uid}/joinPhone, joinPhoneAt, joinCheck {t, ok}. Nomor unik: joinPhones/{nomor} = uid. Klaim: joinClaim/{KODE} = {uid, exp}, joinClaimUid/{uid} = KODE.
+// Pengecekan keanggotaan dilakukan bot (POST {WA_NOTIFY_URL dengan /notify -> /join/check}); nomor diverifikasi terbalik: user mengirim kode ke bot, bot memanggil /api/bot/join-claim.
 const axios = require('axios');
 const crypto = require('crypto');
 const { getDb } = require('../config/firebase');
@@ -10,8 +10,6 @@ const { normalizeNumber } = require('./waAlertService');
 const MAX_ITEMS = 10;
 const CACHE_MS = 2 * 60 * 1000;          // hasil cek per user dipakai ulang selama ini
 const ENFORCE_MS = 10 * 60 * 1000;       // middleware generate: cek ulang ke bot kalau hasil lebih tua dari ini
-const OTP_TTL_MS = 5 * 60 * 1000;
-const OTP_MAX_TRIES = 5;
 const PHONE_CHANGE_MS = 30 * 24 * 3600 * 1000;
 
 const configured = () => !!(process.env.WA_NOTIFY_URL && process.env.WA_NOTIFY_KEY);
@@ -49,7 +47,16 @@ async function readItems(db) {
     return arr.filter((x) => x && x.link).slice(0, MAX_ITEMS);
   } catch (e) { return []; }
 }
-async function writeItems(db, items) { await db.ref('system/joinGate').set({ items }); }
+async function writeItems(db, items) { await db.ref('system/joinGate/items').set(items); }
+async function readBotNumber(db) {
+  try { const v = (await (db || getDb()).ref('system/joinGate/botNumber').once('value')).val(); return normalizeNumber(v) || normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; } catch (e) { return normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; }
+}
+async function writeBotNumber(db, raw) {
+  const n = String(raw || '').trim() ? normalizeNumber(raw) : '';
+  if (String(raw || '').trim() && !n) throw Object.assign(new Error('Nomor bot tidak valid'), { status: 400 });
+  await db.ref('system/joinGate/botNumber').set(n || null);
+  return n || null;
+}
 
 // ── bot ──
 // Mengembalikan { ok:true, results:{id: true|false|null}, resolved:{id: jid} } atau { ok:false, error }
@@ -60,15 +67,6 @@ svc.checkViaBot = async function checkViaBot(number, items) {
     const r = await axios.post(botBase() + '/join/check', { number, items: items.map((i) => ({ id: i.id, link: i.link, jid: i.jid || undefined })) }, { headers: hdr(), timeout: 20000, validateStatus: () => true });
     if (r.status >= 200 && r.status < 300 && r.data && r.data.ok === true && r.data.results) return { ok: true, results: r.data.results, resolved: r.data.resolved || {} };
     return { ok: false, error: (r.data && r.data.message) || 'Bot menolak (HTTP ' + r.status + ')' };
-  } catch (e) { return { ok: false, error: 'Bot tidak bisa dihubungi' }; }
-};
-svc.sendOtpMessage = async function sendOtpMessage(to, code) {
-  if (!configured()) return { ok: false, error: 'WA_NOTIFY belum diisi' };
-  const message = `🔐 *AM Premium*\nKode verifikasi: *${code}*\nBerlaku 5 menit. Jangan bagikan kode ini ke siapa pun.`;
-  try {
-    const r = await axios.post(process.env.WA_NOTIFY_URL, { to, message }, { headers: hdr(), timeout: 15000, validateStatus: () => true });
-    if (r.status >= 200 && r.status < 300 && r.data && r.data.ok === true) return { ok: true };
-    return { ok: false, error: (r.data && r.data.message) || 'Gagal mengirim kode (HTTP ' + r.status + ')', notFound: r.status === 404 };
   } catch (e) { return { ok: false, error: 'Bot tidak bisa dihubungi' }; }
 };
 
@@ -110,47 +108,55 @@ async function evaluate(db, uid, user, { force = false } = {}) {
   return { enabled: true, ok, phase: ok ? 'done' : 'check', phone: maskPhone(phone), items: items.map((i) => publicItem(i, res[i.id])) };
 }
 
-// ── nomor + OTP ──
-const hashCode = (uid, code) => crypto.createHash('sha256').update(`${uid}:${code}:${process.env.JWT_SECRET || 'join'}`).digest('hex');
+// ── nomor: verifikasi terbalik (user mengirim kode ke bot) ──
+const CLAIM_TTL_MS = 10 * 60 * 1000;
+const CODE_RE = /^JOIN-[A-Z0-9]{6}$/;
+const randCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[crypto.randomInt(0, A.length)]; return 'JOIN-' + c; };
 
-async function startOtp(db, uid, user, rawPhone) {
-  const phone = normalizeNumber(rawPhone);
-  if (!phone) return { status: 400, message: 'Nomor WhatsApp tidak valid' };
-  if (user.joinPhone === phone) return { status: 400, message: 'Nomor ini sudah terverifikasi' };
+function changeBlock(user) {
   if (user.joinPhone && user.joinPhoneAt && Date.now() - user.joinPhoneAt < PHONE_CHANGE_MS) {
     const days = Math.ceil((PHONE_CHANGE_MS - (Date.now() - user.joinPhoneAt)) / 86400000);
     return { status: 429, message: 'Nomor baru bisa diganti lagi dalam ' + days + ' hari' };
   }
-  const owner = (await db.ref(`joinPhones/${phone}`).once('value')).val();
-  if (owner && owner !== uid) return { status: 409, message: 'Nomor ini sudah dipakai akun lain' };
-  const prev = (await db.ref(`joinOtp/${uid}`).once('value')).val();
-  if (prev && Date.now() - (prev.sentAt || 0) < 45000) return { status: 429, message: 'Tunggu sebentar sebelum minta kode lagi' };
-  const code = String(crypto.randomInt(100000, 1000000));
-  const s = await svc.sendOtpMessage(phone, code);
-  if (!s.ok) return { status: s.notFound ? 400 : 502, message: s.notFound ? 'Nomor tidak terdaftar di WhatsApp' : (s.error || 'Gagal mengirim kode') };
-  await db.ref(`joinOtp/${uid}`).set({ h: hashCode(uid, code), phone, exp: Date.now() + OTP_TTL_MS, tries: 0, sentAt: Date.now() });
-  return { status: 200, message: 'Kode terkirim', data: { phone: maskPhone(phone) } };
+  return null;
 }
 
-async function verifyOtp(db, uid, user, code) {
-  const rec = (await db.ref(`joinOtp/${uid}`).once('value')).val();
-  if (!rec || !rec.h) return { status: 400, message: 'Minta kode dulu' };
-  if (Date.now() > (rec.exp || 0)) { await db.ref(`joinOtp/${uid}`).remove(); return { status: 400, message: 'Kode kedaluwarsa' }; }
-  if ((rec.tries || 0) >= OTP_MAX_TRIES) { await db.ref(`joinOtp/${uid}`).remove(); return { status: 429, message: 'Terlalu banyak percobaan, minta kode baru' }; }
-  const given = String(code || '').replace(/\D/g, '');
-  const a = Buffer.from(hashCode(uid, given)), b = Buffer.from(rec.h);
-  if (given.length !== 6 || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    await db.ref(`joinOtp/${uid}/tries`).set((rec.tries || 0) + 1);
-    return { status: 400, message: 'Kode salah' };
+async function startClaim(db, uid, user) {
+  const blocked = changeBlock(user);
+  if (blocked) return blocked;
+  const botNumber = await readBotNumber(db);
+  if (!botNumber) return { status: 503, message: 'Nomor bot belum diatur' };
+  let code = (await db.ref(`joinClaimUid/${uid}`).once('value')).val();
+  const cur = code ? (await db.ref(`joinClaim/${code}`).once('value')).val() : null;
+  if (!cur || cur.uid !== uid || Date.now() > (cur.exp || 0) - 60000) {
+    if (code) { try { await db.ref(`joinClaim/${code}`).remove(); } catch (e) { /* abaikan */ } }
+    code = randCode();
+    await db.ref(`joinClaim/${code}`).set({ uid, exp: Date.now() + CLAIM_TTL_MS });
+    await db.ref(`joinClaimUid/${uid}`).set(code);
   }
-  const phone = rec.phone;
-  // klaim nomor (satu nomor satu akun)
-  let claimed = false;
-  await db.ref(`joinPhones/${phone}`).transaction((cur) => { if (cur && cur !== uid) return undefined; claimed = true; return uid; });
-  if (!claimed) return { status: 409, message: 'Nomor ini sudah dipakai akun lain' };
+  return { status: 200, message: 'OK', data: { code, botNumber, link: `https://wa.me/${botNumber}?text=${encodeURIComponent(code)}` } };
+}
+
+// Dipanggil bot setelah user mengirim kode. number = nomor pengirim (dibaca bot dari WhatsApp).
+async function claimByBot(db, rawCode, rawNumber) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  const phone = normalizeNumber(rawNumber);
+  if (!CODE_RE.test(code)) return { status: 400, message: 'Kode salah' };
+  if (!phone) return { status: 400, message: 'Nomor WhatsApp tidak valid' };
+  const rec = (await db.ref(`joinClaim/${code}`).once('value')).val();
+  if (!rec || !rec.uid) return { status: 400, message: 'Kode salah' };
+  if (Date.now() > (rec.exp || 0)) { await db.ref(`joinClaim/${code}`).remove(); return { status: 400, message: 'Kode kedaluwarsa' }; }
+  const uid = rec.uid;
+  const user = (await db.ref(`users/${uid}`).once('value')).val() || {};
+  if (user.joinPhone === phone) { await db.ref(`joinClaim/${code}`).remove(); return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone) } }; }
+  const blocked = changeBlock(user);
+  if (blocked) return blocked;
+  const tx = await db.ref(`joinPhones/${phone}`).transaction((cur) => (cur && cur !== uid ? undefined : uid));
+  if (!tx || !tx.committed) return { status: 409, message: 'Nomor ini sudah dipakai akun lain' };
   if (user.joinPhone && user.joinPhone !== phone) { try { await db.ref(`joinPhones/${user.joinPhone}`).remove(); } catch (e) { /* abaikan */ } }
   await db.ref(`users/${uid}`).update({ joinPhone: phone, joinPhoneAt: Date.now(), joinCheck: null });
-  await db.ref(`joinOtp/${uid}`).remove();
+  await db.ref(`joinClaim/${code}`).remove();
+  try { await db.ref(`joinClaimUid/${uid}`).remove(); } catch (e) { /* abaikan */ }
   return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone) } };
 }
 
@@ -172,4 +178,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startOtp, verifyOtp, requireJoin, maskPhone, svc, configured, GROUP_RE, CHAN_RE };
+module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, readBotNumber, writeBotNumber, CODE_RE, requireJoin, maskPhone, svc, configured, GROUP_RE, CHAN_RE };

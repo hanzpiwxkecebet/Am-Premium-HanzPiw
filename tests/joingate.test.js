@@ -62,35 +62,41 @@ test('evaluate: bot mati = terkunci dengan error', async () => {
   assert.equal(r.ok, false); assert.ok(r.error);
 });
 
-test('OTP: kirim, salah, benar, nomor unik, batas ganti 30 hari', async () => {
+test('klaim terbalik: kode, bot klaim, nomor unik, batas ganti 30 hari', async () => {
   seed(items3(), { u1: {}, u2: {} });
-  let r = await jg.startOtp(state.db, 'u1', {}, '08123456789012');
-  assert.equal(r.status, 200); assert.equal(otpSent.length, 1);
-  const code = otpSent[0].code;
-  r = await jg.verifyOtp(state.db, 'u1', {}, code === '123456' ? '654321' : '123456');
-  assert.equal(r.status, 400); assert.equal(r.message, 'Kode salah');
-  r = await jg.verifyOtp(state.db, 'u1', {}, code);
+  let r = await jg.startClaim(state.db, 'u1', {});
+  assert.equal(r.status, 503, 'nomor bot belum diatur');
+  await jg.writeBotNumber(state.db, '0812-1111-2222');
+  r = await jg.startClaim(state.db, 'u1', {});
+  assert.equal(r.status, 200); assert.match(r.data.code, jg.CODE_RE);
+  assert.match(r.data.link, /wa\.me\/62812111122\d*\?text=JOIN-/);
+  const code = r.data.code;
+  assert.equal((await jg.startClaim(state.db, 'u1', {})).data.code, code, 'kode dipakai ulang');
+  assert.equal((await jg.claimByBot(state.db, 'JOIN-XXXXXX', '6281234567890')).message, 'Kode salah');
+  assert.equal((await jg.claimByBot(state.db, code, 'abc')).status, 400);
+  r = await jg.claimByBot(state.db, code.toLowerCase(), '+62 812-3456-7890');
   assert.equal(r.status, 200);
   const u1 = (await state.db.ref('users/u1').once('value')).val();
-  assert.equal(u1.joinPhone, otpSent[0].to);
-  // akun lain tidak boleh pakai nomor sama
-  r = await jg.startOtp(state.db, 'u2', {}, '08123456789012');
+  assert.equal(u1.joinPhone, '6281234567890');
+  assert.equal((await jg.claimByBot(state.db, code, '6281234567890')).message, 'Kode salah', 'kode sekali pakai');
+  // akun lain tidak boleh klaim nomor sama
+  await jg.startClaim(state.db, 'u2', {});
+  const c2 = (await state.db.ref('joinClaimUid/u2').once('value')).val();
+  r = await jg.claimByBot(state.db, c2, '6281234567890');
   assert.equal(r.status, 409);
   // ganti nomor < 30 hari ditolak
-  r = await jg.startOtp(state.db, 'u1', u1, '08555555555555');
+  r = await jg.startClaim(state.db, 'u1', u1);
   assert.equal(r.status, 429); assert.match(r.message, /hari/);
 });
 
-test('OTP: nomor tidak terdaftar & kode kedaluwarsa', async () => {
+test('klaim: kode kedaluwarsa; simpan item tidak menghapus nomor bot', async () => {
   seed(items3(), { u1: {} });
-  otpResp = { ok: false, error: 'x', notFound: true };
-  let r = await jg.startOtp(state.db, 'u1', {}, '08123456789012');
-  assert.equal(r.message, 'Nomor tidak terdaftar di WhatsApp');
-  otpResp = { ok: true };
-  await jg.startOtp(state.db, 'u1', {}, '08123456789012');
-  await state.db.ref('joinOtp/u1/exp').set(Date.now() - 1);
-  r = await jg.verifyOtp(state.db, 'u1', {}, otpSent[0].code);
-  assert.equal(r.message, 'Kode kedaluwarsa');
+  await jg.writeBotNumber(state.db, '628121111222');
+  const c = (await jg.startClaim(state.db, 'u1', {})).data.code;
+  await state.db.ref(`joinClaim/${c}/exp`).set(Date.now() - 1);
+  assert.equal((await jg.claimByBot(state.db, c, '6281234567890')).message, 'Kode kedaluwarsa');
+  await jg.writeItems(state.db, items3());
+  assert.equal(await jg.readBotNumber(state.db), '628121111222');
 });
 
 test('requireJoin: 403 JOIN_REQUIRED bila belum, lolos bila owner / sudah join', async () => {

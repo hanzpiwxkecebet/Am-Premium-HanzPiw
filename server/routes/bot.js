@@ -12,6 +12,7 @@ router.post('/ai', c.askWa);
 router.get('/top-admins', c.topAdmins);
 router.get('/rating', c.rating);
 router.get('/stok', c.stok);
+router.post('/join-claim', c.joinClaim);
 router.put('/wa-admins', c.putWaAdmins);
 router.get('/user/:username', c.userInfo);
 router.get('/audio/playlists', c.audioPlaylists);

@@ -113,8 +113,11 @@
         <div class="jg-title gradient-text">Wajib Join</div>
         <div class="jg-list" id="jg-list"></div>
         <div id="jg-phone-step">
-          <div class="jg-row"><input class="form-input" id="jg-phone" type="tel" inputmode="numeric" maxlength="20" placeholder="Nomor WhatsApp" autocomplete="tel"><button class="btn btn-secondary" id="jg-send" type="button">Kirim Kode</button></div>
-          <div class="jg-row" id="jg-code-row" hidden><input class="form-input" id="jg-code" type="text" inputmode="numeric" maxlength="6" placeholder="Kode" autocomplete="one-time-code"><button class="btn btn-primary" id="jg-verify" type="button">Verifikasi</button></div>
+          <button class="btn btn-primary btn-full" id="jg-send" type="button">Dapatkan Kode</button>
+          <div id="jg-code-row" hidden style="text-align:center">
+            <div id="jg-code-show" class="jg-phone" style="font-size:1.5rem;font-weight:900;letter-spacing:.08em;margin:6px 0 12px"></div>
+            <a class="btn btn-primary btn-full" id="jg-wa" href="#" target="_blank" rel="noopener">Kirim ke WhatsApp</a>
+          </div>
         </div>
         <div id="jg-check-step" hidden>
           <div class="jg-phone" id="jg-phone-show"></div>
@@ -733,17 +736,21 @@
   function load(force) {
     return api('GET', '/api/generator/join' + (force ? '?force=1' : '')).then(function (r) { render(r.data); return r.data; }).catch(function () {});
   }
+  var poll = null;
+  function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+  function startPoll() {
+    stopPoll(); var n = 0;
+    poll = setInterval(function () {
+      if (++n > 120 || !document.body.classList.contains('join-gated')) return stopPoll();
+      api('GET', '/api/generator/join').then(function (r) { if (r.data && r.data.phase !== 'phone') { stopPoll(); render(r.data); } }).catch(function () {});
+    }, 5000);
+  }
   $('jg-send').addEventListener('click', function () {
-    if (busy) return; var ph = $('jg-phone').value.trim(); if (!ph) return;
-    busy = true; err('');
-    api('POST', '/api/generator/join/otp', { phone: ph }).then(function () { $('jg-code-row').hidden = false; $('jg-code').focus(); })
-      .catch(function (e) { err(e && e.message); }).then(function () { busy = false; });
-  });
-  $('jg-verify').addEventListener('click', function () {
-    if (busy) return; var c = $('jg-code').value.trim(); if (!c) return;
-    busy = true; err('');
-    api('POST', '/api/generator/join/verify', { code: c }).then(function () { $('jg-code').value = ''; $('jg-code-row').hidden = true; return load(true); })
-      .catch(function (e) { err(e && e.message); }).then(function () { busy = false; });
+    if (busy) return; busy = true; err('');
+    api('POST', '/api/generator/join/claim').then(function (r) {
+      $('jg-code-show').textContent = r.data.code; $('jg-wa').href = r.data.link;
+      $('jg-code-row').hidden = false; $('jg-send').hidden = true; startPoll();
+    }).catch(function (e) { err(e && e.message); }).then(function () { busy = false; });
   });
   $('jg-check').addEventListener('click', function () {
     if (busy) return; busy = true; err(''); var b = $('jg-check'); b.disabled = true;

@@ -33,12 +33,10 @@ const inboxPerUser = dbRateLimit({ name: 'gen-inbox', windowMs: 60 * 1000, max: 
 
 const joinStatusLim = dbRateLimit({ name: 'join-status', windowMs: 60 * 1000, max: 20, key: (req) => req.user.uid, message: 'Too many requests. Try again later.' });
 const joinCheckLim = dbRateLimit({ name: 'join-check', windowMs: 60 * 1000, max: 8, key: (req) => req.user.uid, message: 'Too many requests. Try again later.' });
-const joinOtpLim = dbRateLimit({ name: 'join-otp', windowMs: 10 * 60 * 1000, max: 4, key: (req) => req.user.uid, message: 'Too many code requests. Try again later.' });
-const joinVerifyLim = dbRateLimit({ name: 'join-verify', windowMs: 10 * 60 * 1000, max: 10, key: (req) => req.user.uid, message: 'Too many attempts. Try again later.' });
+const joinClaimLim = dbRateLimit({ name: 'join-claim', windowMs: 10 * 60 * 1000, max: 20, key: (req) => req.user.uid, message: 'Too many requests. Try again later.' });
 router.get('/join', verifyToken, joinStatusLim, joinCtl.status);
 router.post('/join/check', verifyToken, joinCheckLim, joinCtl.check);
-router.post('/join/otp', verifyToken, joinOtpLim, joinCtl.otp);
-router.post('/join/verify', verifyToken, joinVerifyLim, joinCtl.verify);
+router.post('/join/claim', verifyToken, joinClaimLim, joinCtl.claim);
 router.post('/send', verifyToken, checkLock, joinGate.requireJoin, generatorLimiter, sendPerUser, checkMaintenance, sendVerify);
 const rating = require('../controllers/ratingController');
 router.get('/rating/pending', verifyToken, rating.pending);
