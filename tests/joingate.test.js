@@ -69,10 +69,10 @@ test('klaim terbalik: kode, bot klaim, nomor unik, batas ganti 30 hari', async (
   await jg.writeBotNumber(state.db, '0812-1111-2222');
   r = await jg.startClaim(state.db, 'u1', {});
   assert.equal(r.status, 200); assert.match(r.data.code, jg.CODE_RE);
-  assert.match(r.data.link, /wa\.me\/62812111122\d*\?text=JOIN-/);
+  assert.match(r.data.link, /wa\.me\/62812111122\d*\?text=HANZ-/);
   const code = r.data.code;
   assert.equal((await jg.startClaim(state.db, 'u1', {})).data.code, code, 'kode dipakai ulang');
-  assert.equal((await jg.claimByBot(state.db, 'JOIN-XXXXXX', '6281234567890')).message, 'Kode salah');
+  assert.equal((await jg.claimByBot(state.db, 'HANZ-XXXXX', '6281234567890')).message, 'Kode salah');
   assert.equal((await jg.claimByBot(state.db, code, 'abc')).status, 400);
   r = await jg.claimByBot(state.db, code.toLowerCase(), '+62 812-3456-7890');
   assert.equal(r.status, 200);
@@ -87,6 +87,15 @@ test('klaim terbalik: kode, bot klaim, nomor unik, batas ganti 30 hari', async (
   // ganti nomor < 30 hari ditolak
   r = await jg.startClaim(state.db, 'u1', u1);
   assert.equal(r.status, 429); assert.match(r.message, /hari/);
+});
+
+test('klaim: nomor luar negeri didukung & format kode HANZ-XXXXX', async () => {
+  seed(items3(), { u9: {} });
+  await jg.writeBotNumber(state.db, '628121111222');
+  const c = (await jg.startClaim(state.db, 'u9', {})).data.code;
+  assert.match(c, /^HANZ-[A-Z0-9]{5}$/);
+  assert.equal((await jg.claimByBot(state.db, c, '60123456789')).status, 200);
+  assert.equal((await state.db.ref('users/u9').once('value')).val().joinPhone, '60123456789');
 });
 
 test('klaim: kode kedaluwarsa; simpan item tidak menghapus nomor bot', async () => {

@@ -49,10 +49,10 @@ async function readItems(db) {
 }
 async function writeItems(db, items) { await db.ref('system/joinGate/items').set(items); }
 async function readBotNumber(db) {
-  try { const v = (await (db || getDb()).ref('system/joinGate/botNumber').once('value')).val(); return normalizeNumber(v) || normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; } catch (e) { return normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; }
+  try { const v = (await (db || getDb()).ref('system/joinGate/botNumber').once('value')).val(); return normalizeNumber(v) || intlNumber(v) || normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; } catch (e) { return normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; }
 }
 async function writeBotNumber(db, raw) {
-  const n = String(raw || '').trim() ? normalizeNumber(raw) : '';
+  const n = String(raw || '').trim() ? (normalizeNumber(raw) || intlNumber(raw)) : '';
   if (String(raw || '').trim() && !n) throw Object.assign(new Error('Nomor bot tidak valid'), { status: 400 });
   await db.ref('system/joinGate/botNumber').set(n || null);
   return n || null;
@@ -110,8 +110,10 @@ async function evaluate(db, uid, user, { force = false } = {}) {
 
 // ── nomor: verifikasi terbalik (user mengirim kode ke bot) ──
 const CLAIM_TTL_MS = 10 * 60 * 1000;
-const CODE_RE = /^JOIN-[A-Z0-9]{6}$/;
-const randCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += A[crypto.randomInt(0, A.length)]; return 'JOIN-' + c; };
+const CODE_RE = /^(HANZ-[A-Z0-9]{5}|JOIN-[A-Z0-9]{6})$/;   // JOIN- = kode lama yang masih beredar
+// Nomor internasional dari bot (sudah baku, tanpa 0 di depan): 8-15 digit. Ketikan manual (owner) 08xx tetap diubah ke 62.
+const intlNumber = (raw) => { const d = String(raw == null ? '' : raw).replace(/\D/g, ''); return /^[1-9]\d{7,14}$/.test(d) ? d : null; };
+const randCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[crypto.randomInt(0, A.length)]; return 'HANZ-' + c; };
 
 function changeBlock(user) {
   if (user.joinPhone && user.joinPhoneAt && Date.now() - user.joinPhoneAt < PHONE_CHANGE_MS) {
@@ -140,7 +142,7 @@ async function startClaim(db, uid, user) {
 // Dipanggil bot setelah user mengirim kode. number = nomor pengirim (dibaca bot dari WhatsApp).
 async function claimByBot(db, rawCode, rawNumber) {
   const code = String(rawCode || '').trim().toUpperCase();
-  const phone = normalizeNumber(rawNumber);
+  const phone = intlNumber(rawNumber);
   if (!CODE_RE.test(code)) return { status: 400, message: 'Kode salah' };
   if (!phone) return { status: 400, message: 'Nomor WhatsApp tidak valid' };
   const rec = (await db.ref(`joinClaim/${code}`).once('value')).val();
