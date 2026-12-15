@@ -459,6 +459,7 @@
         return;
       }
       if (!user) { window.location.href = '/login'; return; }
+      if (window.__jgStart) window.__jgStart();
       renderProgressSteps();
       document.getElementById('rate-send').addEventListener('click', submitRating);
       AMApp.apiCall('GET', '/api/generator/rating/pending').then((r) => { if (r.data && r.data.pending) showRatingModal(); }).catch(() => {});
@@ -756,8 +757,7 @@
     var orig = AMApp.apiCall; AMApp.__jg = 1;
     AMApp.apiCall = function () { return orig.apply(this, arguments).catch(function (e) { if (e && e.code === 'JOIN_REQUIRED') load(true); throw e; }); };
   }
-  var start = function () { if (window.AMApp && AMApp.apiCall) { hook(); load(true); } else setTimeout(start, 200); };
-  start();
+  window.__jgStart = function () { hook(); load(true).then(function (d) { if (!d) setTimeout(function () { load(true); }, 2500); }); };
 })();
 </script>
 </body>
