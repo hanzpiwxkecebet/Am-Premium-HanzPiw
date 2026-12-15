@@ -60,6 +60,28 @@
     .email-select-item.in-use, .email-select-item.in-use:hover { opacity: 0.6; cursor: not-allowed; border-color: var(--border-glass); background: var(--bg-glass); }
     body.gen-locked .page-content > *:not(#gen-lock) { display: none !important; }
     /* Lock create: layar penuh bergaya maintenance */
+
+    /* Wajib join */
+    body.join-gated .page-content > *:not(#join-gate) { display: none !important; }
+    #join-gate { display: none; position: fixed; inset: 0; z-index: 2100; overflow-y: auto; background: var(--bg-primary); padding: 22px 16px 40px; }
+    body.join-gated #join-gate { display: block; }
+    body.join-gated #bottom-nav { display: none; }
+    .jg-box { max-width: 460px; margin: 0 auto; }
+    .jg-title { font-size: 1.4rem; font-weight: 900; text-align: center; margin: 6px 0 18px; }
+    .jg-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .jg-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--bg-glass); border: 1px solid var(--border-glass); }
+    .jg-ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: var(--bg-glass-hover, rgba(255,255,255,.08)); font-size: .95rem; }
+    .jg-info { flex: 1; min-width: 0; }
+    .jg-name { font-weight: 700; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .jg-tag { font-size: .7rem; color: var(--text-muted); }
+    .jg-tag.req { color: #ff9f43; }
+    .jg-state { font-size: .8rem; font-weight: 700; flex: none; }
+    .jg-state.ok { color: #3ecf8e; } .jg-state.no { color: #ff6b81; } .jg-state.na { color: var(--text-muted); }
+    .jg-join { flex: none; padding: 8px 14px; font-size: .8rem; }
+    .jg-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .jg-row .form-input { flex: 1; min-width: 0; }
+    .jg-err { color: #ff6b81; font-size: .82rem; min-height: 1.2em; margin: 4px 0 10px; text-align: center; }
+    .jg-phone { text-align: center; font-family: var(--font-mono); font-size: .85rem; color: var(--text-secondary); margin-bottom: 10px; }
     #gen-lock { display: none; position: fixed; inset: 0; z-index: 2000; align-items: center; justify-content: center; background: var(--bg-primary, #0a0a0c); overflow-y: auto; }
     body.gen-locked #gen-lock { display: flex; }
     body.gen-locked #particles-canvas { z-index: 2001; pointer-events: none; }
@@ -86,6 +108,22 @@
   <div id="toast-container"></div>
 
   <div class="page-content">
+    <div id="join-gate" role="dialog">
+      <div class="jg-box">
+        <div class="jg-title gradient-text">Wajib Join</div>
+        <div class="jg-list" id="jg-list"></div>
+        <div id="jg-phone-step">
+          <div class="jg-row"><input class="form-input" id="jg-phone" type="tel" inputmode="numeric" maxlength="20" placeholder="Nomor WhatsApp" autocomplete="tel"><button class="btn btn-secondary" id="jg-send" type="button">Kirim Kode</button></div>
+          <div class="jg-row" id="jg-code-row" hidden><input class="form-input" id="jg-code" type="text" inputmode="numeric" maxlength="6" placeholder="Kode" autocomplete="one-time-code"><button class="btn btn-primary" id="jg-verify" type="button">Verifikasi</button></div>
+        </div>
+        <div id="jg-check-step" hidden>
+          <div class="jg-phone" id="jg-phone-show"></div>
+          <button class="btn btn-primary btn-full" id="jg-check" type="button"><span class="btn-text"><i class="ic ic-refresh"></i> Cek</span></button>
+        </div>
+        <div class="jg-err" id="jg-err"></div>
+        <div style="text-align:center"><a class="btn btn-secondary" href="/dashboard">Home</a></div>
+      </div>
+    </div>
     <div id="gen-lock" role="alert">
       <div class="gl-box">
         <div class="gl-logo"><div class="gl-ring"></div><div class="gl-inner"><i class="ic ic-lock"></i></div></div>
@@ -661,5 +699,66 @@
     });
   </script>
   <script src="/assets/js/backsound.js?v=10"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var busy = false;
+  function err(m) { $('jg-err').textContent = m || ''; }
+  function api(method, path, body) { return AMApp.apiCall(method, path, body); }
+  function render(st) {
+    var gated = !!(st && st.enabled && !st.ok);
+    document.body.classList.toggle('join-gated', gated);
+    if (!gated) return;
+    var list = $('jg-list'); list.textContent = '';
+    (st.items || []).forEach(function (it) {
+      var row = document.createElement('div'); row.className = 'jg-item';
+      var ic = document.createElement('div'); ic.className = 'jg-ic'; ic.textContent = it.type === 'channel' ? '📢' : '👥';
+      var info = document.createElement('div'); info.className = 'jg-info';
+      var nm = document.createElement('div'); nm.className = 'jg-name'; nm.textContent = it.name;
+      var tg = document.createElement('div'); tg.className = 'jg-tag' + (it.required ? ' req' : '');
+      tg.textContent = it.type === 'channel' ? 'Lebih baik join' : it.required ? 'Wajib' : 'Opsional';
+      info.appendChild(nm); info.appendChild(tg);
+      var stt = document.createElement('div'); stt.className = 'jg-state ' + (it.member === true ? 'ok' : it.member === false ? 'no' : 'na');
+      stt.textContent = it.member === true ? '✓' : it.member === false ? '✗' : '';
+      var a = document.createElement('a'); a.className = 'btn btn-secondary jg-join'; a.href = it.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Join';
+      row.appendChild(ic); row.appendChild(info); row.appendChild(stt); row.appendChild(a); list.appendChild(row);
+    });
+    var hasPhone = st.phase !== 'phone';
+    $('jg-phone-step').hidden = hasPhone;
+    $('jg-check-step').hidden = !hasPhone;
+    if (hasPhone) $('jg-phone-show').textContent = st.phone || '';
+    err(st.error ? 'Pengecekan sedang bermasalah, coba lagi' : '');
+  }
+  function load(force) {
+    return api('GET', '/api/generator/join' + (force ? '?force=1' : '')).then(function (r) { render(r.data); return r.data; }).catch(function () {});
+  }
+  $('jg-send').addEventListener('click', function () {
+    if (busy) return; var ph = $('jg-phone').value.trim(); if (!ph) return;
+    busy = true; err('');
+    api('POST', '/api/generator/join/otp', { phone: ph }).then(function () { $('jg-code-row').hidden = false; $('jg-code').focus(); })
+      .catch(function (e) { err(e && e.message); }).then(function () { busy = false; });
+  });
+  $('jg-verify').addEventListener('click', function () {
+    if (busy) return; var c = $('jg-code').value.trim(); if (!c) return;
+    busy = true; err('');
+    api('POST', '/api/generator/join/verify', { code: c }).then(function () { $('jg-code').value = ''; $('jg-code-row').hidden = true; return load(true); })
+      .catch(function (e) { err(e && e.message); }).then(function () { busy = false; });
+  });
+  $('jg-check').addEventListener('click', function () {
+    if (busy) return; busy = true; err(''); var b = $('jg-check'); b.disabled = true;
+    api('POST', '/api/generator/join/check').then(function (r) {
+      render(r.data);
+      if (r.data && !r.data.ok && !r.data.error) err('Belum join semua grup wajib');
+    }).catch(function (e) { err(e && e.message); }).then(function () { busy = false; b.disabled = false; });
+  });
+  function hook() {
+    if (!window.AMApp || !AMApp.apiCall || AMApp.__jg) return;
+    var orig = AMApp.apiCall; AMApp.__jg = 1;
+    AMApp.apiCall = function () { return orig.apply(this, arguments).catch(function (e) { if (e && e.code === 'JOIN_REQUIRED') load(true); throw e; }); };
+  }
+  var start = function () { if (window.AMApp && AMApp.apiCall) { hook(); load(true); } else setTimeout(start, 200); };
+  start();
+})();
+</script>
 </body>
 </html>

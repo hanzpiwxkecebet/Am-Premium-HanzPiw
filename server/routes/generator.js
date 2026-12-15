@@ -10,6 +10,8 @@ const { getDb } = require('../config/firebase');
 const { checkLock } = require('../middleware/genLock');
 const { checkLimit } = require('../services/limitService');
 const { checkApiStatus } = require('../services/apiService');
+const joinGate = require('../services/joinGateService');
+const joinCtl = require('../controllers/joinGateController');
 
 // Maintenance check middleware
 let maintenanceCache = { v: false, t: 0 };
@@ -29,11 +31,19 @@ const sendPerUser = dbRateLimit({ name: 'gen-send', windowMs: 60 * 1000, max: 5,
 const verifyPerUser = dbRateLimit({ name: 'gen-verify', windowMs: 60 * 1000, max: 10, key: (req) => req.user.uid, message: 'Terlalu banyak percobaan verifikasi. Tunggu sebentar.' });
 const inboxPerUser = dbRateLimit({ name: 'gen-inbox', windowMs: 60 * 1000, max: 30, key: (req) => req.user.uid, message: 'Terlalu sering cek inbox. Tunggu sebentar.' });
 
-router.post('/send', verifyToken, checkLock, generatorLimiter, sendPerUser, checkMaintenance, sendVerify);
+const joinStatusLim = dbRateLimit({ name: 'join-status', windowMs: 60 * 1000, max: 20, key: (req) => req.user.uid, message: 'Too many requests. Try again later.' });
+const joinCheckLim = dbRateLimit({ name: 'join-check', windowMs: 60 * 1000, max: 8, key: (req) => req.user.uid, message: 'Too many requests. Try again later.' });
+const joinOtpLim = dbRateLimit({ name: 'join-otp', windowMs: 10 * 60 * 1000, max: 4, key: (req) => req.user.uid, message: 'Too many code requests. Try again later.' });
+const joinVerifyLim = dbRateLimit({ name: 'join-verify', windowMs: 10 * 60 * 1000, max: 10, key: (req) => req.user.uid, message: 'Too many attempts. Try again later.' });
+router.get('/join', verifyToken, joinStatusLim, joinCtl.status);
+router.post('/join/check', verifyToken, joinCheckLim, joinCtl.check);
+router.post('/join/otp', verifyToken, joinOtpLim, joinCtl.otp);
+router.post('/join/verify', verifyToken, joinVerifyLim, joinCtl.verify);
+router.post('/send', verifyToken, checkLock, joinGate.requireJoin, generatorLimiter, sendPerUser, checkMaintenance, sendVerify);
 const rating = require('../controllers/ratingController');
 router.get('/rating/pending', verifyToken, rating.pending);
 router.post('/rating', verifyToken, rating.submit);
-router.post('/verify', verifyToken, checkLock, verifyPerUser, checkMaintenance, submitVerify);
+router.post('/verify', verifyToken, checkLock, joinGate.requireJoin, verifyPerUser, checkMaintenance, submitVerify);
 
 // Email otomatis (generator.email): buat alamat baru & cek isi inbox. Klien memanggil /inbox berulang (polling).
 router.post('/auto-email', verifyToken, checkLock, checkMaintenance, async (req, res) => {

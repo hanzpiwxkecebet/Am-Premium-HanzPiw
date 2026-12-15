@@ -444,6 +444,12 @@
     </div>
 
     <div class="tab-panel" id="tab-system">
+      <div class="glass-card" id="joingate-card">
+        <div class="section-title" style="margin-top:0">Wajib Join</div>
+        <div id="jg-rows" style="display:flex;flex-direction:column;gap:10px"></div>
+        <button class="btn btn-secondary btn-full" id="jg-add" type="button" style="margin-top:10px">+ Tambah</button>
+        <button class="btn btn-primary btn-full" id="jg-save" type="button" style="margin-top:10px">Simpan</button>
+      </div>
       <div class="glass-card" id="glasscolor-card">
         <div class="section-title" style="margin-top:0">Warna Liquid Glass</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -1484,6 +1490,44 @@
       } catch (e) { Toast.error(e.message || 'Gagal menyimpan'); }
     });
     document.querySelectorAll('.owner-tab[data-tab="system"]').forEach((b) => b.addEventListener('click', loadRoleColorsCard));
+
+    // ── Wajib Join ──
+    let jgItems = [], jgMax = 10;
+    function jgPaint() {
+      const box = document.getElementById('jg-rows'); box.textContent = '';
+      jgItems.forEach((it, i) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--border-glass)';
+        const mk = (ph, key, w) => { const inp = document.createElement('input'); inp.className = 'form-input'; inp.placeholder = ph; inp.value = it[key] || ''; inp.maxLength = key === 'name' ? 60 : 200; inp.addEventListener('input', () => { it[key] = inp.value; }); return inp; };
+        row.appendChild(mk('Nama', 'name'));
+        row.appendChild(mk('Link (https://chat.whatsapp.com/… / https://whatsapp.com/channel/…)', 'link'));
+        const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:10px;align-items:center';
+        const sel = document.createElement('select'); sel.className = 'form-input'; sel.style.flex = '1';
+        [['group', 'Grup'], ['channel', 'Channel']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; if (it.type === v) o.selected = true; sel.appendChild(o); });
+        const lab = document.createElement('label'); lab.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:.85rem';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.type !== 'channel' && it.required !== false;
+        cb.addEventListener('change', () => { it.required = cb.checked; });
+        lab.appendChild(cb); lab.appendChild(document.createTextNode('Wajib'));
+        sel.addEventListener('change', () => { it.type = sel.value; if (sel.value === 'channel') { it.required = false; cb.checked = false; } lab.style.display = sel.value === 'channel' ? 'none' : 'flex'; });
+        lab.style.display = it.type === 'channel' ? 'none' : 'flex';
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-secondary'; del.textContent = 'Hapus';
+        del.addEventListener('click', () => { jgItems.splice(i, 1); jgPaint(); });
+        bar.append(sel, lab, del); row.appendChild(bar); box.appendChild(row);
+      });
+      document.getElementById('jg-add').style.display = jgItems.length >= jgMax ? 'none' : '';
+    }
+    async function loadJoinGate() {
+      try { const d = (await AMApp.apiCall('GET', '/api/admin/join-gate')).data; jgItems = d.items || []; jgMax = d.max || 10; } catch (e) { /* kosong */ }
+      jgPaint();
+    }
+    document.getElementById('jg-add').addEventListener('click', () => { if (jgItems.length < jgMax) { jgItems.push({ name: '', link: '', type: 'group', required: true }); jgPaint(); } });
+    document.getElementById('jg-save').addEventListener('click', async () => {
+      try {
+        const d = (await AMApp.apiCall('PUT', '/api/admin/join-gate', { items: jgItems })).data;
+        jgItems = d.items || []; jgPaint(); Toast.success('Saved');
+      } catch (e) { Toast.error(e.message || 'Failed to save'); }
+    });
+    document.querySelectorAll('.owner-tab[data-tab="system"]').forEach((b) => b.addEventListener('click', loadJoinGate));
 
     // ── Warna Liquid Glass (khusus owner) ──
     let gcVal = '';

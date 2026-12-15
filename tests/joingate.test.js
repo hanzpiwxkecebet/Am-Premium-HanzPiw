@@ -1,0 +1,114 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { FakeDb, install, mockRes } = require('./helpers');
+
+const state = install({});
+const jg = require('../server/services/joinGateService');
+
+const G1 = 'https://chat.whatsapp.com/ABCdef123456';
+const G2 = 'https://chat.whatsapp.com/ZZZyyy987654';
+const C1 = 'https://whatsapp.com/channel/0029VaXYZ';
+let botResp; let otpResp; let otpSent;
+const orig = { c: jg.svc.checkViaBot, o: jg.svc.sendOtpMessage };
+const seed = (items, users) => {
+  state.db = new FakeDb({ system: { joinGate: { items } }, users: users || {} });
+  botResp = { ok: true, results: {}, resolved: {} }; otpResp = { ok: true }; otpSent = [];
+  jg.svc.checkViaBot = async () => botResp;
+  jg.svc.sendOtpMessage = async (to, code) => { otpSent.push({ to, code }); return otpResp; };
+};
+const items3 = () => jg.cleanItems([
+  { name: 'Grup A', link: G1, type: 'group', required: true },
+  { name: 'Grup B', link: G2, type: 'group', required: true },
+  { name: 'Channel', link: C1, type: 'channel', required: true },
+], []);
+
+test('cleanItems: validasi link, maks 10, channel selalu opsional', () => {
+  const r = items3();
+  assert.equal(r.length, 3);
+  assert.equal(r[2].required, false);
+  assert.equal(r[2].type, 'channel');
+  assert.throws(() => jg.cleanItems([{ name: 'x', link: 'https://evil.com/a', type: 'group' }], []));
+  const many = Array.from({ length: 11 }, (_, i) => ({ name: 'g' + i, link: 'https://chat.whatsapp.com/CODE' + String(i).padStart(8, 'a'), type: 'group', required: true }));
+  assert.equal(jg.cleanItems(many, []).length, 10, 'dipotong maks 10');
+  assert.equal(jg.cleanItems(many.slice(0, 10), []).length, 10);
+});
+
+test('evaluate: tanpa item = nonaktif; owner bebas; tanpa nomor = phase phone', async () => {
+  seed([]);
+  assert.equal((await jg.evaluate(state.db, 'u1', {})).enabled, false);
+  seed(items3());
+  assert.equal((await jg.evaluate(state.db, 'o', { role: 'owner' })).ok, true);
+  const r = await jg.evaluate(state.db, 'u1', { role: 'user' });
+  assert.equal(r.ok, false); assert.equal(r.phase, 'phone');
+});
+
+test('evaluate: grup wajib belum join = terkunci; null dilewati; channel opsional', async () => {
+  const its = items3(); seed(its, { u1: {} });
+  const user = { role: 'user', joinPhone: '6281234567890' };
+  botResp = { ok: true, results: { [its[0].id]: true, [its[1].id]: false, [its[2].id]: false }, resolved: {} };
+  let r = await jg.evaluate(state.db, 'u1', user, { force: true });
+  assert.equal(r.ok, false);
+  assert.equal(r.items[2].member, null);
+  botResp = { ok: true, results: { [its[0].id]: true, [its[1].id]: null }, resolved: {} };
+  r = await jg.evaluate(state.db, 'u1', user, { force: true });
+  assert.equal(r.ok, true, 'grup tak terbaca dilewati');
+  assert.equal(r.items[1].member, null);
+});
+
+test('evaluate: bot mati = terkunci dengan error', async () => {
+  const its = items3(); seed(its, { u1: {} });
+  botResp = { ok: false, error: 'Bot tidak bisa dihubungi' };
+  const r = await jg.evaluate(state.db, 'u1', { role: 'user', joinPhone: '6281234567890' }, { force: true });
+  assert.equal(r.ok, false); assert.ok(r.error);
+});
+
+test('OTP: kirim, salah, benar, nomor unik, batas ganti 30 hari', async () => {
+  seed(items3(), { u1: {}, u2: {} });
+  let r = await jg.startOtp(state.db, 'u1', {}, '08123456789012');
+  assert.equal(r.status, 200); assert.equal(otpSent.length, 1);
+  const code = otpSent[0].code;
+  r = await jg.verifyOtp(state.db, 'u1', {}, code === '123456' ? '654321' : '123456');
+  assert.equal(r.status, 400); assert.equal(r.message, 'Kode salah');
+  r = await jg.verifyOtp(state.db, 'u1', {}, code);
+  assert.equal(r.status, 200);
+  const u1 = (await state.db.ref('users/u1').once('value')).val();
+  assert.equal(u1.joinPhone, otpSent[0].to);
+  // akun lain tidak boleh pakai nomor sama
+  r = await jg.startOtp(state.db, 'u2', {}, '08123456789012');
+  assert.equal(r.status, 409);
+  // ganti nomor < 30 hari ditolak
+  r = await jg.startOtp(state.db, 'u1', u1, '08555555555555');
+  assert.equal(r.status, 429); assert.match(r.message, /hari/);
+});
+
+test('OTP: nomor tidak terdaftar & kode kedaluwarsa', async () => {
+  seed(items3(), { u1: {} });
+  otpResp = { ok: false, error: 'x', notFound: true };
+  let r = await jg.startOtp(state.db, 'u1', {}, '08123456789012');
+  assert.equal(r.message, 'Nomor tidak terdaftar di WhatsApp');
+  otpResp = { ok: true };
+  await jg.startOtp(state.db, 'u1', {}, '08123456789012');
+  await state.db.ref('joinOtp/u1/exp').set(Date.now() - 1);
+  r = await jg.verifyOtp(state.db, 'u1', {}, otpSent[0].code);
+  assert.equal(r.message, 'Kode kedaluwarsa');
+});
+
+test('requireJoin: 403 JOIN_REQUIRED bila belum, lolos bila owner / sudah join', async () => {
+  const its = items3(); seed(its, { u1: { joinPhone: '6281234567890' } });
+  botResp = { ok: true, results: { [its[0].id]: false, [its[1].id]: true }, resolved: {} };
+  let res = mockRes(); let nexted = false;
+  await jg.requireJoin({ user: { uid: 'u1', role: 'user' } }, res, () => { nexted = true; });
+  assert.equal(nexted, false); assert.equal(res.statusCode, 403); assert.equal(res.body.code, 'JOIN_REQUIRED');
+  nexted = false;
+  await jg.requireJoin({ user: { uid: 'x', role: 'owner' } }, mockRes(), () => { nexted = true; });
+  assert.equal(nexted, true);
+  botResp = { ok: true, results: { [its[0].id]: true, [its[1].id]: true }, resolved: {} };
+  nexted = false;
+  await jg.requireJoin({ user: { uid: 'u1', role: 'user' } }, mockRes(), () => { nexted = true; });
+  assert.equal(nexted, true);
+  // bot mati => fail-closed
+  seed(its, { u1: { joinPhone: '6281234567890' } }); botResp = { ok: false, error: 'mati' };
+  res = mockRes(); nexted = false;
+  await jg.requireJoin({ user: { uid: 'u1', role: 'user' } }, res, () => { nexted = true; });
+  assert.equal(nexted, false); assert.equal(res.statusCode, 403);
+});
