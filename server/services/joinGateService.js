@@ -150,16 +150,20 @@ async function claimByBot(db, rawCode, rawNumber) {
   if (Date.now() > (rec.exp || 0)) { await db.ref(`joinClaim/${code}`).remove(); return { status: 400, message: 'Kode kedaluwarsa' }; }
   const uid = rec.uid;
   const user = (await db.ref(`users/${uid}`).once('value')).val() || {};
-  if (user.joinPhone === phone) { await db.ref(`joinClaim/${code}`).remove(); return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone) } }; }
+  if (user.joinPhone === phone) return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone), uid } };
   const blocked = changeBlock(user);
   if (blocked) return blocked;
   const tx = await db.ref(`joinPhones/${phone}`).transaction((cur) => (cur && cur !== uid ? undefined : uid));
   if (!tx || !tx.committed) return { status: 409, message: 'Nomor ini sudah dipakai akun lain' };
   if (user.joinPhone && user.joinPhone !== phone) { try { await db.ref(`joinPhones/${user.joinPhone}`).remove(); } catch (e) { /* abaikan */ } }
   await db.ref(`users/${uid}`).update({ joinPhone: phone, joinPhoneAt: Date.now(), joinCheck: null });
-  await db.ref(`joinClaim/${code}`).remove();
+  // kode dibiarkan sampai semua grup terpenuhi (finishClaim), supaya user bisa kirim ulang setelah join
+  return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone), uid } };
+}
+
+async function finishClaim(db, uid, code) {
+  try { await db.ref(`joinClaim/${String(code || '').toUpperCase()}`).remove(); } catch (e) { /* abaikan */ }
   try { await db.ref(`joinClaimUid/${uid}`).remove(); } catch (e) { /* abaikan */ }
-  return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone) } };
 }
 
 // Middleware untuk endpoint generate: blokir kalau belum memenuhi wajib join.
@@ -180,4 +184,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, readBotNumber, writeBotNumber, CODE_RE, requireJoin, maskPhone, svc, configured, GROUP_RE, CHAN_RE };
+module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, CODE_RE, requireJoin, maskPhone, svc, configured, GROUP_RE, CHAN_RE };

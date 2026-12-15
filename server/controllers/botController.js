@@ -103,8 +103,17 @@ async function rating(req, res) {
 }
 
 async function joinClaim(req, res) {
-  const r = await require('../services/joinGateService').claimByBot(getDb(), req.body && req.body.code, req.body && req.body.number);
-  return res.status(r.status).json(r.status === 200 ? { success: true, message: r.message, data: { message: r.message, phone: r.data && r.data.phone } } : { success: false, message: r.message });
+  const db = getDb(), jg = require('../services/joinGateService');
+  const code = req.body && req.body.code;
+  const r = await jg.claimByBot(db, code, req.body && req.body.number);
+  if (r.status !== 200) return res.status(r.status).json({ success: false, message: r.message });
+  // setelah nomor terklaim, langsung cek keanggotaan grup supaya bot bisa memberi tahu hasilnya
+  const uid = r.data.uid;
+  const user = (await db.ref(`users/${uid}`).once('value')).val() || {};
+  const st = await jg.evaluate(db, uid, user, { force: true });
+  const missing = (st.items || []).filter((i) => i.required && i.member === false).map((i) => i.name);
+  if (st.ok) await jg.finishClaim(db, uid, code);
+  return res.json({ success: true, message: r.message, data: { ok: !!st.ok, error: !!st.error, missing } });
 }
 
 async function stok(req, res) {

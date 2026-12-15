@@ -742,7 +742,9 @@
     stopPoll(); var n = 0;
     poll = setInterval(function () {
       if (++n > 120 || !document.body.classList.contains('join-gated')) return stopPoll();
-      api('GET', '/api/generator/join').then(function (r) { if (r.data && r.data.phase !== 'phone') { stopPoll(); render(r.data); } }).catch(function () {});
+      api('GET', '/api/generator/join').then(function (r) {
+        if (r.data && r.data.phase !== 'phone') { stopPoll(); render(r.data); api('POST', '/api/generator/join/check').then(function (c) { render(c.data); }).catch(function () {}); }
+      }).catch(function () {});
     }, 5000);
   }
   $('jg-send').addEventListener('click', function () {

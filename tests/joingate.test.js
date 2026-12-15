@@ -78,7 +78,9 @@ test('klaim terbalik: kode, bot klaim, nomor unik, batas ganti 30 hari', async (
   assert.equal(r.status, 200);
   const u1 = (await state.db.ref('users/u1').once('value')).val();
   assert.equal(u1.joinPhone, '6281234567890');
-  assert.equal((await jg.claimByBot(state.db, code, '6281234567890')).message, 'Kode salah', 'kode sekali pakai');
+  assert.equal((await jg.claimByBot(state.db, code, '6281234567890')).status, 200, 'kirim ulang kode yang sama boleh');
+  await jg.finishClaim(state.db, 'u1', code);
+  assert.equal((await jg.claimByBot(state.db, code, '6281234567890')).message, 'Kode salah', 'kode hangus setelah selesai');
   // akun lain tidak boleh klaim nomor sama
   await jg.startClaim(state.db, 'u2', {});
   const c2 = (await state.db.ref('joinClaimUid/u2').once('value')).val();
