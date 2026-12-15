@@ -9,7 +9,7 @@ const { normalizeNumber } = require('./waAlertService');
 
 const MAX_ITEMS = 10;
 const CACHE_MS = 2 * 60 * 1000;          // hasil cek per user dipakai ulang selama ini
-const ENFORCE_MS = 10 * 60 * 1000;       // middleware generate: cek ulang ke bot kalau hasil lebih tua dari ini
+const ENFORCE_MS = 2 * 60 * 1000;        // middleware generate: cek ulang ke bot kalau hasil lebih tua dari ini
 const PHONE_CHANGE_MS = 30 * 24 * 3600 * 1000;
 
 const configured = () => !!(process.env.WA_NOTIFY_URL && process.env.WA_NOTIFY_KEY);
