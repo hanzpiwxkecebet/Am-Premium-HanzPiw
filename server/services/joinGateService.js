@@ -48,6 +48,10 @@ async function readItems(db) {
   } catch (e) { return []; }
 }
 async function writeItems(db, items) { await db.ref('system/joinGate/items').set(items); }
+async function readEnabled(db) {
+  try { return (await (db || getDb()).ref('system/joinGate/enabled').once('value')).val() !== false; } catch (e) { return true; }
+}
+async function writeEnabled(db, on) { await db.ref('system/joinGate/enabled').set(on !== false && on !== 'false' && on !== 0); }
 async function readBotNumber(db) {
   try { const v = (await (db || getDb()).ref('system/joinGate/botNumber').once('value')).val(); return normalizeNumber(v) || intlNumber(v) || normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; } catch (e) { return normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; }
 }
@@ -70,6 +74,22 @@ svc.checkViaBot = async function checkViaBot(number, items) {
   } catch (e) { return { ok: false, error: 'Bot tidak bisa dihubungi' }; }
 };
 
+// Nomor bot pengecek yang sedang tersambung (kolam di bot). Dipakai acak untuk menerima kode; kosong/gagal -> nomor bot di pengaturan owner.
+let numCache = { t: 0, list: [] };
+svc.joinNumbers = async function joinNumbers() {
+  if (Date.now() - numCache.t < 20000) return numCache.list;
+  let list = [];
+  try {
+    if (configured()) {
+      const r = await axios.get(botBase() + '/join/numbers', { headers: hdr(), timeout: 4000, validateStatus: () => true });
+      if (r.status === 200 && r.data && r.data.ok === true && Array.isArray(r.data.numbers)) list = r.data.numbers.map(intlNumber).filter(Boolean);
+    }
+  } catch (e) { list = []; }
+  numCache = { t: Date.now(), list };
+  return list;
+};
+const resetNumCache = () => { numCache = { t: 0, list: [] }; };
+
 // ── status ──
 const publicItem = (i, member) => ({ id: i.id, name: i.name, type: i.type, link: i.link, required: !!i.required, member });
 const maskPhone = (p) => (p ? p.slice(0, 4) + '****' + p.slice(-3) : null);
@@ -82,7 +102,7 @@ const maskPhone = (p) => (p ? p.slice(0, 4) + '****' + p.slice(-3) : null);
  */
 async function evaluate(db, uid, user, { force = false } = {}) {
   const items = await readItems(db);
-  if (!items.length) return { enabled: false, ok: true, phase: 'done', items: [] };
+  if (!items.length || !(await readEnabled(db))) return { enabled: false, ok: true, phase: 'done', items: [] };
   if (user && user.role === 'owner') return { enabled: true, exempt: true, ok: true, phase: 'done', items: items.map((i) => publicItem(i, null)) };
   const phone = user && user.joinPhone ? String(user.joinPhone) : null;
   if (!phone) return { enabled: true, ok: false, phase: 'phone', phone: null, items: items.map((i) => publicItem(i, null)) };
@@ -126,7 +146,8 @@ function changeBlock(user) {
 async function startClaim(db, uid, user) {
   const blocked = changeBlock(user);
   if (blocked) return blocked;
-  const botNumber = await readBotNumber(db);
+  const pool = await svc.joinNumbers();
+  const botNumber = pool.length ? pool[crypto.randomInt(0, pool.length)] : await readBotNumber(db);
   if (!botNumber) return { status: 503, message: 'Nomor bot belum diatur' };
   let code = (await db.ref(`joinClaimUid/${uid}`).once('value')).val();
   const cur = code ? (await db.ref(`joinClaim/${code}`).once('value')).val() : null;
@@ -171,7 +192,7 @@ async function requireJoin(req, res, next) {
   try {
     const db = getDb();
     const items = await readItems(db);
-    if (!items.length || (req.user && req.user.role === 'owner')) return next();
+    if (!items.length || (req.user && req.user.role === 'owner') || !(await readEnabled(db))) return next();
     const user = (await db.ref(`users/${req.user.uid}`).once('value')).val() || {};
     user.role = req.user.role;
     const c = user.joinCheck;
@@ -184,4 +205,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, CODE_RE, requireJoin, maskPhone, svc, configured, GROUP_RE, CHAN_RE };
+module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };

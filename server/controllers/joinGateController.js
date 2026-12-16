@@ -29,7 +29,7 @@ async function claim(req, res) {
 
 // Owner
 async function adminGet(req, res) {
-  return res.json({ success: true, data: { items: await jg.readItems(getDb()), max: jg.MAX_ITEMS, botConfigured: jg.configured(), botNumber: await jg.readBotNumber(getDb()) } });
+  return res.json({ success: true, data: { items: await jg.readItems(getDb()), max: jg.MAX_ITEMS, botConfigured: jg.configured(), botNumber: await jg.readBotNumber(getDb()), enabled: await jg.readEnabled(getDb()) } });
 }
 async function adminPut(req, res) {
   const db = getDb();
@@ -38,9 +38,10 @@ async function adminPut(req, res) {
   catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
   let botNumber;
   try { if (req.body && req.body.botNumber !== undefined) botNumber = await jg.writeBotNumber(db, req.body.botNumber); } catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
+  if (req.body && req.body.enabled !== undefined) await jg.writeEnabled(db, req.body.enabled);
   await jg.writeItems(db, items);
-  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'join_gate', summary: `Wajib join: ${items.length} item (${items.filter((i) => i.required).length} wajib)` }).catch(() => {});
-  return res.json({ success: true, data: { items, botNumber: botNumber === undefined ? await jg.readBotNumber(db) : botNumber } });
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'join_gate', summary: `Wajib join ${await jg.readEnabled(db) ? 'aktif' : 'NONAKTIF'}: ${items.length} item (${items.filter((i) => i.required).length} wajib)` }).catch(() => {});
+  return res.json({ success: true, data: { items, botNumber: botNumber === undefined ? await jg.readBotNumber(db) : botNumber, enabled: await jg.readEnabled(db) } });
 }
 
 module.exports = { status, check, claim, adminGet, adminPut };

@@ -8,12 +8,13 @@ const jg = require('../server/services/joinGateService');
 const G1 = 'https://chat.whatsapp.com/ABCdef123456';
 const G2 = 'https://chat.whatsapp.com/ZZZyyy987654';
 const C1 = 'https://whatsapp.com/channel/0029VaXYZ';
-let botResp; let otpResp; let otpSent;
+let botResp; let otpResp; let otpSent; let poolNums = [];
 const orig = { c: jg.svc.checkViaBot, o: jg.svc.sendOtpMessage };
 const seed = (items, users) => {
   state.db = new FakeDb({ system: { joinGate: { items } }, users: users || {} });
-  botResp = { ok: true, results: {}, resolved: {} }; otpResp = { ok: true }; otpSent = [];
+  poolNums = []; botResp = { ok: true, results: {}, resolved: {} }; otpResp = { ok: true }; otpSent = [];
   jg.svc.checkViaBot = async () => botResp;
+  jg.svc.joinNumbers = async () => poolNums;
   jg.svc.sendOtpMessage = async (to, code) => { otpSent.push({ to, code }); return otpResp; };
 };
 const items3 = () => jg.cleanItems([
@@ -128,4 +129,35 @@ test('requireJoin: 403 JOIN_REQUIRED bila belum, lolos bila owner / sudah join',
   res = mockRes(); nexted = false;
   await jg.requireJoin({ user: { uid: 'u1', role: 'user' } }, res, () => { nexted = true; });
   assert.equal(nexted, false); assert.equal(res.statusCode, 403);
+});
+
+test('nonaktif: evaluate & requireJoin tidak mengunci walau ada grup wajib', async () => {
+  const its = items3(); seed(its, { u1: {} });
+  await jg.writeEnabled(state.db, false);
+  assert.equal(await jg.readEnabled(state.db), false);
+  const r = await jg.evaluate(state.db, 'u1', { role: 'user' });
+  assert.equal(r.enabled, false); assert.equal(r.ok, true);
+  let nexted = false;
+  await jg.requireJoin({ user: { uid: 'u1', role: 'user' } }, mockRes(), () => { nexted = true; });
+  assert.equal(nexted, true);
+  await jg.writeEnabled(state.db, true);
+  assert.equal((await jg.evaluate(state.db, 'u1', { role: 'user' })).ok, false);
+  await jg.writeItems(state.db, its);
+  assert.equal(await jg.readEnabled(state.db), true, 'simpan item tidak mengubah status');
+});
+
+test('kolam nomor: kode diterima di salah satu nomor aktif (acak), cadangan ke nomor owner', async () => {
+  seed(items3(), { u1: {} });
+  await jg.writeBotNumber(state.db, '628121111222');
+  poolNums = ['6281000000001', '6281000000002', '6281000000003'];
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    await state.db.ref('users/u1').update({ joinPhone: null, joinPhoneAt: null });
+    const r = await jg.startClaim(state.db, 'u1', {});
+    assert.equal(r.status, 200); seen.add(r.data.botNumber);
+  }
+  assert.ok(seen.size >= 2, 'nomor diacak');
+  for (const n of seen) assert.ok(poolNums.includes(n), 'hanya nomor kolam');
+  poolNums = [];
+  assert.equal((await jg.startClaim(state.db, 'u1', {})).data.botNumber, '628121111222');
 });

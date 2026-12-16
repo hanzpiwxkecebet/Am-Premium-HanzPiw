@@ -446,7 +446,8 @@
     <div class="tab-panel" id="tab-system">
       <div class="glass-card" id="joingate-card">
         <div class="section-title" style="margin-top:0">Wajib Join</div>
-        <input class="form-input" id="jg-botnum" inputmode="numeric" maxlength="20" placeholder="Nomor bot (628xxx)" style="margin-bottom:10px">
+        <select class="form-input" id="jg-enabled" style="margin-bottom:10px"><option value="true">Aktif</option><option value="false">Nonaktif</option></select>
+        <input class="form-input" id="jg-botnum" inputmode="numeric" maxlength="20" placeholder="Nomor bot cadangan (628xxx)" style="margin-bottom:10px">
         <div id="jg-rows" style="display:flex;flex-direction:column;gap:10px"></div>
         <button class="btn btn-secondary btn-full" id="jg-add" type="button" style="margin-top:10px">+ Tambah</button>
         <button class="btn btn-primary btn-full" id="jg-save" type="button" style="margin-top:10px">Simpan</button>
@@ -1518,13 +1519,13 @@
       document.getElementById('jg-add').style.display = jgItems.length >= jgMax ? 'none' : '';
     }
     async function loadJoinGate() {
-      try { const d = (await AMApp.apiCall('GET', '/api/admin/join-gate')).data; jgItems = d.items || []; jgMax = d.max || 10; document.getElementById('jg-botnum').value = d.botNumber || ''; } catch (e) { /* kosong */ }
+      try { const d = (await AMApp.apiCall('GET', '/api/admin/join-gate')).data; jgItems = d.items || []; jgMax = d.max || 10; document.getElementById('jg-botnum').value = d.botNumber || ''; document.getElementById('jg-enabled').value = d.enabled === false ? 'false' : 'true'; } catch (e) { /* kosong */ }
       jgPaint();
     }
     document.getElementById('jg-add').addEventListener('click', () => { if (jgItems.length < jgMax) { jgItems.push({ name: '', link: '', type: 'group', required: true }); jgPaint(); } });
     document.getElementById('jg-save').addEventListener('click', async () => {
       try {
-        const d = (await AMApp.apiCall('PUT', '/api/admin/join-gate', { items: jgItems, botNumber: document.getElementById('jg-botnum').value })).data;
+        const d = (await AMApp.apiCall('PUT', '/api/admin/join-gate', { items: jgItems, botNumber: document.getElementById('jg-botnum').value, enabled: document.getElementById('jg-enabled').value === 'true' })).data;
         jgItems = d.items || []; document.getElementById('jg-botnum').value = d.botNumber || ''; jgPaint(); Toast.success('Saved');
       } catch (e) { Toast.error(e.message || 'Failed to save'); }
     });
