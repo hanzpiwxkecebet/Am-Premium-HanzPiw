@@ -161,3 +161,25 @@ test('kolam nomor: kode diterima di salah satu nomor aktif (acak), cadangan ke n
   poolNums = [];
   assert.equal((await jg.startClaim(state.db, 'u1', {})).data.botNumber, '628121111222');
 });
+
+test('owner: cari & reset nomor terverifikasi', async () => {
+  const ctl = require('../server/controllers/joinGateController');
+  seed(items3(), { u1: { name: 'Budi', email: 'budi@x.com', joinPhone: '6281234567890', joinPhoneAt: 1 }, u2: { name: 'Sari', email: 's@x.com' } });
+  await state.db.ref('joinPhones/6281234567890').set('u1');
+  const call = async (fn, req) => { const res = mockRes(); await fn(Object.assign({ user: { uid: 'o', role: 'owner' }, query: {}, body: {} }, req), res); return res; };
+  let r = await call(ctl.adminPhones, { query: { q: '12345' } });
+  assert.equal(r.body.data.list.length, 1); assert.equal(r.body.data.list[0].uid, 'u1');
+  r = await call(ctl.adminPhones, { query: { q: 'budi' } });
+  assert.equal(r.body.data.list.length, 1);
+  r = await call(ctl.adminPhones, { query: { q: 'zzz' } });
+  assert.equal(r.body.data.list.length, 0);
+  r = await call(ctl.adminResetPhone, { body: { uid: 'u1', phone: '6281234567890' } });
+  assert.equal(r.body.success, true);
+  assert.equal((await state.db.ref('joinPhones/6281234567890').once('value')).val(), null);
+  const u1 = (await state.db.ref('users/u1').once('value')).val();
+  assert.ok(!u1.joinPhone);
+  // nomor bisa dipakai akun lain setelah reset
+  await jg.writeBotNumber(state.db, '628121111222');
+  const c = (await jg.startClaim(state.db, 'u2', {})).data.code;
+  assert.equal((await jg.claimByBot(state.db, c, '6281234567890')).status, 200);
+});

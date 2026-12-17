@@ -44,4 +44,48 @@ async function adminPut(req, res) {
   return res.json({ success: true, data: { items, botNumber: botNumber === undefined ? await jg.readBotNumber(db) : botNumber, enabled: await jg.readEnabled(db) } });
 }
 
-module.exports = { status, check, claim, adminGet, adminPut };
+// Owner: cari nomor yang sudah terverifikasi (nomor / nama / email / username)
+async function adminPhones(req, res) {
+  const db = getDb();
+  const q = String(req.query.q || '').trim().toLowerCase().substring(0, 60);
+  const map = (await db.ref('joinPhones').once('value')).val() || {};
+  let rows = Object.entries(map).map(([phone, uid]) => ({ phone, uid }));
+  const total = rows.length;
+  const digits = q.replace(/\D/g, '');
+  const needUsers = q && !(digits && digits.length === q.replace(/[\s+-]/g, '').length);
+  let users = null;
+  if (needUsers || !q) users = (await db.ref('users').once('value')).val() || {};
+  if (q) {
+    rows = needUsers
+      ? rows.filter((r) => { const u = users[r.uid] || {}; return [u.username, u.email, u.name, r.uid].some((v) => String(v || '').toLowerCase().includes(q)); })
+      : rows.filter((r) => r.phone.includes(digits));
+  }
+  rows = rows.slice(0, 30);
+  const list = await Promise.all(rows.map(async (r) => {
+    const u = (users && users[r.uid]) || (await db.ref(`users/${r.uid}`).once('value')).val() || {};
+    return { phone: r.phone, uid: r.uid, name: u.name || u.username || '', email: u.email || '', at: u.joinPhoneAt || null };
+  }));
+  return res.json({ success: true, data: { total, list } });
+}
+
+// Owner: hapus nomor terverifikasi (user bisa minta kode baru dan verifikasi nomor lain)
+async function adminResetPhone(req, res) {
+  const db = getDb();
+  let uid = String((req.body && req.body.uid) || '').trim();
+  let phone = String((req.body && req.body.phone) || '').replace(/\D/g, '');
+  if (!uid && phone) uid = (await db.ref(`joinPhones/${phone}`).once('value')).val() || '';
+  if (!uid) return res.status(404).json({ success: false, message: 'Nomor tidak ditemukan' });
+  const user = (await db.ref(`users/${uid}`).once('value')).val() || {};
+  phone = phone || user.joinPhone || '';
+  if (phone) {
+    const cur = (await db.ref(`joinPhones/${phone}`).once('value')).val();
+    if (!cur || cur === uid) await db.ref(`joinPhones/${phone}`).remove();
+  }
+  await db.ref(`users/${uid}`).update({ joinPhone: null, joinPhoneAt: null, joinCheck: null });
+  const code = (await db.ref(`joinClaimUid/${uid}`).once('value')).val();
+  if (code) await jg.finishClaim(db, uid, code);
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'join_gate', summary: `Reset nomor join user ${uid}` }).catch(() => {});
+  return res.json({ success: true, message: 'Nomor direset' });
+}
+
+module.exports = { status, check, claim, adminGet, adminPut, adminPhones, adminResetPhone };

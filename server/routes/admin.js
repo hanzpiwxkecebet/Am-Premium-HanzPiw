@@ -91,6 +91,8 @@ router.put('/team', ...menu('staff'), require('../controllers/teamController').a
 router.put('/role-colors', ...menu('system'), require('../controllers/roleColorController').put);
 router.get('/join-gate', ...menu('system'), require('../controllers/joinGateController').adminGet);
 router.put('/join-gate', ...menu('system'), require('../controllers/joinGateController').adminPut);
+router.get('/join-gate/phones', ...menu('system'), require('../controllers/joinGateController').adminPhones);
+router.post('/join-gate/reset', ...menu('system'), require('../controllers/joinGateController').adminResetPhone);
 router.put('/ui-config', ...menu('system'), require('../controllers/uiConfigController').put);
 router.get('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminGet);
 router.put('/wa-alert', ...menu('system'), require('../controllers/waAlertController').adminPut);
