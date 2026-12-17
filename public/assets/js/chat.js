@@ -6,7 +6,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var LABELS = { owner: 'OWNER', righthand: 'TANGAN KANAN', manager: 'MANAGER', admin: 'ADMIN', moderator: 'MOD', premium: 'PREMIUM', user: 'USER' };
-  var INITIAL = 60, OLDER = 40, POLL_MS = 3000, MAX_IMG_BYTES = 215 * 1024;
+  var INITIAL = 60, OLDER = 40, POLL_MS = 6000, MAX_IMG_BYTES = 215 * 1024;
 
   var S = {
     rooms: [], closed: {},

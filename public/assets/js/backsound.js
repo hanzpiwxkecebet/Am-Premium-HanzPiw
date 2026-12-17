@@ -1,3 +1,19 @@
+/* Status bersama: satu salinan di localStorage dipakai semua skrip & iframe (hemat request ke server) */
+if (!window.amStatus) {
+  window.amStatus = function (maxAge, bust) {
+    maxAge = maxAge || 30000;
+    if (!bust) {
+      try { var c = JSON.parse(localStorage.getItem('am_status_c') || 'null'); if (c && c.j && Date.now() - c.t < maxAge) return Promise.resolve(c.j); } catch (e) { /* abaikan */ }
+      if (window.__amStP) return window.__amStP;
+    }
+    var p = fetch('/api/public/status' + (bust ? '?t=' + Date.now() : '')).then(function (r) { return r.json(); }).then(function (j) {
+      try { if (j && j.data) localStorage.setItem('am_status_c', JSON.stringify({ t: Date.now(), j: j })); } catch (e) { /* abaikan */ }
+      return j;
+    });
+    if (!bust) { window.__amStP = p; var clr = function () { window.__amStP = null; }; p.then(clr, clr); }
+    return p;
+  };
+}
 // Backsound global — dimuat di SEMUA halaman (login, dashboard, 404, dst.)
 //
 // Aturan:
@@ -415,13 +431,12 @@
   }
 
   function fetchCfg(timeoutMs, bust) {
-    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 6000) : null;
-    return fetch('/api/public/status' + (bust ? '?t=' + Date.now() : ''), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { return r.json(); })
+    var timer;
+    var limit = new Promise(function (_, rej) { timer = setTimeout(rej, timeoutMs || 6000); });
+    return Promise.race([window.amStatus(30000, bust), limit])
       .then(function (j) { return j && j.data && j.data.backsound ? j.data.backsound : null; })
       .catch(function () { return null; })
-      .then(function (b) { if (timer) clearTimeout(timer); return b; });
+      .then(function (b) { clearTimeout(timer); return b; });
   }
 
   // Panggil setelah owner menyimpan setelan supaya langsung berlaku di halaman ini
@@ -439,7 +454,7 @@
   function syncCfg(force) {
     if (syncing || (!force && Date.now() - lastSync < 20000)) return Promise.resolve();
     syncing = true; lastSync = Date.now();
-    return fetchCfg(6000, true).then(function (nb) {
+    return fetchCfg(6000, false).then(function (nb) {
       syncing = false;
       if (!nb) return;
       var before = JSON.stringify(cfg), wasCur = curUrl, wasEnabled = cfg.enabled;
@@ -448,7 +463,7 @@
       if (curUrl !== wasCur || nb.enabled !== wasEnabled) apply(); else { renderBtn(); }
     }).catch(function () { syncing = false; });
   }
-  setInterval(function () { if (!document.hidden) syncCfg(false); }, 45000);
+  setInterval(function () { if (!document.hidden) syncCfg(false); }, 120000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) syncCfg(false); });
 
   // ─── Start ───────────────────────────────────────────────────

@@ -471,7 +471,7 @@
       let lockOn = false;
       const applyLock = async () => {
         let st = null;
-        try { st = (await (await fetch('/api/public/status', { cache: 'no-store' })).json()).data; } catch (e) { return; }
+        try { st = (await (window.amStatus ? window.amStatus(15000) : fetch('/api/public/status').then((r) => r.json()))).data; } catch (e) { return; }
         const on = !!(st && st.genLock);
         if (on) {
           let prof = Auth.userData;
@@ -488,7 +488,7 @@
       document.getElementById('gen-lock-check').addEventListener('click', checkNow);
       setInterval(() => { if (!document.body.classList.contains('gen-locked')) return; cd--; cdEl.textContent = cd; if (cd <= 0) checkNow(); }, 1000);
       applyLock();
-      setInterval(applyLock, 20000);
+      setInterval(() => { if (!document.hidden) applyLock(); }, 60000);
 
       // Role badge: pakai data yang ada dulu, perbarui begitu profil dari server tiba
       const paintRole = () => { document.getElementById('role-badge').innerHTML = Utils.getRoleBadge((Auth.userData && Auth.userData.role) || 'user'); };

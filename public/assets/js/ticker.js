@@ -1,5 +1,21 @@
 // Running text di Dashboard: tiap teks = satu bar sendiri (bertumpuk ke bawah) dengan label sendiri.
 // Diatur owner (Owner Panel -> Sistem), diambil dari /api/public/status -> ticker.
+/* Status bersama: satu salinan di localStorage dipakai semua skrip & iframe (hemat request ke server) */
+if (!window.amStatus) {
+  window.amStatus = function (maxAge, bust) {
+    maxAge = maxAge || 30000;
+    if (!bust) {
+      try { var c = JSON.parse(localStorage.getItem('am_status_c') || 'null'); if (c && c.j && Date.now() - c.t < maxAge) return Promise.resolve(c.j); } catch (e) { /* abaikan */ }
+      if (window.__amStP) return window.__amStP;
+    }
+    var p = fetch('/api/public/status' + (bust ? '?t=' + Date.now() : '')).then(function (r) { return r.json(); }).then(function (j) {
+      try { if (j && j.data) localStorage.setItem('am_status_c', JSON.stringify({ t: Date.now(), j: j })); } catch (e) { /* abaikan */ }
+      return j;
+    });
+    if (!bust) { window.__amStP = p; var clr = function () { window.__amStP = null; }; p.then(clr, clr); }
+    return p;
+  };
+}
 (function () {
   'use strict';
   var KEY = 'ticker_cache2';
@@ -56,8 +72,7 @@
   }
 
   function load() {
-    return fetch('/api/public/status?t=' + Math.floor(Date.now() / 10000), { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
+    return window.amStatus(30000)
       .then(function (j) { var t = j && j.data && j.data.ticker; if (t) { lsSet(t); render(t); } })
       .catch(function () { /* offline: tetap pakai cache */ });
   }
@@ -65,6 +80,6 @@
   var cached = lsGet();
   if (cached) render(cached);
   load();
-  setInterval(function () { if (!document.hidden) load(); }, 60000);
+  setInterval(function () { if (!document.hidden) load(); }, 120000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 })();

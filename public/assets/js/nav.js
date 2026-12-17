@@ -1,3 +1,19 @@
+/* Status bersama: satu salinan di localStorage dipakai semua skrip & iframe (hemat request ke server) */
+if (!window.amStatus) {
+  window.amStatus = function (maxAge, bust) {
+    maxAge = maxAge || 30000;
+    if (!bust) {
+      try { var c = JSON.parse(localStorage.getItem('am_status_c') || 'null'); if (c && c.j && Date.now() - c.t < maxAge) return Promise.resolve(c.j); } catch (e) { /* abaikan */ }
+      if (window.__amStP) return window.__amStP;
+    }
+    var p = fetch('/api/public/status' + (bust ? '?t=' + Date.now() : '')).then(function (r) { return r.json(); }).then(function (j) {
+      try { if (j && j.data) localStorage.setItem('am_status_c', JSON.stringify({ t: Date.now(), j: j })); } catch (e) { /* abaikan */ }
+      return j;
+    });
+    if (!bust) { window.__amStP = p; var clr = function () { window.__amStP = null; }; p.then(clr, clr); }
+    return p;
+  };
+}
 // Bottom Navigation & Desktop Sidebar Manager
 const Nav = {
   items: [
@@ -67,7 +83,7 @@ const Nav = {
     const check = async () => {
       if (document.hidden) return;
       try {
-        const j = await (await fetch('/api/public/status')).json();
+        const j = await window.amStatus(30000);
         if (!(j && j.data && j.data.maintenance)) return;
         const role = await roleNow();
         if (!role) return;                       // belum login / profil belum ada: jangan dialihkan
@@ -81,7 +97,7 @@ const Nav = {
       } catch (e) { /* jaringan bermasalah: abaikan */ }
     };
     setTimeout(check, 2500);
-    setInterval(check, 30000);
+    setInterval(check, 120000);
   },
 
   init(activeId) {

@@ -84,12 +84,15 @@ router.get('/api-status', async (req, res) => {
 });
 
 // System status (maintenance, version)
+// Cache memori 15 dtk di server (instance yang sama) + cache CDN 30 dtk: ribuan permintaan klien jadi segelintir baca database.
+let statusCache = { t: 0, body: null };
 router.get('/status', async (req, res) => {
-  res.set('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=60');
+  res.set('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=300');
+  if (statusCache.body && Date.now() - statusCache.t < 15000) return res.json(statusCache.body);
   const db = getDb();
   const snap = await db.ref('system').once('value');
   const sys = snap.val() || {};
-  return res.json({
+  const body = {
     success: true,
     data: {
       maintenance: sys.maintenance === true,
@@ -114,7 +117,9 @@ router.get('/status', async (req, res) => {
       // Running text di Dashboard
       ticker: readTicker(sys.ticker),
     }
-  });
+  };
+  statusCache = { t: Date.now(), body };
+  return res.json(body);
 });
 
 module.exports = router;
