@@ -83,6 +83,17 @@ async function doInitFirebaseClient() {
     const cached = JSON.parse(localStorage.getItem('am:fbconfig') || 'null');
     if (cached && cached.apiKey && cached.projectId) config = cached;
   } catch (e) { /* abaikan */ }
+  if (!config) {
+    // Kunjungan pertama di domain ini (belum ada cache): tunggu config asli dari server sebentar.
+    // Config cadangan milik proyek lain, memakainya membuat login gagal (domain "belum diizinkan").
+    try {
+      const { res, data } = await requestJson('/api/firebase-config', {}, 6000);
+      if (res.ok && data && data.success && data.data && data.data.apiKey && data.data.projectId) {
+        config = data.data;
+        try { localStorage.setItem('am:fbconfig', JSON.stringify(config)); } catch (e) { /* abaikan */ }
+      }
+    } catch (e) { /* pakai cadangan di bawah */ }
+  }
   if (!config) config = FIREBASE_FALLBACK_CONFIG;
 
   refreshFirebaseConfig();

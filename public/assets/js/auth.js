@@ -219,6 +219,11 @@ const Auth = {
       'auth/cancelled-popup-request': '',
       'auth/unauthorized-domain': 'Domain ini belum diizinkan di Firebase Authentication',
     };
+    if (code === 'auth/unauthorized-domain') {
+      let pid = '';
+      try { pid = (firebase.app().options || {}).projectId || ''; } catch (e) { /* abaikan */ }
+      return map[code] + ' (' + location.hostname + (pid ? ' / ' + pid : '') + ')';
+    }
     if (code in map) return map[code];
     return (err && err.message) || 'Terjadi kesalahan';
   },
