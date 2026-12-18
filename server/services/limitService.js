@@ -16,6 +16,8 @@ async function getDefaultLimit() {
   defaultCache = { v, t: Date.now() };
   return v;
 }
+// Owner selalu unlimited; user lain unlimited kalau owner menandainya (users/{uid}/unlimited = true)
+const isUnlimited = (d) => !!d && (d.role === 'owner' || d.unlimited === true);
 function clearDefaultLimitCache() { defaultCache = { v: null, t: 0 }; }
 
 /**
@@ -35,8 +37,8 @@ async function checkLimit(uid) {
   if (!snap.exists()) throw new Error('User tidak ditemukan');
   const data = snap.val();
 
-  // Owner: limit tak terbatas
-  if (data.role === 'owner') {
+  // Owner / user yang ditandai unlimited: limit tak terbatas
+  if (isUnlimited(data)) {
     return { remaining: -1, limit: -1, used: data.lastResetDate === today ? (data.usedToday ?? 0) : 0, needsReset: false, unlimited: true };
   }
 
@@ -70,8 +72,8 @@ async function consumeLimit(uid) {
   await userRef.transaction(currentData => {
     if (!currentData) return currentData;
 
-    // Owner: tidak ada batas, tidak memakai kuota harian
-    if (currentData.role === 'owner') {
+    // Owner / user unlimited: tidak ada batas, tidak memakai kuota harian
+    if (isUnlimited(currentData)) {
       currentData.totalUsage = (currentData.totalUsage ?? 0) + 1;
       consumed = true;
       unlimited = true;
@@ -106,7 +108,7 @@ async function consumeLimit(uid) {
     return { success: false, message: 'Limit harian habis', remaining: 0, limit: d.dailyLimit ?? fallbackLimit };
   }
 
-  if (unlimited) return { success: true, remaining: -1, unlimited: true, message: 'Limit owner tidak terbatas' };
+  if (unlimited) return { success: true, remaining: -1, unlimited: true, message: 'Limit tidak terbatas' };
   return { success: true, remaining, message: 'Limit berhasil dikonsumsi' };
 }
 
@@ -120,7 +122,7 @@ async function refundLimit(uid) {
 
   await userRef.transaction(currentData => {
     if (!currentData) return currentData;
-    if (currentData.role === 'owner') {
+    if (isUnlimited(currentData)) {
       currentData.totalUsage = Math.max(0, (currentData.totalUsage ?? 0) - 1);
       return currentData;
     }

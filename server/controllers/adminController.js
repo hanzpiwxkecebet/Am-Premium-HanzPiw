@@ -3,7 +3,7 @@ const { adsOf, cleanAds } = require('../services/adsService');
 const { invalidateUser } = require('../middleware/auth');
 const { logAction } = require('../services/auditService');
 const accessSvc = require('../services/accessService');
-const { getTodayJakarta, clearDefaultLimitCache } = require('../services/limitService');
+const { getTodayJakarta, clearDefaultLimitCache, getDefaultLimit } = require('../services/limitService');
 const { checkApiStatus } = require('../services/apiService');
 const { sanitizePlaylist, readPlaylist } = require('../services/playlistService');
 const { sanitizeTicker, readTicker } = require('../services/tickerService');
@@ -80,6 +80,7 @@ async function getUsers(req, res) {
     status: u.status,
     createdAt: u.createdAt,
     dailyLimit: u.dailyLimit,
+    unlimited: u.unlimited === true,
     // Metode daftar & login terakhir (untuk ikon di dashboard admin)
     provider: u.provider || filled[uid] || 'unknown',
     lastLoginMethod: u.lastLoginMethod || null,
@@ -180,7 +181,7 @@ async function updateUserRole(req, res) {
 
 async function updateUserLimit(req, res) {
   const { uid } = req.params;
-  const { limit, adjustment } = req.body;
+  const { limit, adjustment, unlimited, reset } = req.body || {};
   const actor = req.user;
 
   const db = getDb();
@@ -189,6 +190,24 @@ async function updateUserLimit(req, res) {
   const target = targetSnap.val();
   if (actor.role !== 'owner' && !canManageRole(actor.role, target.role)) {
     return res.status(403).json({ success: false, message: 'Tidak bisa mengatur limit user dengan role sama atau lebih tinggi' });
+  }
+
+  // Unlimited & kembalikan ke default: khusus owner
+  if ((unlimited !== undefined || reset === true) && actor.role !== 'owner') {
+    return res.status(403).json({ success: false, message: 'Hanya owner yang bisa mengatur limit unlimited atau default' });
+  }
+
+  if (reset === true) {
+    const def = await getDefaultLimit();
+    await db.ref(`users/${uid}`).update({ dailyLimit: def, unlimited: null });
+    await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'update_limit', targetUID: uid, targetUsername: target.username, summary: `Limit dikembalikan ke default (${def})` });
+    return res.json({ success: true, message: `Limit ${target.username} dikembalikan ke default (${def})`, data: { dailyLimit: def, unlimited: false } });
+  }
+
+  if (unlimited === true) {
+    await db.ref(`users/${uid}`).update({ unlimited: true });
+    await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'update_limit', targetUID: uid, targetUsername: target.username, summary: 'Limit diubah ke unlimited' });
+    return res.json({ success: true, message: `Limit ${target.username} diubah ke unlimited`, data: { unlimited: true } });
   }
 
   // Bisa set langsung (limit) atau tambah/kurangi (adjustment)
@@ -201,7 +220,8 @@ async function updateUserLimit(req, res) {
     return res.status(400).json({ success: false, message: 'Limit harus angka positif' });
   }
 
-  await db.ref(`users/${uid}`).update({ dailyLimit: newLimit });
+  // Menetapkan angka (atau unlimited:false) mencabut status unlimited
+  await db.ref(`users/${uid}`).update({ dailyLimit: newLimit, unlimited: null });
   await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'update_limit', targetUID: uid, targetUsername: target.username, summary: `Limit set to ${newLimit}` });
   return res.json({ success: true, message: `Limit ${target.username} diubah ke ${newLimit}` });
 }
@@ -750,7 +770,7 @@ async function getAdminStats(req, res) {
     if ((u.createdAt || 0) >= weekAgo) newWeek++;
     const used = u.lastResetDate === today ? (u.usedToday || 0) : 0;
     usedTodayTotal += used;
-    limitTotalToday += (u.dailyLimit ?? 20);
+    if (u.unlimited !== true) limitTotalToday += (u.dailyLimit ?? 20);
     if (used > 0) activeToday++;
   });
 

@@ -905,7 +905,7 @@
           <td>${Utils.providerCell(u)}</td>
           <td>${Utils.getRoleBadge(u.role)}</td>
           <td>${u.status === 'active' ? '<span class="badge badge-active">Aktif</span>' : '<span class="badge badge-suspended">Suspended</span>'}</td>
-          <td style="font-family:var(--font-mono);font-size:0.78rem">${u.role === 'owner' ? '∞' : (u.usedToday||0) + '/' + (u.dailyLimit||0)}</td>
+          <td style="font-family:var(--font-mono);font-size:0.78rem">${(u.role === 'owner' || u.unlimited) ? '∞' : (u.usedToday||0) + '/' + (u.dailyLimit||0)}</td>
           <td>
             <div style="display:flex;gap:4px">
               ${u.role !== 'owner' ? `<button class="action-btn" style="color:var(--neon-blue);border-color:var(--border-neon-blue)" onclick="manageStaff('${Utils.escapeHtml(u.uid)}')">Role</button>` : ''}
@@ -925,24 +925,36 @@
       const user = allUsers.find(u => u.uid === uid);
       if (!user) return;
       const { overlay } = Utils.createModal(`Limit: @${Utils.escapeHtml(user.username||'')}`, `
-        <div class="text-secondary text-sm" style="margin-bottom:10px">Limit sekarang: <b>${user.dailyLimit ?? 0}</b> / hari (terpakai ${user.usedToday || 0})</div>
+        <div class="text-secondary text-sm" style="margin-bottom:10px">Limit sekarang: <b>${user.unlimited ? '∞' : (user.dailyLimit ?? 0)}</b> / hari (terpakai ${user.usedToday || 0})</div>
         <div class="form-group">
           <label class="form-label">Set Limit Harian</label>
-          <input type="number" class="form-input" id="edit-limit-val" value="${Number(user.dailyLimit) || 0}" min="0" max="9999">
+          <input type="number" class="form-input" id="edit-limit-val" value="${Number(user.dailyLimit) || 0}" min="0" max="9999" ${user.unlimited ? 'disabled' : ''}>
         </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="edit-limit-unl" ${user.unlimited ? 'checked' : ''}> Unlimited</label>
       `, [
         { label: 'Batal', action: 'cancel', class: 'btn-secondary' },
-        { label: 'Simpan', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
-          const limit = parseInt(document.getElementById('edit-limit-val').value);
-          if (!Number.isFinite(limit) || limit < 0) { Toast.warning('Limit tidak valid'); return; }
+        { label: 'Default', action: 'default', class: 'btn-secondary', close: false, onClick: async () => {
           try {
-            await AMApp.apiCall('PUT', `/api/admin/users/${uid}/limit`, { limit });
+            await AMApp.apiCall('PUT', `/api/admin/users/${uid}/limit`, { reset: true });
+            Toast.success('Limit dikembalikan ke default');
+            overlay.remove();
+            await loadAllUsers();
+          } catch (e) { Toast.error(e.message || 'Gagal mengembalikan limit'); }
+        }},
+        { label: 'Simpan', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
+          const unl = document.getElementById('edit-limit-unl').checked;
+          const limit = parseInt(document.getElementById('edit-limit-val').value);
+          if (!unl && (!Number.isFinite(limit) || limit < 0)) { Toast.warning('Limit tidak valid'); return; }
+          try {
+            await AMApp.apiCall('PUT', `/api/admin/users/${uid}/limit`, unl ? { unlimited: true } : { limit });
             Toast.success('Limit diperbarui');
             overlay.remove();
             await loadAllUsers();
           } catch (e) { Toast.error(e.message || 'Gagal update limit'); }
         }}
       ]);
+      const unlBox = document.getElementById('edit-limit-unl'), limBox = document.getElementById('edit-limit-val');
+      if (unlBox && limBox) unlBox.addEventListener('change', () => { limBox.disabled = unlBox.checked; });
     };
 
     // Owner: ganti / hapus PP user (boleh GIF atau MP4)
