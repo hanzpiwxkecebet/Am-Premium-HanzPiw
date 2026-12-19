@@ -716,15 +716,15 @@
     var list = $('jg-list'); list.textContent = '';
     (st.items || []).forEach(function (it) {
       var row = document.createElement('div'); row.className = 'jg-item';
-      var ic = document.createElement('div'); ic.className = 'jg-ic'; ic.textContent = it.type === 'channel' ? '📢' : '👥';
+      var ic = document.createElement('div'); ic.className = 'jg-ic'; ic.textContent = it.type === 'channel' ? '📢' : it.type === 'tiktok' ? '🎵' : '👥';
       var info = document.createElement('div'); info.className = 'jg-info';
       var nm = document.createElement('div'); nm.className = 'jg-name'; nm.textContent = it.name;
       var tg = document.createElement('div'); tg.className = 'jg-tag' + (it.required ? ' req' : '');
-      tg.textContent = it.type === 'channel' ? 'Lebih baik join' : it.required ? 'Wajib' : 'Opsional';
+      tg.textContent = it.type === 'channel' ? 'Lebih baik join' : it.type === 'tiktok' ? 'Lebih baik follow' : it.required ? 'Wajib' : 'Opsional';
       info.appendChild(nm); info.appendChild(tg);
       var stt = document.createElement('div'); stt.className = 'jg-state ' + (it.member === true ? 'ok' : it.member === false ? 'no' : 'na');
       stt.textContent = it.member === true ? '✓' : it.member === false ? '✗' : '';
-      var a = document.createElement('a'); a.className = 'btn btn-secondary jg-join'; a.href = it.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Join';
+      var a = document.createElement('a'); a.className = 'btn btn-secondary jg-join'; a.href = it.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = it.type === 'tiktok' ? 'Follow' : 'Join';
       row.appendChild(ic); row.appendChild(info); row.appendChild(stt); row.appendChild(a); list.appendChild(row);
     });
     var hasPhone = st.phase !== 'phone';

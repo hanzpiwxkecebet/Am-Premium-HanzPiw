@@ -88,4 +88,10 @@ async function adminResetPhone(req, res) {
   return res.json({ success: true, message: 'Nomor direset' });
 }
 
-module.exports = { status, check, claim, adminGet, adminPut, adminPhones, adminResetPhone };
+async function adminResetAll(req, res) {
+  const r = await jg.resetAll(getDb());
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'join_gate', summary: `Reset semua nomor join (${r.phones} nomor)` }).catch(() => {});
+  return res.json({ success: true, message: 'Semua nomor direset', data: r });
+}
+
+module.exports = { adminResetAll, status, check, claim, adminGet, adminPut, adminPhones, adminResetPhone };

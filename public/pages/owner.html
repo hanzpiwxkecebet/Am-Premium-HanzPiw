@@ -451,6 +451,7 @@
         <div id="jg-rows" style="display:flex;flex-direction:column;gap:10px"></div>
         <button class="btn btn-secondary btn-full" id="jg-add" type="button" style="margin-top:10px">+ Tambah</button>
         <button class="btn btn-primary btn-full" id="jg-save" type="button" style="margin-top:10px">Simpan</button>
+        <button class="btn btn-secondary btn-full" id="jg-reset-all" type="button" style="margin-top:10px">Reset semua nomor</button>
         <input class="form-input" id="jg-find" placeholder="Cari nomor / nama / email" style="margin-top:16px">
         <div id="jg-found" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
       </div>
@@ -1530,16 +1531,16 @@
         row.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;border:1px solid var(--border-glass)';
         const mk = (ph, key, w) => { const inp = document.createElement('input'); inp.className = 'form-input'; inp.placeholder = ph; inp.value = it[key] || ''; inp.maxLength = key === 'name' ? 60 : 200; inp.addEventListener('input', () => { it[key] = inp.value; }); return inp; };
         row.appendChild(mk('Nama', 'name'));
-        row.appendChild(mk('Link (https://chat.whatsapp.com/… / https://whatsapp.com/channel/…)', 'link'));
+        row.appendChild(mk('Link (WhatsApp / Channel / TikTok)', 'link'));
         const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:10px;align-items:center';
         const sel = document.createElement('select'); sel.className = 'form-input'; sel.style.flex = '1';
-        [['group', 'Grup'], ['channel', 'Channel']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; if (it.type === v) o.selected = true; sel.appendChild(o); });
+        [['group', 'Grup'], ['channel', 'Channel'], ['tiktok', 'TikTok']].forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; if (it.type === v) o.selected = true; sel.appendChild(o); });
         const lab = document.createElement('label'); lab.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:.85rem';
-        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.type !== 'channel' && it.required !== false;
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = (it.type || 'group') === 'group' && it.required !== false;
         cb.addEventListener('change', () => { it.required = cb.checked; });
         lab.appendChild(cb); lab.appendChild(document.createTextNode('Wajib'));
-        sel.addEventListener('change', () => { it.type = sel.value; if (sel.value === 'channel') { it.required = false; cb.checked = false; } lab.style.display = sel.value === 'channel' ? 'none' : 'flex'; });
-        lab.style.display = it.type === 'channel' ? 'none' : 'flex';
+        sel.addEventListener('change', () => { it.type = sel.value; if (sel.value !== 'group') { it.required = false; cb.checked = false; } lab.style.display = sel.value !== 'group' ? 'none' : 'flex'; });
+        lab.style.display = it.type === 'channel' || it.type === 'tiktok' ? 'none' : 'flex';
         const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-secondary'; del.textContent = 'Hapus';
         del.addEventListener('click', () => { jgItems.splice(i, 1); jgPaint(); });
         bar.append(sel, lab, del); row.appendChild(bar); box.appendChild(row);
@@ -1581,6 +1582,10 @@
         row.append(info, btn); box.appendChild(row);
       });
     }
+    document.getElementById('jg-reset-all').addEventListener('click', async () => {
+      if (!confirm('Reset SEMUA nomor wajib join? Semua user harus verifikasi nomor lagi.')) return;
+      try { const d = (await AMApp.apiCall('POST', '/api/admin/join-gate/reset-all', {})).data || {}; Toast.success('Saved (' + (d.phones || 0) + ')'); jgFind(); } catch (e) { Toast.error(e.message || 'Gagal'); }
+    });
     document.getElementById('jg-find').addEventListener('input', () => { clearTimeout(jgFindTimer); jgFindTimer = setTimeout(jgFind, 400); });
 
     // ── Warna Liquid Glass (khusus owner) ──

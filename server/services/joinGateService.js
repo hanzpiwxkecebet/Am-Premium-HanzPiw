@@ -17,6 +17,7 @@ const botBase = () => String(process.env.WA_NOTIFY_URL || '').replace(/\/+$/, ''
 const hdr = () => ({ 'x-api-key': process.env.WA_NOTIFY_KEY, 'Content-Type': 'application/json' });
 
 const GROUP_RE = /^https:\/\/chat\.whatsapp\.com\/([A-Za-z0-9_-]{10,40})\/?(\?.*)?$/;
+const TIKTOK_RE = /^https:\/\/((www|vm|vt|m)\.)?tiktok\.com\/[^\s]{1,150}$/;
 const CHAN_RE = /^https:\/\/whatsapp\.com\/channel\/([A-Za-z0-9_-]{8,60})\/?(\?.*)?$/;
 
 function cleanItems(input, prev) {
@@ -25,10 +26,10 @@ function cleanItems(input, prev) {
   const out = [];
   for (const raw of list.slice(0, MAX_ITEMS)) {
     if (!raw || typeof raw !== 'object') continue;
-    const type = raw.type === 'channel' ? 'channel' : 'group';
+    const type = raw.type === 'channel' ? 'channel' : raw.type === 'tiktok' ? 'tiktok' : 'group';
     const link = String(raw.link || '').trim().slice(0, 200);
-    if (!(type === 'group' ? GROUP_RE : CHAN_RE).test(link)) throw Object.assign(new Error('Link ' + (type === 'group' ? 'grup' : 'channel') + ' tidak valid: ' + link.slice(0, 60)), { status: 400 });
-    const name = String(raw.name || '').replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, 40) || (type === 'group' ? 'Grup WhatsApp' : 'Channel WhatsApp');
+    if (!({ group: GROUP_RE, channel: CHAN_RE, tiktok: TIKTOK_RE })[type].test(link)) throw Object.assign(new Error('Link ' + ({ group: 'grup', channel: 'channel', tiktok: 'TikTok' })[type] + ' tidak valid: ' + link.slice(0, 60)), { status: 400 });
+    const name = String(raw.name || '').replace(/[\u0000-\u001F]/g, ' ').trim().slice(0, 40) || ({ group: 'Grup WhatsApp', channel: 'Channel WhatsApp', tiktok: 'TikTok' })[type];
     const id = /^[a-z0-9]{6,12}$/.test(String(raw.id || '')) ? raw.id : crypto.randomBytes(5).toString('hex');
     const prevItem = old.get(id);
     out.push({
@@ -117,7 +118,7 @@ async function evaluate(db, uid, user, { force = false } = {}) {
   if (!r.ok) return { enabled: true, ok: false, phase: 'check', phone: maskPhone(phone), items: items.map((i) => publicItem(i, null)), error: r.error || 'Bot tidak bisa dihubungi' };
 
   const res = {};
-  for (const i of items) res[i.id] = i.type === 'channel' ? null : (r.results[i.id] === true ? true : r.results[i.id] === false ? false : null);
+  for (const i of items) res[i.id] = i.type !== 'group' ? null : (r.results[i.id] === true ? true : r.results[i.id] === false ? false : null);
   const ok = !items.some((i) => i.required && res[i.id] === false);
   // simpan jid yang berhasil dikenali bot supaya tidak dicari ulang
   try {
@@ -182,6 +183,25 @@ async function claimByBot(db, rawCode, rawNumber) {
   return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone), uid } };
 }
 
+// Hapus semua nomor terverifikasi + kode klaim. Semua user harus verifikasi nomor lagi.
+async function resetAll(db) {
+  const [phones, claims, codes] = await Promise.all([
+    db.ref('joinPhones').once('value'), db.ref('joinClaimUid').once('value'), db.ref('joinClaim').once('value'),
+  ]);
+  const upd = {};
+  let users = 0;
+  const pv = phones.val() || {};
+  for (const phone of Object.keys(pv)) {
+    upd[`joinPhones/${phone}`] = null;
+    const uid = pv[phone];
+    if (uid && typeof uid === 'string') { upd[`users/${uid}/joinPhone`] = null; upd[`users/${uid}/joinPhoneAt`] = null; upd[`users/${uid}/joinCheck`] = null; users++; }
+  }
+  for (const uid of Object.keys(claims.val() || {})) upd[`joinClaimUid/${uid}`] = null;
+  for (const code of Object.keys(codes.val() || {})) upd[`joinClaim/${code}`] = null;
+  if (Object.keys(upd).length) await db.ref().update(upd);
+  return { users, phones: Object.keys(pv).length };
+}
+
 async function finishClaim(db, uid, code) {
   try { await db.ref(`joinClaim/${String(code || '').toUpperCase()}`).remove(); } catch (e) { /* abaikan */ }
   try { await db.ref(`joinClaimUid/${uid}`).remove(); } catch (e) { /* abaikan */ }
@@ -205,4 +225,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };
+module.exports = { resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };

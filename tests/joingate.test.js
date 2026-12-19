@@ -183,3 +183,19 @@ test('owner: cari & reset nomor terverifikasi', async () => {
   const c = (await jg.startClaim(state.db, 'u2', {})).data.code;
   assert.equal((await jg.claimByBot(state.db, c, '6281234567890')).status, 200);
 });
+
+test('tiktok: cleanItems menerima link TikTok (opsional) dan menolak link lain', () => {
+  const r = jg.cleanItems([{ name: 'TT', type: 'tiktok', link: 'https://www.tiktok.com/@hanz', required: true }]);
+  assert.equal(r[0].type, 'tiktok'); assert.equal(r[0].required, false);
+  assert.throws(() => jg.cleanItems([{ type: 'tiktok', link: 'https://evil.com/tiktok.com/x' }]));
+});
+
+test('resetAll menghapus nomor, klaim, dan data user', async () => {
+  const db = new FakeDb({ joinPhones: { '6281': 'u1', '6282': 'u2' }, joinClaimUid: { u1: 'HANZ-AAAAA' }, joinClaim: { 'HANZ-AAAAA': { uid: 'u1' } }, users: { u1: { joinPhone: '6281', joinPhoneAt: 1, joinCheck: { ok: true } }, u2: { joinPhone: '6282' } } });
+  const r = await jg.resetAll(db);
+  assert.equal(r.phones, 2);
+  assert.equal((await db.ref('joinPhones').once('value')).val(), null);
+  const u1 = (await db.ref('users/u1').once('value')).val() || {};
+  assert.equal(u1.joinPhone, undefined); assert.equal(u1.joinCheck, undefined);
+  assert.equal((await db.ref('joinClaim').once('value')).val(), null);
+});
