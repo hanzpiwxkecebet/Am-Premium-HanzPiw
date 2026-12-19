@@ -910,6 +910,7 @@
             <div style="display:flex;gap:4px">
               ${u.role !== 'owner' ? `<button class="action-btn" style="color:var(--neon-blue);border-color:var(--border-neon-blue)" onclick="manageStaff('${Utils.escapeHtml(u.uid)}')">Role</button>` : ''}
               <button class="action-btn" style="color:var(--text-warning);border-color:rgba(255,170,0,0.3)" onclick="editLimit('${Utils.escapeHtml(u.uid)}')">Limit</button>
+              ${u.role !== 'owner' && u.status === 'active' ? `<button class="action-btn" style="color:var(--neon-blue);border-color:var(--border-neon-blue)" onclick="loginAs('${Utils.escapeHtml(u.uid)}','${Utils.escapeHtml(u.username||'')}')">Masuk</button>` : ''}
               <button class="action-btn" onclick="changePhoto('${Utils.escapeHtml(u.uid)}')">PP</button>
               ${u.status === 'active' && u.role !== 'owner'
                 ? `<button class="action-btn" style="color:var(--text-error);border-color:rgba(255,34,68,0.3)" onclick="toggleUser('${Utils.escapeHtml(u.uid)}','${Utils.escapeHtml(u.username||'')}','suspend')">Suspend</button>`
@@ -920,6 +921,18 @@
         </tr>
       `).join('');
     }
+
+    window.loginAs = async function(uid, username) {
+      if (!confirm(`Login sebagai @${username}? (hanya lihat, maksimal 60 menit)`)) return;
+      try {
+        const res = await AMApp.apiCall('POST', `/api/admin/users/${uid}/impersonate`, {});
+        const token = res && res.data && res.data.customToken;
+        if (!token) throw new Error('Token tidak diterima');
+        await firebase.auth().signInWithCustomToken(token);
+        if (window.Cache) window.Cache.clear();
+        (window.top || window).location.href = '/dashboard';
+      } catch (e) { Toast.error(e.message || 'Gagal login sebagai user'); }
+    };
 
     window.editLimit = function(uid) {
       const user = allUsers.find(u => u.uid === uid);

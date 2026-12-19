@@ -43,6 +43,7 @@ router.post('/push/remove', verifyToken, acctLimit, acct.unsubscribePush);
 
 // Register profil (dipanggil setelah akun Firebase dibuat di client).
 // Pakai verifyTokenOnly karena profil belum ada di database.
+router.post('/impersonate/exit', authLimiter, require('../controllers/impersonateController').exit);
 router.post('/register', authLimiter, verifyTokenOnly, registerUser);
 
 // Cek ketersediaan username (form daftar). Tidak mengembalikan data akun.

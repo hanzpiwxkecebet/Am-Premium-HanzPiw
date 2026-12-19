@@ -106,7 +106,7 @@ function install({ db, axiosGet, axiosPost } = {}) {
     if (request === 'firebase-admin') return { apps: [], credential: {}, initializeApp() {}, database: () => state.db, auth: () => ({}) };
     if (/config\/firebase$/.test(request)) {
       return {
-        getDb: () => state.db, getAuth: () => ({}), initFirebase() {}, resetConnection() {},
+        getDb: () => state.db, getAuth: () => state.auth || {}, initFirebase() {}, resetConnection() {},
         withTimeout: (p) => p, diagnose: async () => ({}), admin: {},
       };
     }

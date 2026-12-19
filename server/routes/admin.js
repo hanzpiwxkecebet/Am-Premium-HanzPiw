@@ -77,6 +77,7 @@ router.put('/ops/alerts', ...menu('ops'), ops.putFlags);
 router.post('/ops/telegram-test', ...menu('ops'), ops.testTelegram);
 router.post('/ops/backup', ...menu('ops'), ops.backupNow);
 router.get('/ops/backup/download', ...menu('ops'), ops.backupDownload);
+router.post('/users/:uid/impersonate', ...menu('staff'), require('../controllers/impersonateController').start);
 router.post('/ops/restore', ...menu('ops'), requireMinRole('owner'), ops.restoreBackup); // berbahaya: khusus owner
 router.post('/ops/health', ...menu('ops'), ops.healthNow);
 router.get('/ops/dupes', ...menu('ops'), ops.getDupes);

@@ -37,6 +37,11 @@ async function verifyToken(req, res, next) {
     const decoded = await getAuth().verifyIdToken(token);
     const uid = decoded.uid;
 
+    // Sesi "login sebagai user" (dari owner) dibatasi 60 menit
+    if (decoded.impersonatedBy && Date.now() - Number(decoded.impersonatedAt || 0) > 60 * 60 * 1000) {
+      return res.status(401).json({ success: false, code: 'IMPERSONATE_EXPIRED', message: 'Sesi login sebagai user sudah berakhir. Kembali ke akun owner.' });
+    }
+
     // Role & status dari database (source of truth), dengan cache pendek.
     // Hanya field yang dibutuhkan yang dibaca (bukan seluruh node users/{uid}).
     let userData = readUserCache(uid);
@@ -77,6 +82,7 @@ async function verifyToken(req, res, next) {
       name: userData.name,
       email: userData.email,
       menuAccess: userData.menuAccess || null,
+      ...(decoded.impersonatedBy ? { impersonatedBy: decoded.impersonatedBy } : {}),
     };
     next();
   } catch (err) {

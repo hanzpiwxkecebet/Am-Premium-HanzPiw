@@ -48,6 +48,7 @@ const Auth = {
 
       firebase.auth().onAuthStateChanged(async (user) => {
         this.user = user;
+        try { this.impersonationBar(user); } catch (e) { /* abaikan */ }
         if (!settled) { settle(user); return; }
         // Perubahan state berikutnya (mis. logout dari tab lain)
         if (user) await this.loadUserData(); else this.userData = null;
@@ -193,6 +194,42 @@ const Auth = {
     const provider = new firebase.auth.GoogleAuthProvider();
     this.markLogin('google');
     await firebase.auth().signInWithRedirect(provider);
+  },
+
+  /** Penanda "login sebagai user" (owner): tombol melayang + tombol kembali ke akun owner */
+  async impersonationBar(user) {
+    const old = document.getElementById('imp-bar');
+    if (!user) { if (old) old.remove(); return; }
+    let claims = {};
+    try { claims = (await user.getIdTokenResult()).claims || {}; } catch (e) { return; }
+    if (!claims.impersonatedBy) { if (old) old.remove(); return; }
+    if (old) return;
+    const bar = document.createElement('div');
+    bar.id = 'imp-bar';
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:2147483000;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:rgba(255,170,0,0.96);color:#1a1200;font:600 12px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,0.45)';
+    const label = document.createElement('span');
+    label.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    label.textContent = 'Login sebagai @' + (claims.impersonatedName || 'user') + ' · hanya lihat';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Kembali';
+    btn.style.cssText = 'border:0;border-radius:999px;padding:7px 14px;background:#1a1200;color:#ffb400;font:700 12px system-ui,sans-serif;cursor:pointer;white-space:nowrap';
+    btn.onclick = async () => {
+      btn.disabled = true; btn.textContent = '...';
+      try {
+        const tok = await user.getIdToken();
+        const { data } = await AMApp.requestJson('/api/auth/impersonate/exit', { method: 'POST', headers: { Authorization: 'Bearer ' + tok } }, 15000);
+        if (!data || !data.success || !data.data || !data.data.customToken) throw new Error((data && data.message) || 'Gagal kembali');
+        await firebase.auth().signInWithCustomToken(data.data.customToken);
+        if (window.Cache) window.Cache.clear();
+        (window.top || window).location.href = '/owner';
+      } catch (e) {
+        btn.disabled = false; btn.textContent = 'Kembali';
+        if (window.Toast) Toast.error(e.message || 'Gagal kembali ke akun owner');
+      }
+    };
+    bar.appendChild(label); bar.appendChild(btn);
+    document.body.appendChild(bar);
   },
 
   async logout() {

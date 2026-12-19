@@ -139,6 +139,9 @@ app.use(express.static(path.join(__dirname, '../public'), {
   },
 }));
 
+// Sesi login-sebagai-user = hanya lihat
+app.use('/api', require('./middleware/impersonation').impersonationGate);
+
 // API Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/generator', require('./routes/generator'));
