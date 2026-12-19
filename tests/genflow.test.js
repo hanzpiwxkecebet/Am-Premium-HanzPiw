@@ -73,6 +73,8 @@ test('submitVerify: link salah (400) -> tetap failed, limit tidak dikembalikan',
   const r = await call(gen.submitVerify, verifyReq());
   assert.equal(r.statusCode, 502); assert.ok(!r.body.refunded);
   assert.equal(state.db.root.usage.u1.reqid0001.status, 'failed');
+  const day = Object.values(state.db.root.statsDaily || {})[0] || {};
+  assert.equal(day.fail, 1);
 });
 
 test('genLoad: level stok, beban, estimasi, dan EMA waktu kirim', async () => {

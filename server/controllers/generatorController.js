@@ -212,6 +212,8 @@ async function submitVerify(req, res) {
     await usageRef.update({ status: 'failed', completedAt: Date.now(), duration, error: err.message });
     await updateStats(uid, false);
     await bumpGlobalStat('totalFailed', 1);
+    await stats.bump('fail');
+    await stats.markActive(uid);
 
     // Unlock system email if used
     if (method === 'system') {
