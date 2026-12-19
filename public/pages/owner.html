@@ -509,6 +509,7 @@
         <div class="form-group">
           <label class="form-label">Limit Default Harian (user baru; saat simpan ditanya apakah diterapkan ke user lama)</label>
           <input type="number" class="form-input" id="owner-default-limit" min="0" max="9999">
+          <button type="button" class="btn btn-secondary btn-sm" id="apply-default-limit-btn" style="margin-top:8px">Terapkan ke semua user</button>
         </div>
         <div class="form-group">
           <label class="form-label">Versi Aplikasi</label>
@@ -1859,6 +1860,22 @@
         await AMApp.apiCall('POST', '/api/admin/system/reset-stats');
         Toast.success('Global stats direset');
       } catch (e) { Toast.error(e.message || 'Gagal reset stats'); }
+    });
+
+    document.getElementById('apply-default-limit-btn').addEventListener('click', async () => {
+      const cur = parseInt(document.getElementById('owner-default-limit').value);
+      if (!Number.isFinite(cur) || cur < 0) { Toast.warning('Isi limit default dulu'); return; }
+      if (!confirm(`Timpa limit SEMUA user (kecuali owner & yang unlimited) jadi ${cur}/hari? Limit tambahan dari redeem/edit manual akan HILANG.`)) return;
+      const btn = document.getElementById('apply-default-limit-btn');
+      Utils.setButtonLoading(btn);
+      try {
+        // simpan nilai di form sebagai default sistem dulu, supaya yang diterapkan = yang terlihat di form
+        await AMApp.apiCall('PUT', '/api/admin/system', { defaultDailyLimit: cur });
+        loadedDefaultLimit = cur;
+        const r = await AMApp.apiCall('POST', '/api/admin/system/apply-default-limit');
+        Toast.success(r.message || 'Limit diterapkan');
+        if (typeof loadAllUsers === 'function') loadAllUsers();
+      } catch (e) { Toast.error(e.message || 'Gagal menerapkan limit'); } finally { Utils.setButtonLoading(btn, false); }
     });
 
     document.getElementById('reset-all-limits-btn').addEventListener('click', async () => {
