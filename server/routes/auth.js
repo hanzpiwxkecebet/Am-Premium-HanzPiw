@@ -17,7 +17,7 @@ const {
   updateUsername,
   recordLoginMethod,
   getRole,
-  animStart, animChunk, getTopAdmins,
+  bannerStart, bannerChunk, bannerSave, animStart, animChunk, getTopAdmins,
 } = require('../controllers/authController');
 
 const extras = require('../controllers/songExtrasController');
@@ -59,6 +59,9 @@ router.get('/profile', verifyTokenOnly, getProfile);
 router.put('/profile', verifyToken, updateProfile);
 router.post('/anim/start', verifyToken, animStart);
 router.post('/anim/chunk', verifyToken, animChunk);
+router.post('/banner/start', verifyToken, bannerStart);
+router.post('/banner/chunk', verifyToken, bannerChunk);
+router.put('/banner', verifyToken, bannerSave);
 
 // Ganti username (cooldown 7 hari)
 router.put('/username', authLimiter, verifyToken, updateUsername);

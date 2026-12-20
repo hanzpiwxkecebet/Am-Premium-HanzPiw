@@ -7,6 +7,7 @@ const { getDefaultLimit } = require('../services/limitService');
 const { providerFromRecord } = require('../services/providerService');
 const { expirePremiumIfNeeded } = require('../services/premiumService');
 const photos = require('../services/photoService');
+const banners = require('../services/bannerService');
 const axios = require('axios');
 
 const ROLE_HIERARCHY = { user: 0, premium: 1, moderator: 2, admin: 3, manager: 4, owner: 5 };
@@ -251,7 +252,9 @@ async function getProfile(req, res) {
   // Never send sensitive fields
   delete data.usedToday;
   const animMeta = await photos.getAnimMeta(db, uid).catch(() => null);
-  return res.json({ success: true, data: { ...data, photoURL, photoAnim: animMeta ? { type: animMeta.t, url: photos.animUrl(uid, animMeta) } : null, uid } });
+  const banner = banners.bannerOf(uid, data);
+  delete data.banner;
+  return res.json({ success: true, data: { ...data, banner, photoURL, photoAnim: animMeta ? { type: animMeta.t, url: photos.animUrl(uid, animMeta) } : null, uid } });
 }
 
 /**
@@ -269,6 +272,28 @@ async function animChunk(req, res) {
   try {
     await photos.putAnimChunk(getDb(), req.user.uid, req.body && req.body.index, req.body && req.body.data);
     return res.json({ success: true });
+  } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+}
+
+// Banner profil: unggah MP4 per potongan (start -> chunk... -> PUT /banner {mode:'upload'}), atau link, atau kembali ke bawaan
+async function bannerStart(req, res) {
+  try { return res.json({ success: true, data: await banners.start(getDb(), req.user.uid, req.body && req.body.size) }); }
+  catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+}
+async function bannerChunk(req, res) {
+  try { await banners.putChunk(getDb(), req.user.uid, req.body && req.body.index, req.body && req.body.data); return res.json({ success: true }); }
+  catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+}
+async function bannerSave(req, res) {
+  const mode = req.body && req.body.mode;
+  try {
+    const db = getDb(); const uid = req.user.uid;
+    let banner;
+    if (mode === 'upload') banner = await banners.commitUpload(db, uid);
+    else if (mode === 'link') banner = await banners.setLink(db, uid, req.body.url);
+    else if (mode === 'default') banner = await banners.reset(db, uid);
+    else return res.status(400).json({ success: false, message: 'Mode tidak valid' });
+    return res.json({ success: true, message: 'Banner diperbarui', data: { banner } });
   } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
 }
 
@@ -390,4 +415,4 @@ async function getRole(req, res) {
 }
 
 module.exports = {
-  animStart, animChunk, getTopAdmins, registerUser, checkUsernameAvailable, loginWithUsername, getProfile, updateProfile, updateUsername, recordLoginMethod, getRole };
+  bannerStart, bannerChunk, bannerSave, animStart, animChunk, getTopAdmins, registerUser, checkUsernameAvailable, loginWithUsername, getProfile, updateProfile, updateUsername, recordLoginMethod, getRole };

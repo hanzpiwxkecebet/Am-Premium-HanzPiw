@@ -61,6 +61,24 @@ router.get('/avatar/:file', async (req, res) => {
   return res.status(206).send(buf.subarray(range.start, range.end + 1));
 });
 
+// Banner profil hasil unggahan (MP4). Versi di ?v= jadi aman di-cache lama.
+router.get('/banner/:file', async (req, res) => {
+  const m = /^([A-Za-z0-9_-]{6,128})\.mp4$/.exec(String(req.params.file || ''));
+  if (!m) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const db = getDb();
+  const meta = (await db.ref(`userBannerMeta/${m[1]}`).once('value')).val();
+  if (!meta || !meta.n) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const parts = await Promise.all(Array.from({ length: meta.n }, (_, i) => db.ref(`userBannerData/${m[1]}/${i}`).once('value').then((x) => x.val())));
+  if (parts.some((x) => typeof x !== 'string')) return res.status(404).json({ success: false, message: 'Tidak ditemukan' });
+  const buf = Buffer.concat(parts.map((x) => Buffer.from(x, 'base64')));
+  const range = require('../services/songService').parseRange(req.headers.range, buf.length);
+  const head = { 'Content-Type': 'video/mp4', 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable' };
+  if (!range) { res.set({ ...head, 'Content-Range': `bytes */${buf.length}` }); return res.status(416).end(); }
+  if (!range.partial) { res.set({ ...head, 'Content-Length': String(buf.length) }); return res.send(buf); }
+  res.set({ ...head, 'Content-Range': `bytes ${range.start}-${range.end}/${buf.length}`, 'Content-Length': String(range.end - range.start + 1) });
+  return res.status(206).send(buf.subarray(range.start, range.end + 1));
+});
+
 // Public announcements (active only) — di-cache di edge Vercel supaya tidak kena cold start
 router.get('/announcements', async (req, res) => {
   res.set('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=300');

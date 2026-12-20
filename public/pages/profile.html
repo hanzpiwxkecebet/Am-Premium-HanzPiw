@@ -105,6 +105,10 @@
         <div><span class="settings-icon"><i class="ic ic-user"></i></span><span class="settings-label">Ganti Foto Profil</span></div>
         <span class="settings-arrow">›</span>
       </div>
+      <div class="settings-item" id="edit-banner-btn">
+        <div><span class="settings-icon"><i class="ic ic-pencil"></i></span><span class="settings-label">Ganti Banner</span></div>
+        <span class="settings-arrow">›</span>
+      </div>
       <div class="settings-item" id="edit-name-btn">
         <div><span class="settings-icon"><i class="ic ic-pencil"></i></span><span class="settings-label">Edit Nama</span></div>
         <span class="settings-arrow">›</span>
@@ -238,6 +242,7 @@
   <script src="/assets/js/notifications.js"></script>
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/banner.js?v=1"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script>
@@ -430,6 +435,7 @@
           ${ud.status === 'active' ? '<span class="badge badge-active">Aktif</span>' : '<span class="badge badge-suspended">Suspended</span>'}
         </div>
       `;
+      try { Banner.attach(hero, ud.banner); } catch (e) { /* abaikan */ }
       if (ud.photoAnim && ud.photoAnim.url) { const pa = document.getElementById('pf-avatar'); if (pa) { pa.textContent = ''; pa.appendChild(Utils.mediaEl(ud.photoAnim.url, 'border-radius:50%')); } } // PP bergerak
 
       if (typeof applyCosmetics === 'function') applyCosmetics();
@@ -622,6 +628,51 @@
         });
         // pratinjau lokal MP4 (blob)
       }
+
+
+      // ── Banner profil ────────────────────────────────────────
+      function openBannerModal() {
+        const cur = ud.banner || { url: Banner.DEFAULT_URL, kind: 'video', source: 'default' };
+        const { overlay } = Utils.createModal('Ganti Banner', `
+          <div id="bn-prev" style="position:relative;height:110px;border-radius:12px;overflow:hidden;margin-bottom:12px"></div>
+          <div class="form-group">
+            <label class="form-label">Unggah MP4 (maks 4 MB)</label>
+            <input type="file" id="bn-file" accept="video/mp4" class="form-input">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Atau link (https, .mp4 / .webm / .gif / .jpg / .png / .webp)</label>
+            <input type="url" id="bn-link" class="form-input" placeholder="https://..." value="${cur.source === 'link' ? Utils.escapeHtml(cur.url) : ''}" maxlength="300" autocomplete="off">
+          </div>
+          <div id="bn-prog" class="text-xs text-muted"></div>
+        `, [
+          { label: 'Batalkan', action: 'cancel', class: 'btn-secondary' },
+          { label: 'Bawaan', action: 'default', class: 'btn-secondary', close: false, onClick: async () => {
+            try { const d = (await AMApp.apiCall('PUT', '/api/auth/banner', { mode: 'default' })).data; applyProfileChange({ banner: d.banner }); Toast.success('Banner dikembalikan'); overlay.querySelector('[data-action="cancel"]').click(); } catch (e) { Toast.error(e.message || 'Gagal'); }
+          } },
+          { label: 'Simpan', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
+            const f = overlay.querySelector('#bn-file').files[0];
+            const link = overlay.querySelector('#bn-link').value.trim();
+            const prog = overlay.querySelector('#bn-prog');
+            try {
+              let d;
+              if (f) {
+                if (!(f.type === 'video/mp4' || /\.mp4$/i.test(f.name))) { Toast.warning('File harus MP4'); return; }
+                if (f.size > 4 * 1024 * 1024) { Toast.warning('MP4 maksimal 4 MB'); return; }
+                await Utils.uploadAnim(f, 'mp4', '/api/auth/banner', (pc) => { prog.textContent = 'Mengunggah… ' + pc + '%'; });
+                d = (await AMApp.apiCall('PUT', '/api/auth/banner', { mode: 'upload' }, {}, 60000)).data;
+              } else if (link) {
+                d = (await AMApp.apiCall('PUT', '/api/auth/banner', { mode: 'link', url: link })).data;
+              } else { Toast.warning('Pilih file MP4 atau isi link'); return; }
+              applyProfileChange({ banner: d.banner }); Toast.success('Banner diperbarui');
+              overlay.querySelector('[data-action="cancel"]').click();
+            } catch (e) { prog.textContent = ''; Toast.error(e.message || 'Gagal menyimpan'); }
+          } },
+        ]);
+        try { Banner.attach(overlay.querySelector('#bn-prev'), cur); } catch (e) { /* abaikan */ }
+        const fi = overlay.querySelector('#bn-file');
+        fi.addEventListener('change', () => { const f = fi.files[0]; if (f) { try { Banner.attach(overlay.querySelector('#bn-prev'), { url: URL.createObjectURL(f), kind: 'video' }); } catch (e) { /* abaikan */ } } });
+      }
+      document.getElementById('edit-banner-btn').addEventListener('click', openBannerModal);
 
       document.getElementById('edit-photo-btn').addEventListener('click', openPhotoModal);
       // Klik avatar di atas juga membuka editor foto (hero digambar ulang, jadi pakai delegasi)
