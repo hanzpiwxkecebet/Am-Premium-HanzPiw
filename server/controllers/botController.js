@@ -105,14 +105,26 @@ async function rating(req, res) {
 async function joinClaim(req, res) {
   const db = getDb(), jg = require('../services/joinGateService');
   const code = req.body && req.body.code;
+  // Bot tidak membalas di WhatsApp: semua hasil dicatat di website (joinLog) dan tampil di halaman Wajib Join.
+  if (req.body && req.body.error === 'NUMBER_UNREADABLE') {
+    const rec = (await db.ref(`joinClaim/${String(code || '').trim().toUpperCase()}`).once('value')).val();
+    if (rec && rec.uid) await jg.logClaim(db, rec.uid, 'warn', 'Bot tidak bisa membaca nomor WhatsApp kamu. Coba kirim kode dari chat pribadi, bukan dari grup.');
+    return res.json({ success: true, data: { ok: false, error: true, missing: [] } });
+  }
   const r = await jg.claimByBot(db, code, req.body && req.body.number);
-  if (r.status !== 200) return res.status(r.status).json({ success: false, message: r.message });
-  // setelah nomor terklaim, langsung cek keanggotaan grup supaya bot bisa memberi tahu hasilnya
+  if (r.status !== 200) {
+    await jg.logClaim(db, r.uid, 'err', r.message);
+    return res.status(r.status).json({ success: false, message: r.message });
+  }
+  // setelah nomor terklaim, langsung cek keanggotaan grup
   const uid = r.data.uid;
   const user = (await db.ref(`users/${uid}`).once('value')).val() || {};
   const st = await jg.evaluate(db, uid, user, { force: true });
   const missing = (st.items || []).filter((i) => i.required && i.member === false).map((i) => i.name);
   if (st.ok) await jg.finishClaim(db, uid, code);
+  if (st.error) await jg.logClaim(db, uid, 'warn', 'Nomor ' + r.data.phone + ' diterima, tapi pengecekan grup sedang bermasalah. Tekan Cek beberapa saat lagi.');
+  else if (st.ok) await jg.logClaim(db, uid, 'ok', 'Berhasil! Nomor ' + r.data.phone + ' terverifikasi dan kamu sudah join semua grup wajib.');
+  else await jg.logClaim(db, uid, 'err', 'Nomor ' + r.data.phone + ' diterima, tapi kamu belum join: ' + (missing.join(', ') || 'grup wajib') + '. Join dulu lalu tekan Cek.');
   return res.json({ success: true, message: r.message, data: { ok: !!st.ok, error: !!st.error, missing } });
 }
 

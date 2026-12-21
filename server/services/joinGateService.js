@@ -169,18 +169,33 @@ async function claimByBot(db, rawCode, rawNumber) {
   if (!phone) return { status: 400, message: 'Nomor WhatsApp tidak valid' };
   const rec = (await db.ref(`joinClaim/${code}`).once('value')).val();
   if (!rec || !rec.uid) return { status: 400, message: 'Kode salah' };
-  if (Date.now() > (rec.exp || 0)) { await db.ref(`joinClaim/${code}`).remove(); return { status: 400, message: 'Kode kedaluwarsa' }; }
+  if (Date.now() > (rec.exp || 0)) { await db.ref(`joinClaim/${code}`).remove(); return { status: 400, message: 'Kode kedaluwarsa', uid: rec.uid }; }
   const uid = rec.uid;
   const user = (await db.ref(`users/${uid}`).once('value')).val() || {};
   if (user.joinPhone === phone) return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone), uid } };
   const blocked = changeBlock(user);
-  if (blocked) return blocked;
+  if (blocked) return { ...blocked, uid };
   const tx = await db.ref(`joinPhones/${phone}`).transaction((cur) => (cur && cur !== uid ? undefined : uid));
-  if (!tx || !tx.committed) return { status: 409, message: 'Nomor ini sudah dipakai akun lain' };
+  if (!tx || !tx.committed) return { status: 409, message: 'Nomor ini sudah dipakai akun lain', uid };
   if (user.joinPhone && user.joinPhone !== phone) { try { await db.ref(`joinPhones/${user.joinPhone}`).remove(); } catch (e) { /* abaikan */ } }
   await db.ref(`users/${uid}`).update({ joinPhone: phone, joinPhoneAt: Date.now(), joinCheck: null });
   // kode dibiarkan sampai semua grup terpenuhi (finishClaim), supaya user bisa kirim ulang setelah join
   return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone), uid } };
+}
+
+// Catatan hasil verifikasi per user (tampil di halaman Wajib Join). Bot tidak membalas apa pun di WhatsApp.
+const LOG_MAX = 8;
+async function logClaim(db, uid, level, msg) {
+  if (!uid) return;
+  try {
+    const cur = (await db.ref(`joinLog/${uid}`).once('value')).val();
+    const list = (Array.isArray(cur) ? cur : []).filter(Boolean).slice(0, LOG_MAX - 1);
+    list.unshift({ t: Date.now(), l: level, m: String(msg || '').slice(0, 200) });
+    await db.ref(`joinLog/${uid}`).set(list);
+  } catch (e) { /* log tidak boleh menggagalkan verifikasi */ }
+}
+async function readLog(db, uid) {
+  try { const v = (await db.ref(`joinLog/${uid}`).once('value')).val(); return Array.isArray(v) ? v.filter(Boolean) : []; } catch (e) { return []; }
 }
 
 // Hapus semua nomor terverifikasi + kode klaim. Semua user harus verifikasi nomor lagi.
@@ -198,6 +213,7 @@ async function resetAll(db) {
   }
   for (const uid of Object.keys(claims.val() || {})) upd[`joinClaimUid/${uid}`] = null;
   for (const code of Object.keys(codes.val() || {})) upd[`joinClaim/${code}`] = null;
+  upd.joinLog = null;
   if (Object.keys(upd).length) await db.ref().update(upd);
   return { users, phones: Object.keys(pv).length };
 }
@@ -225,4 +241,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };
+module.exports = { logClaim, readLog, resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };

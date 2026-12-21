@@ -199,3 +199,13 @@ test('resetAll menghapus nomor, klaim, dan data user', async () => {
   assert.equal(u1.joinPhone, undefined); assert.equal(u1.joinCheck, undefined);
   assert.equal((await db.ref('joinClaim').once('value')).val(), null);
 });
+
+test('joinLog: logClaim menyimpan terbaru dulu, maksimal 8, dan dihapus resetAll', async () => {
+  const db = new FakeDb({});
+  for (let i = 0; i < 10; i++) await jg.logClaim(db, 'u1', i % 2 ? 'err' : 'ok', 'pesan ' + i);
+  const log = await jg.readLog(db, 'u1');
+  assert.equal(log.length, 8); assert.equal(log[0].m, 'pesan 9');
+  await jg.logClaim(db, null, 'ok', 'abaikan');
+  await jg.resetAll(db);
+  assert.deepEqual(await jg.readLog(db, 'u1'), []);
+});

@@ -13,14 +13,18 @@ const out = (res, r) => res.status(r.status).json(r.status === 200 ? { success: 
 async function status(req, res) {
   const db = getDb();
   const st = await jg.evaluate(db, req.user.uid, await userOf(db, req), { force: req.query.force === '1' });
-  return res.json({ success: true, data: st });
+  return res.json({ success: true, data: { ...st, log: await jg.readLog(db, req.user.uid) } });
 }
 async function check(req, res) {
   const db = getDb();
   const user = await userOf(db, req);
   if (!user.joinPhone && user.role !== 'owner') return res.status(400).json({ success: false, message: 'Verifikasi nomor WhatsApp dulu' });
   const st = await jg.evaluate(db, req.user.uid, user, { force: true });
-  return res.json({ success: true, data: st });
+  if (!st.error && !st.exempt) {
+    const miss = (st.items || []).filter((i) => i.required && i.member === false).map((i) => i.name);
+    await jg.logClaim(db, req.user.uid, st.ok ? 'ok' : 'err', st.ok ? 'Pengecekan: kamu sudah join semua grup wajib.' : 'Pengecekan: kamu belum join ' + (miss.join(', ') || 'grup wajib') + '.');
+  } else if (st.error) await jg.logClaim(db, req.user.uid, 'warn', 'Pengecekan gagal: ' + st.error);
+  return res.json({ success: true, data: { ...st, log: await jg.readLog(db, req.user.uid) } });
 }
 async function claim(req, res) {
   const db = getDb();

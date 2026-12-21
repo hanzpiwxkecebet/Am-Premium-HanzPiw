@@ -77,6 +77,13 @@
     .jg-tag.req { color: #ff9f43; }
     .jg-state { font-size: .8rem; font-weight: 700; flex: none; }
     .jg-state.ok { color: #3ecf8e; } .jg-state.no { color: #ff6b81; } .jg-state.na { color: var(--text-muted); }
+    .jg-log { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+    .jg-log:empty { display: none; }
+    .jg-log-row { padding: 9px 12px; border-radius: 10px; font-size: .82rem; line-height: 1.4; border: 1px solid var(--border-glass); background: var(--bg-card, rgba(255,255,255,.04)); }
+    .jg-log-row.ok { border-color: rgba(37,211,102,.5); color: #25d366; }
+    .jg-log-row.err { border-color: rgba(239,68,68,.5); color: #f87171; }
+    .jg-log-row.warn { border-color: rgba(245,158,11,.5); color: #fbbf24; }
+    .jg-log-row small { display: block; opacity: .65; font-size: .7rem; margin-top: 2px; }
     .jg-join { flex: none; padding: 8px 14px; font-size: .8rem; }
     .jg-row { display: flex; gap: 8px; margin-bottom: 10px; }
     .jg-row .form-input { flex: 1; min-width: 0; }
@@ -123,6 +130,8 @@
           <div class="jg-phone" id="jg-phone-show"></div>
           <button class="btn btn-primary btn-full" id="jg-check" type="button"><span class="btn-text"><i class="ic ic-refresh"></i> Cek</span></button>
         </div>
+        <div id="jg-log" class="jg-log"></div>
+        <div id="jg-done" hidden><button class="btn btn-primary btn-full" id="jg-go" type="button">Lanjut ke Generator</button></div>
         <div class="jg-err" id="jg-err"></div>
         <div style="text-align:center"><a class="btn btn-secondary" href="/dashboard">Home</a></div>
       </div>
@@ -706,13 +715,35 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var busy = false;
+  var busy = false, wasGated = false, released = false;
   function err(m) { $('jg-err').textContent = m || ''; }
   function api(method, path, body) { return AMApp.apiCall(method, path, body); }
+  function renderLog(log) {
+    var box = $('jg-log'); if (!box || !Array.isArray(log)) return;
+    box.textContent = '';
+    log.slice(0, 4).forEach(function (e) {
+      var d = document.createElement('div'); d.className = 'jg-log-row ' + (e.l || '');
+      d.textContent = e.m;
+      var t = document.createElement('small'); t.textContent = new Date(e.t).toLocaleTimeString('id-ID', { hour12: false });
+      d.appendChild(t); box.appendChild(d);
+    });
+  }
   function render(st) {
+    renderLog(st && st.log);
     var gated = !!(st && st.enabled && !st.ok);
+    if (!gated && wasGated && !released) {
+      // Berhasil: tahan layar ini supaya pesan hasilnya terbaca, generator baru terbuka setelah tombol Lanjut ditekan
+      document.body.classList.add('join-gated'); stopPoll();
+      ['jg-list', 'jg-phone-step', 'jg-check-step', 'jg-err'].forEach(function (id) { $(id).style.display = 'none'; });
+      $('jg-done').hidden = false;
+      var l = $('jg-log'); if (!l.children.length) renderLog([{ t: Date.now(), l: 'ok', m: 'Berhasil! Kamu sudah memenuhi semua syarat wajib join.' }]);
+      return;
+    }
     document.body.classList.toggle('join-gated', gated);
     if (!gated) return;
+    wasGated = true;
+    ['jg-list', 'jg-phone-step', 'jg-check-step', 'jg-err'].forEach(function (id) { $(id).style.display = ''; });
+    $('jg-done').hidden = true;
     var list = $('jg-list'); list.textContent = '';
     (st.items || []).forEach(function (it) {
       var row = document.createElement('div'); row.className = 'jg-item';
@@ -733,6 +764,7 @@
     if (hasPhone) $('jg-phone-show').textContent = st.phone || '';
     err(st.error ? 'Pengecekan sedang bermasalah, coba lagi' : '');
   }
+  $('jg-go').addEventListener('click', function () { released = true; document.body.classList.remove('join-gated'); });
   function load(force) {
     return api('GET', '/api/generator/join' + (force ? '?force=1' : '')).then(function (r) { render(r.data); return r.data; }).catch(function () {});
   }
@@ -743,6 +775,7 @@
     poll = setInterval(function () {
       if (++n > 120 || !document.body.classList.contains('join-gated')) return stopPoll();
       api('GET', '/api/generator/join').then(function (r) {
+        if (r.data) renderLog(r.data.log);
         if (r.data && r.data.phase !== 'phone') { stopPoll(); render(r.data); api('POST', '/api/generator/join/check').then(function (c) { render(c.data); }).catch(function () {}); }
       }).catch(function () {});
     }, 5000);
