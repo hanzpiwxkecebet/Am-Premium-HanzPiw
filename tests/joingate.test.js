@@ -43,7 +43,7 @@ test('evaluate: tanpa item = nonaktif; owner bebas; tanpa nomor = phase phone', 
   assert.equal(r.ok, false); assert.equal(r.phase, 'phone');
 });
 
-test('evaluate: grup wajib belum join = terkunci; null dilewati; channel opsional', async () => {
+test('evaluate: grup wajib belum join = terkunci; grup tak terbaca = terkunci (error); channel opsional', async () => {
   const its = items3(); seed(its, { u1: {} });
   const user = { role: 'user', joinPhone: '6281234567890' };
   botResp = { ok: true, results: { [its[0].id]: true, [its[1].id]: false, [its[2].id]: false }, resolved: {} };
@@ -52,7 +52,8 @@ test('evaluate: grup wajib belum join = terkunci; null dilewati; channel opsiona
   assert.equal(r.items[2].member, null);
   botResp = { ok: true, results: { [its[0].id]: true, [its[1].id]: null }, resolved: {} };
   r = await jg.evaluate(state.db, 'u1', user, { force: true });
-  assert.equal(r.ok, true, 'grup tak terbaca dilewati');
+  assert.equal(r.ok, false, 'grup wajib tak terbaca tidak boleh meloloskan');
+  assert.match(r.error, /membaca grup/);
   assert.equal(r.items[1].member, null);
 });
 

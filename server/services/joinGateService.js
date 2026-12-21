@@ -119,6 +119,11 @@ async function evaluate(db, uid, user, { force = false } = {}) {
 
   const res = {};
   for (const i of items) res[i.id] = i.type !== 'group' ? null : (r.results[i.id] === true ? true : r.results[i.id] === false ? false : null);
+  // grup wajib yang tidak terbaca bot = pengecekan bermasalah (jangan loloskan diam-diam)
+  const unreadable = items.filter((i) => i.required && i.type === 'group' && res[i.id] === null);
+  if (unreadable.length) {
+    return { enabled: true, ok: false, phase: 'check', phone: maskPhone(phone), items: items.map((i) => publicItem(i, res[i.id])), error: 'Bot belum bisa membaca grup: ' + unreadable.map((i) => i.name).join(', ') };
+  }
   const ok = !items.some((i) => i.required && res[i.id] === false);
   // simpan jid yang berhasil dikenali bot supaya tidak dicari ulang
   try {
