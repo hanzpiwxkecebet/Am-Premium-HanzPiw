@@ -248,6 +248,8 @@ test('penalti keluar grup: -2 per grup, pulih saat join lagi, pelanggaran jika t
   r = await pen.apply(db, 'u1', user, its, allOk, true);
   user = (await db.ref('users/u1').once('value')).val();
   assert.equal(effLimit(user, 20), 1);
+  assert.equal(effLimit({ joinPen: { cut: 30 } }, 5), 1, 'minimal 1');
+  assert.equal(effLimit({ joinPen: { cut: 30 } }, 0), 0);
   // owner membuka -> normal kembali
   await pen.clearViolation(db, 'u1');
   user = (await db.ref('users/u1').once('value')).val();

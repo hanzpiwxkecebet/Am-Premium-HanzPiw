@@ -907,7 +907,7 @@
           <td>${Utils.providerCell(u)}</td>
           <td>${Utils.getRoleBadge(u.role)}</td>
           <td>${u.status === 'active' ? '<span class="badge badge-active">Aktif</span>' : '<span class="badge badge-suspended">Suspended</span>'}</td>
-          <td style="font-family:var(--font-mono);font-size:0.78rem">${(u.role === 'owner' || u.unlimited) ? '∞' : (u.usedToday||0) + '/' + (u.dailyLimit||0)}</td>
+          <td style="font-family:var(--font-mono);font-size:0.78rem">${(u.role === 'owner' || u.unlimited) ? '∞' : (u.usedToday||0) + '/' + (u.effLimit ?? u.dailyLimit ?? 0) + ((u.effLimit != null && u.effLimit !== u.dailyLimit) ? ' <span style="color:var(--text-warning)">(dasar ' + (u.dailyLimit||0) + ')</span>' : '')}</td>
           <td>
             <div style="display:flex;gap:4px">
               ${u.role !== 'owner' ? `<button class="action-btn" style="color:var(--neon-blue);border-color:var(--border-neon-blue)" onclick="manageStaff('${Utils.escapeHtml(u.uid)}')">Role</button>` : ''}

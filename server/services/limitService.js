@@ -25,7 +25,7 @@ function effLimit(d, base) {
   const p = d && d.joinPen;
   if (!p) return base;
   if ((Number(p.vUntil) || 0) > Date.now()) return Math.min(base, 1);
-  return Math.max(0, base - (Number(p.cut) || 0));
+  return Math.max(base > 0 ? 1 : 0, base - (Number(p.cut) || 0)); // dikurangi sampai minimal 1
 }
 function penaltyOf(d) {
   const p = d && d.joinPen;

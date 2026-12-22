@@ -8,6 +8,9 @@ const LEAVE_LIMIT = 3;
 const LEAVE_WINDOW_MS = 24 * 3600 * 1000;
 const VIOLATION_MS = 14 * 24 * 3600 * 1000;
 
+// Sudah pernah lolos? User lama (sebelum fitur ini) belum punya joinVerifiedAt: yang punya nomor terverifikasi dan pernah memakai generator dianggap sudah lolos.
+const isVerified = (user) => !!(user && (user.joinVerifiedAt || (user.joinPhone && Number(user.totalUsage) > 0)));
+
 const logJoin = (...a) => require('./joinGateService').logClaim(...a);
 
 /**
@@ -16,10 +19,11 @@ const logJoin = (...a) => require('./joinGateService').logClaim(...a);
  */
 async function apply(db, uid, user, items, res, ok) {
   const now = Date.now();
-  if (!user.joinVerifiedAt) {
+  if (!isVerified(user)) {
     if (ok) await db.ref(`users/${uid}`).update({ joinVerifiedAt: now, joinPen: null });
     return { cut: 0, missing: 0, violationUntil: 0 };
   }
+  if (!user.joinVerifiedAt) await db.ref(`users/${uid}`).update({ joinVerifiedAt: now });
   const groups = items.filter((i) => i.required && i.type === 'group');
   const left = groups.filter((i) => res[i.id] === false);
   const missingNow = left.length;
@@ -53,4 +57,4 @@ async function clearViolation(db, uid) {
   await logJoin(db, uid, 'ok', 'Pelanggaran dibuka oleh owner.');
 }
 
-module.exports = { CUT_PER_GROUP, LEAVE_LIMIT, LEAVE_WINDOW_MS, VIOLATION_MS, apply, clearViolation };
+module.exports = { isVerified, CUT_PER_GROUP, LEAVE_LIMIT, LEAVE_WINDOW_MS, VIOLATION_MS, apply, clearViolation };

@@ -133,7 +133,7 @@ async function evaluate(db, uid, user, { force = false } = {}) {
   // user yang sudah pernah lolos tidak dikunci lagi: keluar grup = limit dikurangi (joinPenaltyService)
   let penalty = null;
   try { penalty = await require('./joinPenaltyService').apply(db, uid, user, items, res, ok); } catch (e) { console.warn('[joinPenalty]', e.message); }
-  const okEff = ok || !!user.joinVerifiedAt;
+  const okEff = ok || require('./joinPenaltyService').isVerified(user);
   try { await db.ref(`users/${uid}/joinCheck`).set({ t: Date.now(), ok: okEff, res }); } catch (e) { /* abaikan */ }
   return { enabled: true, ok: okEff, phase: okEff ? 'done' : 'check', phone: maskPhone(phone), items: items.map((i) => publicItem(i, res[i.id])), penalty };
 }
