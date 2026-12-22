@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Generator - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=19">
+  <link rel="stylesheet" href="/assets/css/main.css?v=20">
   <style>
     .method-tabs { display: flex; gap: 8px; margin-bottom: 20px; }
     .method-tab { flex: 1; padding: 12px; border: 1px solid var(--border-glass); border-radius: var(--radius-md); background: var(--bg-glass); cursor: pointer; text-align: center; transition: var(--transition); font-weight: 600; font-size: 0.85rem; color: var(--text-secondary); }
@@ -70,7 +70,7 @@
     .jg-title { font-size: 1.4rem; font-weight: 900; text-align: center; margin: 6px 0 18px; }
     .jg-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
     .jg-item { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--bg-glass); border: 1px solid var(--border-glass); }
-    .jg-ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: var(--bg-glass-hover, rgba(255,255,255,.08)); font-size: .95rem; }
+    .jg-ic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: var(--bg-glass-hover, rgba(255,255,255,.08)); font-size: 1.1rem; }
     .jg-info { flex: 1; min-width: 0; }
     .jg-name { font-weight: 700; font-size: .92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .jg-tag { font-size: .7rem; color: var(--text-muted); }
@@ -747,7 +747,7 @@
     var list = $('jg-list'); list.textContent = '';
     (st.items || []).forEach(function (it) {
       var row = document.createElement('div'); row.className = 'jg-item';
-      var ic = document.createElement('div'); ic.className = 'jg-ic'; ic.textContent = it.type === 'channel' ? '📢' : it.type === 'tiktok' ? '🎵' : '👥';
+      var ic = document.createElement('div'); ic.className = 'jg-ic'; var ii = document.createElement('i'); ii.className = 'ic ' + (it.type === 'channel' ? 'ic-megaphone' : it.type === 'tiktok' ? 'ic-tiktok' : 'ic-users'); ic.appendChild(ii);
       var info = document.createElement('div'); info.className = 'jg-info';
       var nm = document.createElement('div'); nm.className = 'jg-name'; nm.textContent = it.name;
       var tg = document.createElement('div'); tg.className = 'jg-tag' + (it.required ? ' req' : '');
