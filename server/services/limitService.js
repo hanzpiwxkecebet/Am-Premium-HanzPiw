@@ -20,6 +20,21 @@ async function getDefaultLimit() {
 const isUnlimited = (d) => !!d && (d.role === 'owner' || d.unlimited === true);
 function clearDefaultLimitCache() { defaultCache = { v: null, t: 0 }; }
 
+// Limit efektif: dikurangi karena keluar dari grup wajib join (joinPen), atau 1 selama masa pelanggaran
+function effLimit(d, base) {
+  const p = d && d.joinPen;
+  if (!p) return base;
+  if ((Number(p.vUntil) || 0) > Date.now()) return Math.min(base, 1);
+  return Math.max(0, base - (Number(p.cut) || 0));
+}
+function penaltyOf(d) {
+  const p = d && d.joinPen;
+  if (!p) return null;
+  const v = (Number(p.vUntil) || 0) > Date.now() ? Number(p.vUntil) : 0;
+  const cut = Number(p.cut) || 0;
+  return v || cut > 0 ? { cut, violationUntil: v } : null;
+}
+
 /**
  * Get today's date string in Asia/Jakarta timezone
  */
@@ -42,17 +57,18 @@ async function checkLimit(uid) {
     return { remaining: -1, limit: -1, used: data.lastResetDate === today ? (data.usedToday ?? 0) : 0, needsReset: false, unlimited: true };
   }
 
-  const dailyLimit = data.dailyLimit ?? await getDefaultLimit();
+  const dailyLimit = effLimit(data, data.dailyLimit ?? await getDefaultLimit());
   const usedToday = data.usedToday ?? 0;
   const lastResetDate = data.lastResetDate ?? '';
+  const penalty = penaltyOf(data);
 
   // Reset if new day
   if (lastResetDate !== today) {
-    return { remaining: dailyLimit, limit: dailyLimit, used: 0, needsReset: true };
+    return { remaining: dailyLimit, limit: dailyLimit, used: 0, needsReset: true, penalty };
   }
 
   const remaining = Math.max(0, dailyLimit - usedToday);
-  return { remaining, limit: dailyLimit, used: usedToday, needsReset: false };
+  return { remaining, limit: dailyLimit, used: usedToday, needsReset: false, penalty };
 }
 
 /**
@@ -80,7 +96,7 @@ async function consumeLimit(uid) {
       return currentData;
     }
 
-    const dailyLimit = currentData.dailyLimit ?? fallbackLimit;
+    const dailyLimit = effLimit(currentData, currentData.dailyLimit ?? fallbackLimit);
     const lastResetDate = currentData.lastResetDate ?? '';
 
     // Reset if new day
@@ -182,4 +198,4 @@ async function bumpGlobalStat(field, delta = 1) {
   }
 }
 
-module.exports = { checkLimit, consumeLimit, refundLimit, recordUsage, updateStats, getTodayJakarta, bumpGlobalStat, getDefaultLimit, clearDefaultLimitCache };
+module.exports = { effLimit, checkLimit, consumeLimit, refundLimit, recordUsage, updateStats, getTodayJakarta, bumpGlobalStat, getDefaultLimit, clearDefaultLimitCache };

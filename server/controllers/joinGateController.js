@@ -22,7 +22,7 @@ async function check(req, res) {
   const st = await jg.evaluate(db, req.user.uid, user, { force: true });
   if (!st.error && !st.exempt) {
     const miss = (st.items || []).filter((i) => i.required && i.member === false).map((i) => i.name);
-    await jg.logClaim(db, req.user.uid, st.ok ? 'ok' : 'err', st.ok ? 'Pengecekan: kamu sudah join semua grup wajib.' : 'Pengecekan: kamu belum join ' + (miss.join(', ') || 'grup wajib') + '.');
+    await jg.logClaim(db, req.user.uid, miss.length ? 'err' : 'ok', miss.length ? 'Pengecekan: kamu belum join ' + miss.join(', ') + '.' : 'Pengecekan: kamu sudah join semua grup wajib.');
   } else if (st.error) await jg.logClaim(db, req.user.uid, 'warn', 'Pengecekan gagal: ' + st.error);
   return res.json({ success: true, data: { ...st, log: await jg.readLog(db, req.user.uid) } });
 }
@@ -98,4 +98,13 @@ async function adminResetAll(req, res) {
   return res.json({ success: true, message: 'Semua nomor direset', data: r });
 }
 
-module.exports = { adminResetAll, status, check, claim, adminGet, adminPut, adminPhones, adminResetPhone };
+async function adminClearViolation(req, res) {
+  const uid = String(req.params.uid || '');
+  const u = (await getDb().ref(`users/${uid}`).once('value')).val();
+  if (!u) return res.status(404).json({ success: false, message: 'User tidak ditemukan' });
+  await require('../services/joinPenaltyService').clearViolation(getDb(), uid);
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'join_gate', targetUID: uid, targetUsername: u.username, summary: `Buka pelanggaran keluar-masuk grup: ${u.username}` }).catch(() => {});
+  return res.json({ success: true, message: 'Pelanggaran dibuka' });
+}
+
+module.exports = { adminClearViolation, adminResetAll, status, check, claim, adminGet, adminPut, adminPhones, adminResetPhone };

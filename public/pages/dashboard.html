@@ -88,6 +88,7 @@
     <div class="ticker-wrap" id="ticker" hidden></div>
 
     <!-- Limit Bar -->
+    <div id="pen-note" class="glass-card" hidden style="padding:12px 16px;border-radius:var(--radius-lg);margin-bottom:12px;border:1px solid rgba(255,170,0,.45);color:var(--text-warning);font-size:.85rem;line-height:1.45"></div>
     <div class="limit-card glass-card">
       <div class="limit-top">
         <div>
@@ -316,7 +317,21 @@
       }
     }
 
+    function paintPenalty(p) {
+      const el = $('pen-note'); if (!el) return;
+      if (!p) { el.hidden = true; return; }
+      const tr = (id, en) => (window.I18n ? I18n.t(id, en) : id);
+      if (p.violationUntil) {
+        const d = new Date(p.violationUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+        el.textContent = tr(`Pelanggaran: terlalu sering keluar masuk grup. Limit kamu jadi 1 sampai ${d}.`, `Violation: leaving and rejoining groups too often. Your limit is 1 until ${d}.`);
+      } else {
+        el.textContent = tr(`Limit kamu dikurangi ${p.cut} karena keluar dari grup. Join lagi untuk mengembalikannya.`, `Your limit was reduced by ${p.cut} because you left a group. Rejoin to restore it.`);
+      }
+      el.hidden = false;
+    }
+
     function paintLimit(lim) {
+      paintPenalty(lim.penalty);
       const numEl = $('limit-num');
       const used = Number(lim.used) || 0;
       numEl.classList.remove('skeleton');

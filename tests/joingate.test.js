@@ -210,3 +210,46 @@ test('joinLog: logClaim menyimpan terbaru dulu, maksimal 8, dan dihapus resetAll
   await jg.resetAll(db);
   assert.deepEqual(await jg.readLog(db, 'u1'), []);
 });
+
+test('penalti keluar grup: -2 per grup, pulih saat join lagi, pelanggaran jika terlalu sering', async () => {
+  const pen = require('../server/services/joinPenaltyService');
+  const { effLimit } = require('../server/services/limitService');
+  const its = items3(); seed(its, { u1: {} });
+  const req = its.filter((i) => i.required && i.type === 'group');
+  const allOk = Object.fromEntries(its.map((i) => [i.id, true]));
+  const db = state.db;
+  let user = { joinPhone: '6281', role: 'user' };
+  // lolos pertama kali -> terverifikasi
+  await pen.apply(db, 'u1', user, its, allOk, true);
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.ok(user.joinVerifiedAt);
+  // keluar dari 1 grup -> kurang 2
+  const out1 = { ...allOk, [req[0].id]: false };
+  let r = await pen.apply(db, 'u1', user, its, out1, false);
+  assert.equal(r.cut, 2);
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.equal(effLimit(user, 20), 18);
+  // keluar dari 2 grup -> kurang 4
+  const out2 = { ...allOk, [req[0].id]: false, [req[1].id]: false };
+  r = await pen.apply(db, 'u1', user, its, out2, false);
+  assert.equal(r.cut, 4);
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.equal(effLimit(user, 20), 16);
+  // join lagi -> pulih
+  r = await pen.apply(db, 'u1', user, its, allOk, true);
+  assert.equal(r.cut, 0);
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.equal(effLimit(user, 20), 20);
+  // keluar lagi (leave ke-3 dalam 24 jam) -> pelanggaran, limit 1, join lagi tidak menambah
+  r = await pen.apply(db, 'u1', user, its, out1, false);
+  assert.ok(r.violationUntil > Date.now());
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.equal(effLimit(user, 20), 1);
+  r = await pen.apply(db, 'u1', user, its, allOk, true);
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.equal(effLimit(user, 20), 1);
+  // owner membuka -> normal kembali
+  await pen.clearViolation(db, 'u1');
+  user = (await db.ref('users/u1').once('value')).val();
+  assert.equal(effLimit(user, 20), 20);
+});

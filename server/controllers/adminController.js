@@ -81,6 +81,7 @@ async function getUsers(req, res) {
     createdAt: u.createdAt,
     dailyLimit: u.dailyLimit,
     unlimited: u.unlimited === true,
+    joinPen: u.joinPen ? { cut: Number(u.joinPen.cut) || 0, vUntil: Number(u.joinPen.vUntil) || 0 } : null,
     // Metode daftar & login terakhir (untuk ikon di dashboard admin)
     provider: u.provider || filled[uid] || 'unknown',
     lastLoginMethod: u.lastLoginMethod || null,

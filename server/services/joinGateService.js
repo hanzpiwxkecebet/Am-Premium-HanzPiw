@@ -130,8 +130,12 @@ async function evaluate(db, uid, user, { force = false } = {}) {
     const rs = r.resolved || {};
     if (items.some((i) => rs[i.id] && rs[i.id] !== i.jid)) await writeItems(db, items.map((i) => (rs[i.id] ? Object.assign({}, i, { jid: rs[i.id] }) : i)));
   } catch (e) { /* abaikan */ }
-  try { await db.ref(`users/${uid}/joinCheck`).set({ t: Date.now(), ok, res }); } catch (e) { /* abaikan */ }
-  return { enabled: true, ok, phase: ok ? 'done' : 'check', phone: maskPhone(phone), items: items.map((i) => publicItem(i, res[i.id])) };
+  // user yang sudah pernah lolos tidak dikunci lagi: keluar grup = limit dikurangi (joinPenaltyService)
+  let penalty = null;
+  try { penalty = await require('./joinPenaltyService').apply(db, uid, user, items, res, ok); } catch (e) { console.warn('[joinPenalty]', e.message); }
+  const okEff = ok || !!user.joinVerifiedAt;
+  try { await db.ref(`users/${uid}/joinCheck`).set({ t: Date.now(), ok: okEff, res }); } catch (e) { /* abaikan */ }
+  return { enabled: true, ok: okEff, phase: okEff ? 'done' : 'check', phone: maskPhone(phone), items: items.map((i) => publicItem(i, res[i.id])), penalty };
 }
 
 // ── nomor: verifikasi terbalik (user mengirim kode ke bot) ──
@@ -183,9 +187,29 @@ async function claimByBot(db, rawCode, rawNumber) {
   const tx = await db.ref(`joinPhones/${phone}`).transaction((cur) => (cur && cur !== uid ? undefined : uid));
   if (!tx || !tx.committed) return { status: 409, message: 'Nomor ini sudah dipakai akun lain', uid };
   if (user.joinPhone && user.joinPhone !== phone) { try { await db.ref(`joinPhones/${user.joinPhone}`).remove(); } catch (e) { /* abaikan */ } }
-  await db.ref(`users/${uid}`).update({ joinPhone: phone, joinPhoneAt: Date.now(), joinCheck: null });
+  await db.ref(`users/${uid}`).update({ joinPhone: phone, joinPhoneAt: Date.now(), joinCheck: null, joinVerifiedAt: null });
   // kode dibiarkan sampai semua grup terpenuhi (finishClaim), supaya user bisa kirim ulang setelah join
   return { status: 200, message: 'Nomor terverifikasi', data: { phone: maskPhone(phone), uid } };
+}
+
+// Bot melaporkan ada yang keluar/masuk grup: cek ulang tiap nomor (hasil dipakai untuk pengurangan limit)
+async function recheckNumbers(db, numbers) {
+  let n = 0;
+  for (const raw of (Array.isArray(numbers) ? numbers : []).slice(0, 20)) {
+    const phone = intlNumber(raw);
+    if (!phone) continue;
+    const uid = (await db.ref(`joinPhones/${phone}`).once('value')).val();
+    if (!uid || typeof uid !== 'string') continue;
+    const user = (await db.ref(`users/${uid}`).once('value')).val();
+    if (!user || user.joinPhone !== phone) continue;
+    await evaluate(db, uid, user, { force: true });
+    n++;
+  }
+  return n;
+}
+// Grup wajib yang perlu dipantau bot (bot hanya melapor kalau grupnya ada di daftar ini)
+async function watchList(db) {
+  return (await readItems(db)).filter((i) => i.required && i.type === 'group').map((i) => ({ link: i.link, jid: i.jid || null }));
 }
 
 // Catatan hasil verifikasi per user (tampil di halaman Wajib Join). Bot tidak membalas apa pun di WhatsApp.
@@ -214,7 +238,7 @@ async function resetAll(db) {
   for (const phone of Object.keys(pv)) {
     upd[`joinPhones/${phone}`] = null;
     const uid = pv[phone];
-    if (uid && typeof uid === 'string') { upd[`users/${uid}/joinPhone`] = null; upd[`users/${uid}/joinPhoneAt`] = null; upd[`users/${uid}/joinCheck`] = null; users++; }
+    if (uid && typeof uid === 'string') { upd[`users/${uid}/joinPhone`] = null; upd[`users/${uid}/joinPhoneAt`] = null; upd[`users/${uid}/joinCheck`] = null; upd[`users/${uid}/joinVerifiedAt`] = null; users++; }
   }
   for (const uid of Object.keys(claims.val() || {})) upd[`joinClaimUid/${uid}`] = null;
   for (const code of Object.keys(codes.val() || {})) upd[`joinClaim/${code}`] = null;
@@ -246,4 +270,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { logClaim, readLog, resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };
+module.exports = { recheckNumbers, watchList, logClaim, readLog, resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };

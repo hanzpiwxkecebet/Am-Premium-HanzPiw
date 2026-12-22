@@ -42,6 +42,7 @@ router.post('/users/:uid/anim/start', ...menu('staff'), ctrl.userAnimStart);
 router.post('/users/:uid/anim/chunk', ...menu('staff'), ctrl.userAnimChunk);
 update('/users/:uid/role', ...menu('staff'), ctrl.updateUserRole);
 update('/users/:uid/limit', ...menu('users'), ctrl.updateUserLimit);
+router.post('/users/:uid/join-violation/clear', ...menu('users'), require('../controllers/joinGateController').adminClearViolation);
 update('/users/:uid/suspend', ...menu('users'), ctrl.suspendUser);
 update('/users/:uid/activate', ...menu('users'), ctrl.activateUser);
 

@@ -102,6 +102,14 @@ async function rating(req, res) {
   return res.json({ success: true, data: await require('./ratingController').getStats(getDb()) });
 }
 
+async function joinWatch(req, res) {
+  return res.json({ success: true, data: { groups: await require('../services/joinGateService').watchList(getDb()) } });
+}
+async function joinRecheck(req, res) {
+  const n = await require('../services/joinGateService').recheckNumbers(getDb(), req.body && req.body.numbers);
+  return res.json({ success: true, data: { checked: n } });
+}
+
 async function joinClaim(req, res) {
   const db = getDb(), jg = require('../services/joinGateService');
   const code = req.body && req.body.code;
@@ -353,7 +361,7 @@ async function audioFinish(req, res) {
   return res.json({ success: true, data: { url, title: list[list.length - 1].title, cat, total: list.length, lyrics: !!lyrics } });
 }
 
-module.exports = {
+module.exports = { joinWatch, joinRecheck,
   audioList, audioDelete, userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
   twinsList, twinsSet,
   rating, stok, joinClaim, topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };
