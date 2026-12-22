@@ -13,7 +13,7 @@ const out = (res, r) => res.status(r.status).json(r.status === 200 ? { success: 
 async function status(req, res) {
   const db = getDb();
   const st = await jg.evaluate(db, req.user.uid, await userOf(db, req), { force: req.query.force === '1' });
-  return res.json({ success: true, data: { ...st, log: await jg.readLog(db, req.user.uid) } });
+  return res.json({ success: true, data: { ...st, log: await jg.readLog(db, req.user.uid), donate: await jg.readDonate(db) } });
 }
 async function check(req, res) {
   const db = getDb();
@@ -33,7 +33,7 @@ async function claim(req, res) {
 
 // Owner
 async function adminGet(req, res) {
-  return res.json({ success: true, data: { items: await jg.readItems(getDb()), max: jg.MAX_ITEMS, botConfigured: jg.configured(), botNumber: await jg.readBotNumber(getDb()), enabled: await jg.readEnabled(getDb()) } });
+  return res.json({ success: true, data: { items: await jg.readItems(getDb()), max: jg.MAX_ITEMS, botConfigured: jg.configured(), botNumber: await jg.readBotNumber(getDb()), donateUrl: await jg.readDonate(getDb()), enabled: await jg.readEnabled(getDb()) } });
 }
 async function adminPut(req, res) {
   const db = getDb();
@@ -42,10 +42,11 @@ async function adminPut(req, res) {
   catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
   let botNumber;
   try { if (req.body && req.body.botNumber !== undefined) botNumber = await jg.writeBotNumber(db, req.body.botNumber); } catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
+  try { if (req.body && req.body.donateUrl !== undefined) await jg.writeDonate(db, req.body.donateUrl); } catch (e) { return res.status(e.status || 400).json({ success: false, message: e.message }); }
   if (req.body && req.body.enabled !== undefined) await jg.writeEnabled(db, req.body.enabled);
   await jg.writeItems(db, items);
   await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'join_gate', summary: `Wajib join ${await jg.readEnabled(db) ? 'aktif' : 'NONAKTIF'}: ${items.length} item (${items.filter((i) => i.required).length} wajib)` }).catch(() => {});
-  return res.json({ success: true, data: { items, botNumber: botNumber === undefined ? await jg.readBotNumber(db) : botNumber, enabled: await jg.readEnabled(db) } });
+  return res.json({ success: true, data: { items, botNumber: botNumber === undefined ? await jg.readBotNumber(db) : botNumber, donateUrl: await jg.readDonate(db), enabled: await jg.readEnabled(db) } });
 }
 
 // Owner: cari nomor yang sudah terverifikasi (nomor / nama / email / username)
@@ -64,12 +65,15 @@ async function adminPhones(req, res) {
       ? rows.filter((r) => { const u = users[r.uid] || {}; return [u.username, u.email, u.name, r.uid].some((v) => String(v || '').toLowerCase().includes(q)); })
       : rows.filter((r) => r.phone.includes(digits));
   }
-  rows = rows.slice(0, 30);
+  const off = Math.max(0, parseInt(req.query.offset, 10) || 0);
+  const more = rows.length > off + 30;
+  const shown = rows.length;
+  rows = rows.slice(off, off + 30);
   const list = await Promise.all(rows.map(async (r) => {
     const u = (users && users[r.uid]) || (await db.ref(`users/${r.uid}`).once('value')).val() || {};
-    return { phone: r.phone, uid: r.uid, name: u.name || u.username || '', email: u.email || '', at: u.joinPhoneAt || null };
+    return { phone: r.phone, uid: r.uid, name: u.name || u.username || '', username: u.username || '', email: u.email || '', at: u.joinPhoneAt || null, cut: Number(u.joinPen && u.joinPen.cut) || 0, vUntil: Number(u.joinPen && u.joinPen.vUntil) || 0 };
   }));
-  return res.json({ success: true, data: { total, list } });
+  return res.json({ success: true, data: { total, shown, more, list } });
 }
 
 // Owner: hapus nomor terverifikasi (user bisa minta kode baru dan verifikasi nomor lain)

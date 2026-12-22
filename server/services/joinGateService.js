@@ -56,6 +56,18 @@ async function writeEnabled(db, on) { await db.ref('system/joinGate/enabled').se
 async function readBotNumber(db) {
   try { const v = (await (db || getDb()).ref('system/joinGate/botNumber').once('value')).val(); return normalizeNumber(v) || intlNumber(v) || normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; } catch (e) { return normalizeNumber(process.env.JOIN_BOT_NUMBER) || null; }
 }
+async function readDonate(db) {
+  try { const v = (await (db || getDb()).ref('system/joinGate/donateUrl').once('value')).val(); return typeof v === 'string' && /^https:\/\//.test(v) ? v : ''; } catch (e) { return ''; }
+}
+async function writeDonate(db, raw) {
+  const v = String(raw || '').trim();
+  if (v) {
+    let u; try { u = new URL(v); } catch (e) { throw Object.assign(new Error('Link donasi tidak valid'), { status: 400 }); }
+    if (u.protocol !== 'https:' || u.username || u.password || v.length > 300) throw Object.assign(new Error('Link donasi harus https:// (maks 300 karakter)'), { status: 400 });
+  }
+  await db.ref('system/joinGate/donateUrl').set(v || null);
+  return v;
+}
 async function writeBotNumber(db, raw) {
   const n = String(raw || '').trim() ? (normalizeNumber(raw) || intlNumber(raw)) : '';
   if (String(raw || '').trim() && !n) throw Object.assign(new Error('Nomor bot tidak valid'), { status: 400 });
@@ -270,4 +282,4 @@ async function requireJoin(req, res, next) {
   }
 }
 
-module.exports = { recheckNumbers, watchList, logClaim, readLog, resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };
+module.exports = { readDonate, writeDonate, recheckNumbers, watchList, logClaim, readLog, resetAll, MAX_ITEMS, cleanItems, readItems, writeItems, evaluate, startClaim, claimByBot, finishClaim, readBotNumber, writeBotNumber, readEnabled, writeEnabled, CODE_RE, requireJoin, maskPhone, svc, resetNumCache, configured, GROUP_RE, CHAN_RE };

@@ -131,6 +131,7 @@
           <button class="btn btn-primary btn-full" id="jg-check" type="button"><span class="btn-text"><i class="ic ic-refresh"></i> Cek</span></button>
         </div>
         <div id="jg-log" class="jg-log"></div>
+        <a id="jg-donate" class="btn btn-secondary btn-full" target="_blank" rel="noopener noreferrer" style="display:none;margin-top:10px;text-decoration:none"><i class="ic ic-heart"></i> Donasi</a>
         <div id="jg-done" hidden><button class="btn btn-primary btn-full" id="jg-go" type="button">Lanjut ke Generator</button></div>
         <div class="jg-err" id="jg-err"></div>
         <div style="text-align:center"><a class="btn btn-secondary" href="/dashboard">Home</a></div>
@@ -728,8 +729,13 @@
       d.appendChild(t); box.appendChild(d);
     });
   }
+  function renderDonate(url) {
+    var a = $('jg-donate'); if (!a || url === undefined) return;
+    if (url && /^https:\/\//.test(url)) { a.href = url; a.style.display = ''; } else a.style.display = 'none';
+  }
   function render(st) {
     renderLog(st && st.log);
+    renderDonate(st && st.donate);
     var gated = !!(st && st.enabled && !st.ok);
     if (!gated && wasGated && !released) {
       // Berhasil: tahan layar ini supaya pesan hasilnya terbaca, generator baru terbuka setelah tombol Lanjut ditekan

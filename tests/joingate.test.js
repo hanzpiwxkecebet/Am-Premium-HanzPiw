@@ -255,3 +255,13 @@ test('penalti keluar grup: -2 per grup, pulih saat join lagi, pelanggaran jika t
   user = (await db.ref('users/u1').once('value')).val();
   assert.equal(effLimit(user, 20), 20);
 });
+
+test('link donasi: hanya https, boleh kosong', async () => {
+  const db = new FakeDb({});
+  assert.equal(await jg.writeDonate(db, 'https://saweria.co/hanz'), 'https://saweria.co/hanz');
+  assert.equal(await jg.readDonate(db), 'https://saweria.co/hanz');
+  await assert.rejects(jg.writeDonate(db, 'http://x.com'));
+  await assert.rejects(jg.writeDonate(db, 'javascript:alert(1)'));
+  await jg.writeDonate(db, '');
+  assert.equal(await jg.readDonate(db), '');
+});
