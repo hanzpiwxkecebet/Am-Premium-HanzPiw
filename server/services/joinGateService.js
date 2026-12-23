@@ -152,10 +152,10 @@ async function evaluate(db, uid, user, { force = false } = {}) {
 
 // ── nomor: verifikasi terbalik (user mengirim kode ke bot) ──
 const CLAIM_TTL_MS = 10 * 60 * 1000;
-const CODE_RE = /^(HANZ-[A-Z0-9]{5}|JOIN-[A-Z0-9]{6})$/;   // JOIN- = kode lama yang masih beredar
+const CODE_RE = /^(HANZNECA-[A-Z0-9]{5}|HANZ-VERIF-[A-Z0-9]{5}|HANZ-[A-Z0-9]{5}|JOIN-[A-Z0-9]{6})$/;   // format sebelumnya masih diterima (kode yang sudah beredar)
 // Nomor internasional dari bot (sudah baku, tanpa 0 di depan): 8-15 digit. Ketikan manual (owner) 08xx tetap diubah ke 62.
 const intlNumber = (raw) => { const d = String(raw == null ? '' : raw).replace(/\D/g, ''); return /^[1-9]\d{7,14}$/.test(d) ? d : null; };
-const randCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[crypto.randomInt(0, A.length)]; return 'HANZ-' + c; };
+const randCode = () => { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += A[crypto.randomInt(0, A.length)]; return 'HANZNECA-' + c; };
 
 function changeBlock(user) {
   if (user.joinPhone && user.joinPhoneAt && Date.now() - user.joinPhoneAt < PHONE_CHANGE_MS) {
