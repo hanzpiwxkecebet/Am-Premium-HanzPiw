@@ -131,6 +131,11 @@ CLEAN_PAGES.forEach((name) => {
   });
 });
 
+// Halaman legal (publik, tanpa login)
+['privacy', 'terms'].forEach((name) => {
+  app.get('/' + name, (req, res) => res.sendFile(path.join(__dirname, '../public/' + name + '.html')));
+});
+
 // Serve static files
 app.use(express.static(path.join(__dirname, '../public'), {
   setHeaders: (res, filePath) => {

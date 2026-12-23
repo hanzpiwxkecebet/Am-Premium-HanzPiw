@@ -35,6 +35,14 @@
       "destination": "/shell.html"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
+    {
       "source": "/menu-tidak-ditemukan",
       "destination": "/404.html"
     }
