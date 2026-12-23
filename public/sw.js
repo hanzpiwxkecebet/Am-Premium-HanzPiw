@@ -1,6 +1,6 @@
 // Service worker AM Premium — membuat website bisa di-install (PWA) dan tetap menampilkan halaman dasar saat offline.
 // Strategi: network-first (selalu ambil terbaru; cache hanya cadangan saat offline). /api/ dan domain luar TIDAK di-cache.
-const CACHE = 'am-premium-v70';
+const CACHE = 'am-premium-v71';
 const PRECACHE = ['/shell.html', '/404.html', '/assets/css/main.css', '/favicon.svg', '/assets/icons/icon-192.png', '/assets/img/logo-full.png', '/assets/img/logo-mark.png'];
 
 self.addEventListener('install', (event) => {
@@ -39,6 +39,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;          // Firebase, font, audio backsound, dll.
   if (url.pathname.startsWith('/api/')) return;              // data selalu dari server
   if (url.pathname === '/sw.js') return;
+  if (url.pathname.startsWith('/__/')) return;               // halaman login Firebase (diteruskan Vercel)
 
   event.respondWith((async () => {
     try {
