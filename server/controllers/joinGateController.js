@@ -59,16 +59,17 @@ async function adminPhones(req, res) {
   const digits = q.replace(/\D/g, '');
   const needUsers = q && !(digits && digits.length === q.replace(/[\s+-]/g, '').length);
   let users = null;
-  if (needUsers || !q) users = (await db.ref('users').once('value')).val() || {};
+  if (needUsers) users = (await db.ref('users').once('value')).val() || {};
   if (q) {
     rows = needUsers
       ? rows.filter((r) => { const u = users[r.uid] || {}; return [u.username, u.email, u.name, r.uid].some((v) => String(v || '').toLowerCase().includes(q)); })
       : rows.filter((r) => r.phone.includes(digits));
   }
   const off = Math.max(0, parseInt(req.query.offset, 10) || 0);
-  const more = rows.length > off + 30;
+  const more = rows.length > off + Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 30));
   const shown = rows.length;
-  rows = rows.slice(off, off + 30);
+  const lim = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 30));
+  rows = rows.slice(off, off + lim);
   const list = await Promise.all(rows.map(async (r) => {
     const u = (users && users[r.uid]) || (await db.ref(`users/${r.uid}`).once('value')).val() || {};
     return { phone: r.phone, uid: r.uid, name: u.name || u.username || '', username: u.username || '', email: u.email || '', at: u.joinPhoneAt || null, cut: Number(u.joinPen && u.joinPen.cut) || 0, vUntil: Number(u.joinPen && u.joinPen.vUntil) || 0 };
