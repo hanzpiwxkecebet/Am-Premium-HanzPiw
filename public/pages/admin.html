@@ -231,6 +231,7 @@
   <script src="/assets/js/notifications.js"></script>
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/redeem-text.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/panel-menu.js?v=3"></script>
@@ -374,6 +375,7 @@
 
     // ========== REDEEM CODES ==========
     function renderCodes(list) {
+      window._codeList = list;
       const tbody = document.getElementById('codes-tbody');
       if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">Belum ada kode</td></tr>'; return; }
       tbody.innerHTML = list.map(c => `
@@ -384,12 +386,17 @@
           <td style="font-family:var(--font-mono);font-size:0.78rem">${c.usedCount||0}/${c.maxUses||'∞'}</td>
           <td>${(c.isActive ?? c.active) ? '<span class="badge badge-active">Aktif</span>' : '<span class="badge badge-suspended">Nonaktif</span>'}</td>
           <td>
+            <button class="action-btn" onclick="copyCodeText('${Utils.escapeHtml(c.id)}')">Salin teks</button>
             <button class="action-btn" style="color:var(--text-error);border-color:rgba(255,34,68,0.3)" onclick="deleteCode('${Utils.escapeHtml(c.id)}','${Utils.escapeHtml(c.code || c.id)}')">Hapus</button>
           </td>
         </tr>
       `).join('');
     }
 
+    window.copyCodeText = function(id) {
+      const c = (window._codeList || []).find(x => x.id === id);
+      if (c) RedeemText.show(c);
+    };
     async function loadCodes() {
       try {
         const res = await AMApp.apiCall('GET', '/api/admin/redeem');
@@ -440,6 +447,7 @@
             Toast.success(`Kode ${res.data?.code || ''} dibuat!`);
             overlay.remove();
             await loadCodes();
+            RedeemText.show({ code: res.data?.code, type: payload.type, value: payload.value, maxUses: payload.maxUses, expiresAt: payload.expiresAt }, 'Kode dibuat, salin teksnya');
           } catch (e) { Toast.error(e.message || 'Gagal buat kode'); }
         }}
       ]);

@@ -79,7 +79,7 @@
   var st = null;
 
   // Akses menu staf: sama dengan server (accessService). menuAccess kosong = ikut role.
-  var STAFF_MENU_MIN = { overview: 'manager', announce: 'moderator', emails: 'admin', users: 'manager', redeem: 'manager', logs: 'manager', staff: 'owner', ops: 'owner', community: 'owner', stickers: 'owner', audio: 'owner', system: 'owner', danger: 'owner' };
+  var STAFF_MENU_MIN = { overview: 'manager', announce: 'moderator', emails: 'admin', work: 'moderator', users: 'manager', redeem: 'manager', logs: 'manager', staff: 'owner', ops: 'owner', community: 'owner', stickers: 'owner', audio: 'owner', system: 'owner', danger: 'owner' };
   function effectiveAccess(role, ma) {
     var out = {}, staff = role === 'moderator' || role === 'admin' || role === 'manager';
     if (role === 'righthand') { Object.keys(STAFF_MENU_MIN).forEach(function (id) { out[id] = id !== 'danger'; }); return out; } // Tangan Kanan: semua kecuali Danger Zone
@@ -87,7 +87,7 @@
     Object.keys(STAFF_MENU_MIN).forEach(function (id) {
       if (role === 'owner') out[id] = true;
       else if (!staff) out[id] = false;
-      else if (explicit) out[id] = ma[id] === true;
+      else if (explicit) out[id] = id === 'work' && ma.work === undefined ? true : ma[id] === true;
       else out[id] = (LEVEL[role] || 0) >= LEVEL[STAFF_MENU_MIN[id]];
     });
     return out;
@@ -135,6 +135,11 @@
       var b2 = ce('button', 'pm-btn'); b2.type = 'button'; b2.appendChild(burger()); b2.appendChild(ce('span', null, T('Tampilan Menu', 'Menu view')));
       b2.addEventListener('click', function () { setView('menu'); applyView(); sync(); });
       bar.appendChild(b2);
+    }
+    if (!st.access || st.access.work) {
+      var wl = ce('a', 'pm-btn'); wl.href = '/work'; wl.style.marginLeft = 'auto'; wl.style.textDecoration = 'none';
+      wl.appendChild(icon('clipboard')); wl.appendChild(ce('span', null, T('Papan Kerja', 'Work Board')));
+      bar.appendChild(wl);
     }
     var seg = document.getElementById('pm-seg');
     if (seg) seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x.dataset.v === (menu ? 'menu' : 'tabs')); });

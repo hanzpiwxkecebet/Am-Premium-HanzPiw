@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="/assets/js/background.js?v=6"></script>
+  <script src="/assets/js/dash-style.js?v=6"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js">
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js">
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <title>Papan Kerja - AM Premium Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=19">
+  <style>
+    .wk-card { padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 14px; }
+    .wk-h { font-size: .82rem; font-weight: 800; margin: 20px 0 8px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+    .wk-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .wk-top b { font-size: 1.4rem; }
+    .wk-top small { display: block; color: var(--text-secondary); font-size: .74rem; margin-top: 2px; }
+    .wk-row { margin-bottom: 12px; }
+    .wk-row:last-child { margin-bottom: 0; }
+    .wk-lbl { display: flex; justify-content: space-between; font-size: .84rem; font-weight: 700; margin-bottom: 5px; }
+    .wk-lbl span:last-child { color: var(--text-secondary); font-weight: 600; }
+    .wk-bar { height: 9px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .wk-bar i { display: block; height: 100%; border-radius: 99px; background: var(--gradient-primary); transition: width .4s; }
+    .wk-bar.ok i { background: #22c55e; }
+    .wk-q { padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 8px; }
+    .wk-q.mine { border-color: var(--neon-blue, #00d9ff); }
+    .wk-qt { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .9rem; word-break: break-all; }
+    .wk-chip { flex: none; font-size: .66rem; font-weight: 800; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--border-glass); color: var(--text-secondary); }
+    .wk-qs { font-size: .74rem; color: var(--text-muted); margin-top: 4px; }
+    .wk-qb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .wk-qb .btn { padding: 7px 12px; font-size: .78rem; }
+    .wk-rank { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 8px; }
+    .wk-rank.me { border-color: var(--neon-blue, #00d9ff); }
+    .wk-rn { width: 28px; flex: none; text-align: center; font-weight: 800; color: var(--text-secondary); }
+    .wk-ri { flex: 1; min-width: 0; }
+    .wk-rname { font-weight: 700; font-size: .9rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .wk-rs { font-size: .7rem; color: var(--text-muted); margin-top: 2px; }
+    .wk-rp { text-align: right; flex: none; font-weight: 800; }
+    .wk-rp small { display: block; font-weight: 600; font-size: .64rem; color: var(--text-muted); }
+    .wk-tg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .wk-tg label { font-size: .72rem; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+    .wk-tg input { width: 100%; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border-glass); background: var(--bg-glass); color: var(--text-primary); font-size: .95rem; box-sizing: border-box; }
+    .empty-state { text-align: center; padding: 22px 16px; color: var(--text-muted); font-size: .84rem; }
+  </style>
+</head>
+<body>
+  <canvas id="particles-canvas"></canvas>
+  <div id="toast-container"></div>
+
+  <div class="page-content">
+    <div class="page-header">
+      <div>
+        <div class="page-title gradient-text">Papan Kerja <i class="ic ic-clipboard"></i></div>
+        <div class="page-subtitle">Target harian admin</div>
+      </div>
+    </div>
+
+    <div class="wk-card" id="wk-me"><div class="skeleton" style="height:120px;border-radius:14px"></div></div>
+
+    <div id="wk-target-box" hidden>
+      <div class="wk-h">Atur target harian (berlaku untuk semua admin)</div>
+      <div class="wk-card">
+        <div class="wk-tg">
+          <div><label for="tg-email">Email</label><input type="number" min="0" max="1000" id="tg-email"></div>
+          <div><label for="tg-song">Lagu</label><input type="number" min="0" max="1000" id="tg-song"></div>
+          <div><label for="tg-request">Permintaan</label><input type="number" min="0" max="1000" id="tg-request"></div>
+        </div>
+        <button class="btn btn-primary" type="button" id="tg-save">Simpan target</button>
+      </div>
+    </div>
+
+    <div class="wk-h">Antrean permintaan user <span id="wk-qn"></span></div>
+    <div id="wk-queue"></div>
+
+    <div class="wk-h"><i class="ic ic-trophy"></i> Peringkat minggu ini</div>
+    <div id="wk-board"></div>
+  </div>
+
+  <nav id="bottom-nav"></nav>
+
+  <script src="/assets/js/boot.js"></script>
+  <script src="/assets/js/theme.js"></script>
+  <script>Theme.init();</script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="/assets/js/particles.js"></script>
+  <script src="/assets/js/firebase-init.js"></script>
+  <script src="/assets/js/notifications.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/nav.js"></script>
+  <script src="/assets/js/topbar.js?v=7"></script>
+  <script>
+    const esc = (s) => Utils.escapeHtml(String(s == null ? '' : s));
+    const KINDS = [['email', 'Isi email sistem', 'email'], ['song', 'Upload lagu', 'lagu'], ['request', 'Selesaikan permintaan user', 'permintaan']];
+    let D = null, ME = null;
+
+    function ago(ms) {
+      const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (s < 60) return 'baru saja';
+      if (s < 3600) return Math.floor(s / 60) + ' menit lalu';
+      if (s < 86400) return Math.floor(s / 3600) + ' jam lalu';
+      return Math.floor(s / 86400) + ' hari lalu';
+    }
+    function paintMe() {
+      const t = D.target, m = D.me;
+      const rows = KINDS.filter(([k]) => t[k] > 0).map(([k, label]) => {
+        const n = m.today[k], pct = Math.min(100, Math.round((n / t[k]) * 100));
+        return `<div class="wk-row"><div class="wk-lbl"><span>${label}</span><span>${n} / ${t[k]}</span></div><div class="wk-bar${n >= t[k] ? ' ok' : ''}"><i style="width:${pct}%"></i></div></div>`;
+      }).join('') || '<div class="empty-state">Belum ada target. Owner bisa mengaturnya.</div>';
+      document.getElementById('wk-me').innerHTML =
+        `<div class="wk-top"><div><small>Target hari ini</small><b>${m.pct}%</b></div><div style="text-align:right"><small>Target tercapai minggu ini</small><b>${m.met}/7 hari</b></div></div>` + rows;
+    }
+    function qItem(q) {
+      const mine = q.takenBy === ME;
+      const chip = q.type === 'email' ? 'Email bermasalah' : 'Request lagu';
+      const cnt = q.count > 1 ? ` · ${q.count} laporan` : '';
+      let status = '', btns = '';
+      if (q.status === 'open') {
+        status = `${esc(q.username || 'user')}${cnt} · ${ago(q.at)}`;
+        btns = `<button class="btn btn-primary" data-act="take" data-id="${esc(q.id)}">Ambil</button>`;
+      } else if (q.status === 'taken') {
+        status = `Dikerjakan ${esc(q.takenName || 'admin')} · ${esc(q.username || 'user')}${cnt}`;
+        if (mine || D.me.canManage) {
+          btns = (q.type === 'email' ? `<button class="btn btn-primary" data-act="done" data-id="${esc(q.id)}" data-dis="1">Nonaktifkan email & selesai</button><button class="btn btn-secondary" data-act="done" data-id="${esc(q.id)}">Email aman, selesai</button>` : `<button class="btn btn-primary" data-act="done" data-id="${esc(q.id)}">Selesai</button>`) +
+            `<button class="btn btn-secondary" data-act="release" data-id="${esc(q.id)}">Lepas</button>`;
+        }
+      } else {
+        status = `Selesai oleh ${esc(q.doneName || 'admin')} · ${ago(q.doneAt || q.at)}${q.result ? ' · ' + esc(q.result) : ''}`;
+      }
+      return `<div class="wk-q${mine && q.status === 'taken' ? ' mine' : ''}"><div class="wk-qt"><span class="wk-chip">${chip}</span><span>${esc(q.title)}</span></div>${q.detail && q.status !== 'done' ? `<div class="wk-qs">${esc(q.detail)}</div>` : ''}<div class="wk-qs">${status}</div>${btns ? `<div class="wk-qb">${btns}</div>` : ''}</div>`;
+    }
+    function paintQueue() {
+      const q = D.queue, active = q.taken.concat(q.open);
+      document.getElementById('wk-qn').textContent = active.length ? '(' + active.length + ')' : '';
+      const mineFirst = q.taken.filter((x) => x.takenBy === ME).concat(q.open, q.taken.filter((x) => x.takenBy !== ME));
+      document.getElementById('wk-queue').innerHTML = (mineFirst.length ? mineFirst.map(qItem).join('') : '<div class="empty-state">Tidak ada permintaan yang menunggu.</div>') +
+        (q.done.length ? '<div class="wk-h" style="margin-top:14px">Baru selesai</div>' + q.done.map(qItem).join('') : '');
+    }
+    function paintBoard() {
+      document.getElementById('wk-board').innerHTML = D.board.length ? D.board.map((r) =>
+        `<div class="wk-rank${r.uid === ME ? ' me' : ''}"><div class="wk-rn">${r.rank}</div><div class="wk-ri"><div class="wk-rname"><span>${esc(r.name)}</span>${Utils.getRoleBadge(r.role)}</div><div class="wk-rs">email ${r.week.email} · lagu ${r.week.song} · permintaan ${r.week.request} · tercapai ${r.met}/7 hari</div></div><div class="wk-rp">${r.pct}%<small>hari ini</small></div></div>`).join('') : '<div class="empty-state">Belum ada admin.</div>';
+    }
+    function paintTarget() {
+      const box = document.getElementById('wk-target-box');
+      box.hidden = !D.canTarget;
+      if (D.canTarget && document.activeElement && !document.activeElement.id.startsWith('tg-')) KINDS.forEach(([k]) => { document.getElementById('tg-' + k).value = D.target[k]; });
+    }
+    function paint() { paintMe(); paintTarget(); paintQueue(); paintBoard(); }
+    async function load() {
+      try {
+        const r = await AMApp.apiCall('GET', '/api/admin/work');
+        D = r.data; D.me.canManage = ['manager', 'righthand', 'owner'].includes(Auth.userData && Auth.userData.role); paint();
+      } catch (err) {
+        if (!D) Utils.renderError(document.getElementById('wk-me'), err.message, load);
+      }
+    }
+    document.getElementById('wk-queue').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-act]'); if (!b) return;
+      b.disabled = true;
+      try {
+        const body = b.dataset.dis ? { disableEmail: true } : {};
+        const r = await AMApp.apiCall('POST', '/api/admin/work/queue/' + encodeURIComponent(b.dataset.id) + '/' + b.dataset.act, body);
+        Toast.success(r.message || 'Berhasil');
+      } catch (err) { Toast.error(err.message || 'Gagal'); }
+      await load();
+    });
+    document.getElementById('tg-save').addEventListener('click', async () => {
+      const body = {}; KINDS.forEach(([k]) => { body[k] = Number(document.getElementById('tg-' + k).value); });
+      try { const r = await AMApp.apiCall('PUT', '/api/admin/work/target', body); Toast.success(r.message || 'Tersimpan'); document.activeElement.blur(); await load(); }
+      catch (err) { Toast.error(err.message || 'Gagal menyimpan'); }
+    });
+    document.addEventListener('DOMContentLoaded', async () => {
+      try { initParticles(); } catch (e) { /* abaikan */ }
+      Nav.init('');
+      let user = null;
+      try { user = await Auth.init({ waitProfile: true }); } catch (err) { Toast.error(err.message || 'Gagal terhubung'); return; }
+      if (!user) { window.location.href = '/login'; return; }
+      ME = user.uid;
+      const role = Auth.userData && Auth.userData.role;
+      if (!['moderator', 'admin', 'manager', 'righthand', 'owner'].includes(role)) { window.location.href = '/dashboard'; return; }
+      load();
+      setInterval(() => { if (!document.hidden && !document.activeElement.id.startsWith('tg-')) load(); }, 30000);
+    });
+  </script>
+  <script src="/assets/js/backsound.js?v=10"></script>
+</body>
+</html>

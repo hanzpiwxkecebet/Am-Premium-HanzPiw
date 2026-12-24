@@ -80,6 +80,17 @@ async function requestSong(req, res) {
   const u = (await db.ref(`users/${req.user.uid}`).once('value')).val() || {};
   const username = String(u.username || u.name || req.user.name || 'user').slice(0, 30);
   await db.ref('songRequests').push().set({ uid: req.user.uid, username, title, artist, at: Date.now() });
+  try { await require('../services/workService').enqueue({ type: 'song', title: artist ? `${title} — ${artist}` : title, detail: 'Request lagu', uid: req.user.uid, username, key: 'song:' + (title + '|' + artist).toLowerCase() }); } catch (e) { /* antrean tidak boleh menggagalkan request */ }
+  // Kabari owner: Telegram (kalau dikonfigurasi & flag nyala) dan push ke perangkat owner
+  try {
+    const line = `${title}${artist ? ' — ' + artist : ''}`;
+    await require('../services/telegramService').notify('songRequest', `🎵 Request lagu\n${line}\nDari: @${username}`);
+    const push = require('../services/pushService');
+    if (push.configured()) {
+      const owners = (await db.ref('users').orderByChild('role').equalTo('owner').once('value')).val() || {};
+      await Promise.all(Object.keys(owners).map((ouid) => push.sendToUser(ouid, { title: 'Request lagu', body: `${line} (dari @${username})`, url: '/work', tag: 'song-request' })));
+    }
+  } catch (e) { /* request tetap tersimpan */ }
   const wa = require('../services/waAlertService');
   let sent = false;
   try {

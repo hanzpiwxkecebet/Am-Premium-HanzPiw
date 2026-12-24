@@ -692,6 +692,7 @@
   <script src="/assets/js/notifications.js"></script>
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/redeem-text.js"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/panel-menu.js?v=3"></script>
@@ -1039,6 +1040,7 @@
 
     // ========== REDEEM ==========
     function renderCodes(list) {
+      window._codeList = list;
       const tbody = document.getElementById('codes-tbody');
       if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-muted)">Belum ada kode</td></tr>'; return; }
       tbody.innerHTML = list.map(c => {
@@ -1055,12 +1057,17 @@
           <td style="font-family:var(--font-mono);font-size:0.78rem">${used}/${c.maxUses || '∞'}</td>
           <td>${badge}</td>
           <td><div class="btn-row">
+            <button class="action-btn" onclick="copyCodeText('${id}')">Salin teks</button>
             <button class="action-btn" style="color:var(--neon-blue);border-color:var(--border-neon-blue)" onclick="toggleCode('${id}',${active ? 'false' : 'true'})">${active ? 'Matikan' : 'Aktifkan'}</button>
             <button class="action-btn" style="color:var(--text-error);border-color:rgba(255,34,68,0.3)" onclick="deleteCode('${id}','${Utils.escapeHtml(c.code || c.id)}')">Hapus</button>
           </div></td>
         </tr>`;
       }).join('');
     }
+    window.copyCodeText = function(id) {
+      const c = (window._codeList || []).find(x => x.id === id);
+      if (c) RedeemText.show(c);
+    };
     async function loadCodes() {
       try { const res = await AMApp.apiCall('GET', '/api/admin/redeem'); renderCodes(res.data || []); }
       catch (e) { Toast.error('Gagal muat kode'); }
@@ -1102,6 +1109,7 @@
             Toast.success(`Kode ${res.data?.code || ''} dibuat!`);
             overlay.remove();
             await loadCodes();
+            RedeemText.show({ code: res.data?.code, type: payload.type, value: payload.value, maxUses: payload.maxUses, expiresAt: payload.expiresAt }, 'Kode dibuat, salin teksnya');
           } catch (e) { Toast.error(e.message || 'Gagal buat kode'); }
         }}
       ]);
@@ -2007,7 +2015,7 @@
     });
 
     // ========== STATISTIK / TELEGRAM / BACKUP ==========
-    const FLAG_LABELS = { newUser: 'User baru mendaftar', error: 'Error server', limitOut: 'User kehabisan limit', health: 'Masalah kesehatan sistem & backup gagal' };
+    const FLAG_LABELS = { newUser: 'User baru mendaftar', error: 'Error server', limitOut: 'User kehabisan limit', songRequest: 'Request lagu dari user', health: 'Masalah kesehatan sistem & backup gagal' };
     let restoreFile = null;
     function drawStats(days) {
       const chart = document.getElementById('ops-chart'); chart.textContent = '';

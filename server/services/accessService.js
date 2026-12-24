@@ -14,6 +14,7 @@ const MENUS = [
   { id: 'overview', label: 'Overview', min: 'manager' },
   { id: 'announce', label: 'Pengumuman', min: 'moderator' },
   { id: 'emails', label: 'Email Sistem', min: 'admin' },
+  { id: 'work', label: 'Papan Kerja', min: 'moderator' },
   { id: 'users', label: 'Semua User', min: 'manager' },
   { id: 'redeem', label: 'Redeem', min: 'manager' },
   { id: 'logs', label: 'Log Lengkap', min: 'manager' },
@@ -40,7 +41,7 @@ function effective(role, menuAccess) {
   const explicit = menuAccess && typeof menuAccess === 'object' && !Array.isArray(menuAccess);
   for (const m of MENUS) {
     if (!staff) out[m.id] = false;
-    else if (explicit) out[m.id] = menuAccess[m.id] === true;
+    else if (explicit) out[m.id] = m.id === 'work' && menuAccess.work === undefined ? true : menuAccess[m.id] === true; // Papan Kerja: bawaan terbuka untuk semua staf, kecuali owner mematikannya
     else out[m.id] = (LEVEL[role] || 0) >= LEVEL[m.min];
   }
   return out;

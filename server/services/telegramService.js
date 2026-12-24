@@ -1,9 +1,9 @@
 // Notifikasi & backup ke Telegram (khusus owner). Env: TELEGRAM_BOT_TOKEN + TELEGRAM_OWNER_CHAT_ID.
-// Flag notifikasi disimpan di system/alerts: { newUser, error, limitOut, health } (true/false).
+// Flag notifikasi disimpan di system/alerts: { newUser, error, limitOut, health, songRequest } (true/false).
 const axios = require('axios');
 const { getDb } = require('../config/firebase');
 
-const FLAGS = ['newUser', 'error', 'limitOut', 'health'];
+const FLAGS = ['newUser', 'error', 'limitOut', 'health', 'songRequest'];
 const configured = () => !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_OWNER_CHAT_ID);
 const API = () => `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -38,7 +38,7 @@ async function readFlags() {
     const out = {};
     FLAGS.forEach((f) => { out[f] = v[f] !== false; });   // bawaan: nyala
     return out;
-  } catch (e) { return { newUser: true, error: true, limitOut: true, health: true }; }
+  } catch (e) { return { newUser: true, error: true, limitOut: true, health: true, songRequest: true }; }
 }
 
 // Kirim notifikasi satu jenis. cooldown (ms) per key mencegah banjir pesan yang sama (lintas instance).

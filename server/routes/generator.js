@@ -5,7 +5,7 @@ const { generatorLimiter } = require('../middleware/rateLimiter');
 const { dbRateLimit } = require('../middleware/dbRateLimit');
 const { maintainEmailsThrottled, USED_RETENTION_MS } = require('../services/emailService');
 const mail = require('../services/mailService');
-const { sendVerify, submitVerify } = require('../controllers/generatorController');
+const { sendVerify, submitVerify, reportEmail } = require('../controllers/generatorController');
 const { getDb } = require('../config/firebase');
 const { checkLock } = require('../middleware/genLock');
 const { checkLimit } = require('../services/limitService');
@@ -59,6 +59,9 @@ router.get('/limit', verifyToken, async (req, res) => {
   const result = await checkLimit(req.user.uid);
   return res.json({ success: true, data: result });
 });
+
+// User melaporkan email sistem yang bermasalah dari riwayatnya -> masuk antrean Papan Kerja admin
+router.post('/report-email', verifyToken, reportEmail);
 
 router.get('/history', verifyToken, async (req, res) => {
   const { uid } = req.user;

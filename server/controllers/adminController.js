@@ -443,11 +443,15 @@ async function addEmail(req, res) {
     if (existing.has(t)) { duplicates.push(t); continue; }
     existing.add(t); // email yang sama dua kali dalam satu input dihitung duplikat
     const id = uuidv4();
-    updates[`emails/${id}`] = { email: t, label: cleanLabel, status: 'available', authorized: true, createdAt: now };
+    updates[`emails/${id}`] = { email: t, label: cleanLabel, status: 'available', authorized: true, createdAt: now, addedBy: req.user.uid };
     added.push(t);
   }
 
-  if (added.length) { await db.ref('/').update(updates); await waAlert.check({ maxMs: 5000 }); }
+  if (added.length) {
+    await db.ref('/').update(updates);
+    await require('../services/workService').credit(req.user.uid, req.user.role, 'email', added.length);
+    await waAlert.check({ maxMs: 5000 });
+  }
 
   const summary = { added: added.length, duplicates: duplicates.length, invalid: invalid.length };
   if (!added.length) {

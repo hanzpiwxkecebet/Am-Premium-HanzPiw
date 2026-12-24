@@ -58,6 +58,7 @@ async function sendVerify(req, res) {
 async function doSend({ req, res, db, uid, email, method, requestId }) {
   // If system email, check availability and lock it
   let emailLocked = false;
+  let emailKeyForUsage = null;
   if (method === 'system') {
     const emailsSnap = await db.ref('emails').orderByChild('email').equalTo(email).once('value');
     let emailKey = null;
@@ -91,6 +92,7 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
       return res.status(409).json({ success: false, message: 'Email ini telah digunakan, pilih email lain' });
     }
     emailLocked = true;
+    emailKeyForUsage = emailKey;
     await waAlert.check({ auto: true, maxMs: 3000 });   // stok berkurang: kabari lewat WhatsApp kalau menipis (dibatasi frekuensinya)
   }
 
@@ -119,6 +121,7 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
       createdAt: Date.now(),
       completedAt: null,
       duration: null,
+      ...(emailKeyForUsage ? { sysEmailId: emailKeyForUsage } : {}),
     });
 
     // Call API
@@ -287,4 +290,28 @@ function maskEmail(email) {
   return `${masked}@${domain}`;
 }
 
-module.exports = { sendVerify, submitVerify };
+// User melaporkan email sistem yang bermasalah dari riwayatnya -> masuk antrean Papan Kerja admin
+async function reportEmail(req, res) {
+  const { uid } = req.user;
+  const id = String((req.body && req.body.id) || '');
+  if (!/^[A-Za-z0-9_-]{6,80}$/.test(id)) return res.status(400).json({ success: false, message: 'ID riwayat tidak valid' });
+  const db = getDb();
+  const usage = (await db.ref(`usage/${uid}/${id}`).once('value')).val();
+  if (!usage || !usage.sysEmailId) return res.status(404).json({ success: false, message: 'Riwayat tidak ditemukan' });
+  if (usage.status === 'success') return res.status(400).json({ success: false, message: 'Verifikasi ini sudah berhasil' });
+  if (usage.reportedAt) return res.status(409).json({ success: false, message: 'Sudah kamu laporkan' });
+  const day = new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10);
+  const cnt = await db.ref(`reportCount/${uid}/${day}`).transaction((c) => (Number(c) || 0) + 1);
+  if (cnt.snapshot.val() > 5) return res.status(429).json({ success: false, message: 'Batas laporan harian tercapai' });
+  const email = (await db.ref(`emails/${usage.sysEmailId}`).once('value')).val();
+  if (!email) return res.status(404).json({ success: false, message: 'Email sudah tidak ada di sistem' });
+  const u = (await db.ref(`users/${uid}`).once('value')).val() || {};
+  await require('../services/workService').enqueue({
+    type: 'email', title: email.email, detail: `Status verifikasi user: ${usage.status || '-'}`,
+    uid, username: u.username || u.name || 'user', key: 'email:' + usage.sysEmailId, emailId: usage.sysEmailId,
+  });
+  await db.ref(`usage/${uid}/${id}`).update({ reportedAt: Date.now() });
+  return res.json({ success: true, message: 'Laporan terkirim' });
+}
+
+module.exports = { sendVerify, submitVerify, reportEmail };

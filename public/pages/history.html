@@ -195,6 +195,7 @@
               ${Utils.getStatusBadge(item.status)}
               <span class="history-method">${methodLabel}</span>
             </div>
+            ${item.sysEmailId && item.status !== 'success' && item.status !== 'pending' && !item.reportedAt ? `<button class="hist-copy" type="button" data-report="${Utils.escapeHtml(item.id)}" aria-label="Laporkan email bermasalah" title="Laporkan email bermasalah"><i class="ic ic-alert"></i></button>` : ''}
             <button class="hist-copy" type="button" data-copy="${Utils.escapeHtml(item.id)}" aria-label="Salin ID" title="Salin ID"><i class="ic ic-clipboard"></i></button>
           </div>
         `;
@@ -279,6 +280,17 @@
 
       // Klik item history / tombol salin (delegasi event, aman dari karakter aneh di ID)
       document.getElementById('history-list').addEventListener('click', async (e) => {
+        const rp = e.target.closest('[data-report]');
+        if (rp) {
+          e.stopPropagation(); rp.disabled = true;
+          try {
+            await AMApp.apiCall('POST', '/api/generator/report-email', { id: rp.dataset.report });
+            Toast.success('Laporan terkirim ke admin');
+            const it = allHistory.find(x => x.id === rp.dataset.report); if (it) it.reportedAt = Date.now();
+            rp.remove();
+          } catch (err) { rp.disabled = false; Toast.error(err.message || 'Gagal mengirim laporan'); }
+          return;
+        }
         const cp = e.target.closest('[data-copy]');
         if (cp) { e.stopPropagation(); (await Utils.copyText(cp.dataset.copy)) ? Toast.success('ID disalin') : Toast.error('Gagal menyalin'); return; }
         const el = e.target.closest('.history-item');

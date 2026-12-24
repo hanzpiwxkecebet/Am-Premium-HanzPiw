@@ -53,6 +53,11 @@ router.delete('/redeem/:id', ...menu('redeem'), ctrl.deleteRedeemCode);
 update('/redeem/:id', ...menu('redeem'), ctrl.updateRedeemCode);
 
 // Email management
+router.get('/work', ...menu('work'), require('../controllers/workController').get);
+router.put('/work/target', ...menu('system'), require('../controllers/workController').putTarget);
+router.post('/work/queue/:id/take', ...menu('work'), require('../controllers/workController').take);
+router.post('/work/queue/:id/release', ...menu('work'), require('../controllers/workController').release);
+router.post('/work/queue/:id/done', ...menu('work'), require('../controllers/workController').done);
 router.get('/emails', ...menu('emails'), ctrl.getEmails);
 router.post('/emails', ...menu('emails'), ctrl.addEmail);
 router.delete('/emails/:id', ...menu('emails'), ctrl.deleteEmail);

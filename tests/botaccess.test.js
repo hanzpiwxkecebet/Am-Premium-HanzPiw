@@ -23,11 +23,11 @@ const call = async (fn, req) => { const res = mockRes(); await fn(req, res); ret
 
 test('effective: default ikut role, owner penuh, user kosong, eksplisit menimpa', () => {
   const OWN7 = { staff: false, ops: false, community: false, stickers: false, audio: false, system: false, danger: false };
-  assert.deepEqual(access.effective('admin'), { overview: false, announce: true, emails: true, users: false, redeem: false, logs: false, ...OWN7 });
+  assert.deepEqual(access.effective('admin'), { overview: false, announce: true, emails: true, work: true, users: false, redeem: false, logs: false, ...OWN7 });
   assert.equal(access.effective('manager').users, true);
   assert.equal(access.effective('owner').logs, true);
   assert.equal(access.effective('user').announce, false);
-  assert.deepEqual(access.effective('admin', { users: true }), { overview: false, announce: false, emails: false, users: true, redeem: false, logs: false, ...OWN7 });
+  assert.deepEqual(access.effective('admin', { users: true }), { overview: false, announce: false, emails: false, work: true, users: true, redeem: false, logs: false, ...OWN7 });
   assert.equal(access.effective('manager').system, false);
   assert.equal(access.effective('manager', { system: true }).system, true);
   const any = (user, ...ids) => { const res = mockRes(); let n = false; access.requireAnyMenu(ids)({ user }, res, () => { n = true; }); return n; };
@@ -53,7 +53,7 @@ test('bot API: get, toggle, set, all, reset, bukan staf, owner, tidak ditemukan'
   r = await call(bot.putAccess, { params: { username: 'naam0212' }, body: { toggle: ['users', 'emails'] } });
   assert.equal(r.body.data.access.users, true); assert.equal(r.body.data.access.emails, false); assert.equal(r.body.data.access.announce, true);
   assert.equal(r.body.data.custom, true);
-  assert.equal(db.root.users.a1.menuAccess.users, true); assert.equal(db.root.users.a1.menuAccess.system, false); assert.equal(Object.keys(db.root.users.a1.menuAccess).length, 13);
+  assert.equal(db.root.users.a1.menuAccess.users, true); assert.equal(db.root.users.a1.menuAccess.system, false); assert.equal(Object.keys(db.root.users.a1.menuAccess).length, 14);
 
   r = await call(bot.putAccess, { params: { username: 'naam0212' }, body: { all: false } });
   assert.ok(Object.values(r.body.data.access).every((v) => v === false));
