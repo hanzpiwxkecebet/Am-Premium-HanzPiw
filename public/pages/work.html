@@ -122,7 +122,7 @@
     }
     function qItem(q) {
       const mine = q.takenBy === ME;
-      const chip = q.type === 'email' ? 'Email bermasalah' : 'Request lagu';
+      const chip = (q.priority ? '\u2B50 ' : '') + (q.type === 'email' ? 'Email bermasalah' : (q.priority ? 'Request lagu Premium' : 'Request lagu'));
       const cnt = q.count > 1 ? ` · ${q.count} laporan` : '';
       let status = '', btns = '';
       if (q.status === 'open') {

@@ -312,7 +312,7 @@
           if (!r.bonus) { box.textContent = T('Program referral sedang tidak aktif.', 'The referral program is currently inactive.'); return; }
           const link = location.origin + '/register?ref=' + encodeURIComponent(r.code);
           const mk = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
-          box.appendChild(mk('div', 'margin-bottom:8px;color:var(--text-secondary)', T(`Kamu dan temanmu masing-masing dapat +${r.bonus} limit harian saat teman mendaftar lewat linkmu.`, `You and your friend each get +${r.bonus} daily limit when they sign up through your link.`)));
+          box.appendChild(mk('div', 'margin-bottom:8px;color:var(--text-secondary)', (r.premium ? T(`Premium: kamu dapat +${r.ownerBonus} limit harian dan +50 XP, temanmu +${r.bonus} limit, setiap teman mendaftar lewat linkmu.`, `Premium: you get +${r.ownerBonus} daily limit and +50 XP, your friend +${r.bonus}, per signup through your link.`) : T(`Kamu dan temanmu masing-masing dapat +${r.bonus} limit harian saat teman mendaftar lewat linkmu.`, `You and your friend each get +${r.bonus} daily limit when they sign up through your link.`))));
           const row = mk('div', 'display:flex;gap:8px;align-items:center;margin-bottom:8px');
           const inp = mk('input'); inp.className = 'form-input'; inp.readOnly = true; inp.value = link; inp.style.cssText = 'flex:1;min-width:0;font-size:.78rem';
           const cp = mk('button', null, 'Salin'); cp.className = 'btn btn-secondary'; cp.type = 'button';
@@ -428,7 +428,7 @@
           <div class="profile-avatar" id="pf-avatar">${ud.photoURL && /^data:image\//.test(ud.photoURL) ? `<img src="${Utils.escapeHtml(ud.photoURL)}" alt="" style="width:100%;height:100%;object-fit:cover">` : Utils.escapeHtml((ud.name||'U')[0].toUpperCase())}</div>
           <span class="avatar-edit"><i class="ic ic-pencil"></i></span>
         </div>
-        <div class="profile-name">${Utils.escapeHtml(ud.name || 'Pengguna')}</div>
+        <div class="profile-name${ud.role === 'premium' ? ' nm-premium' : ''}">${Utils.escapeHtml(ud.name || 'Pengguna')}</div>
         <div class="profile-username">@${Utils.escapeHtml(ud.username || '-')}</div>
         <div class="profile-badges">
           ${Utils.getRoleBadge(ud.role)}
@@ -468,11 +468,11 @@
         const st = LV.stats, lvl = st.level;
         const need = st.max ? 'Level tertinggi' : `${st.cur} / ${st.need} XP menuju Level ${lvl + 1}`;
         const opt = (kind, it, cur) => {
-          const locked = it.lv > lvl;
+          const locked = it.lv > lvl || (it.premium && !st.perk);
           const prev = kind === 'fr'
             ? `<span class="lv-fr-prev ${it.id !== 'none' ? 'frm fr-' + it.id : ''}"></span>`
             : `<span class="lv-th-prev ${it.id !== 'default' ? 'thm th-' + it.id : ''}"></span>`;
-          return `<button type="button" class="lv-opt${cur === it.id ? ' on' : ''}${locked ? ' locked' : ''}" data-k="${kind}" data-id="${it.id}" data-lv="${it.lv}">${prev}<span>${Utils.escapeHtml(it.name)}</span>${locked ? `<small><i class="ic ic-lock"></i> Lv ${it.lv}</small>` : ''}</button>`;
+          return `<button type="button" class="lv-opt${cur === it.id ? ' on' : ''}${locked ? ' locked' : ''}" data-k="${kind}" data-id="${it.id}" data-lv="${it.lv}"${it.premium ? ' data-prem="1"' : ''}>${prev}<span>${Utils.escapeHtml(it.name)}</span>${locked ? `<small><i class="ic ic-lock"></i> ${it.premium ? 'Premium' : 'Lv ' + it.lv}</small>` : ''}</button>`;
         };
         card.hidden = false;
         card.innerHTML = `
@@ -488,7 +488,7 @@
       }
       document.getElementById('lv-card').addEventListener('click', async (e) => {
         const b = e.target.closest('.lv-opt'); if (!b || !LV) return;
-        if (b.classList.contains('locked')) { Toast.info('Terbuka di Level ' + b.dataset.lv); return; }
+        if (b.classList.contains('locked')) { Toast.info(b.dataset.prem ? 'Khusus Premium' : 'Terbuka di Level ' + b.dataset.lv); return; }
         const body = b.dataset.k === 'fr' ? { frame: b.dataset.id } : { theme: b.dataset.id };
         try {
           const r = await AMApp.apiCall('PUT', '/api/auth/cosmetics', body);

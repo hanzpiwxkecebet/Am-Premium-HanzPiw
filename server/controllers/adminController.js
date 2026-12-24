@@ -413,6 +413,7 @@ const BULK_EMAIL_MAX = 200;
  */
 async function addEmail(req, res) {
   const { email, emails, label } = req.body;
+  const premiumOnly = req.body.premiumOnly === true || req.body.premiumOnly === 'true';
   const raw = emails !== undefined ? emails : email;
   const tokens = (Array.isArray(raw) ? raw.map(String).join('\n') : String(raw || ''))
     .split(/[\s,;]+/)
@@ -443,7 +444,7 @@ async function addEmail(req, res) {
     if (existing.has(t)) { duplicates.push(t); continue; }
     existing.add(t); // email yang sama dua kali dalam satu input dihitung duplikat
     const id = uuidv4();
-    updates[`emails/${id}`] = { email: t, label: cleanLabel, status: 'available', authorized: true, createdAt: now, addedBy: req.user.uid };
+    updates[`emails/${id}`] = { email: t, label: cleanLabel, status: 'available', authorized: true, createdAt: now, addedBy: req.user.uid, ...(premiumOnly ? { premiumOnly: true } : {}) };
     added.push(t);
   }
 
@@ -480,12 +481,13 @@ async function deleteEmail(req, res) {
 
 async function updateEmailStatus(req, res) {
   const { id } = req.params;
-  const { authorized, status } = req.body;
+  const { authorized, status, premiumOnly } = req.body;
   const db = getDb();
   const snap = await db.ref(`emails/${id}`).once('value');
   if (!snap.exists()) return res.status(404).json({ success: false, message: 'Email tidak ditemukan' });
   const updates = {};
   if (authorized !== undefined) updates.authorized = authorized;
+  if (premiumOnly !== undefined) updates.premiumOnly = premiumOnly === true || premiumOnly === 'true' ? true : null;
   if (status && ['available', 'disabled'].includes(status)) {
     updates.status = status;
     updates.lockedBy = null;

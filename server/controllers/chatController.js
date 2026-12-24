@@ -164,23 +164,37 @@ async function sendMessage(req, res) {
   await ref.set(msg);
   // Notifikasi HANYA untuk yang di-tag (@username) atau @semua (khusus owner). Pesan biasa tidak membuat notifikasi.
   // Ditunggu (bukan fire-and-forget) karena di Vercel proses dihentikan begitu balasan terkirim.
-  if (target.dm) { try { await notifyDm(db, req.user, ident, target, msg, ref.key); } catch (e) { console.warn('[chat] notif DM gagal:', e.message); } }
+  let streakOut = null;
+  if (target.dm) {
+    let st = null;
+    try {
+      const sk = require('../services/streakService');
+      st = await sk.touch(db, target.pair, req.user.uid);
+      if (st.rewards.length) {
+        const paid = await sk.payAll(db, [req.user.uid, target.to], st.rewards);
+        st.paid = paid.map((p) => ({ tier: p.tier, mine: p.per[req.user.uid] || {} }));
+      }
+      streakOut = { count: st.count, tier: st.tier, done: st.done, rewards: st.paid || [] };
+    } catch (e) { console.warn('[chat] streak gagal:', e.message); }
+    try { await notifyDm(db, req.user, ident, target, msg, ref.key, st); } catch (e) { console.warn('[chat] notif DM gagal:', e.message); }
+  }
   else if (text) { try { await notifyMentions(db, req.user, ident, msg, ref.key); } catch (e) { console.warn('[chat] notif gagal:', e.message); } }
   trimOld(db, mpath(target)).catch(() => {});
   let xp = null;
   try { const r = await level.award(db, req.user.uid, 'chat', { role: msg.role }); if (r.gained) xp = { gained: r.gained, level: r.level, leveled: !!r.leveled }; } catch (e) { /* XP opsional */ }
-  return res.json({ success: true, data: { id: ref.key, ts: msg.ts, xp } });
+  return res.json({ success: true, data: { id: ref.key, ts: msg.ts, xp, ...(streakOut ? { streak: streakOut } : {}) } });
 }
 
 // DM: catatan notifikasi untuk penerima + indeks percakapan (daftar DM) untuk kedua pihak
-async function notifyDm(db, user, ident, target, msg, msgId) {
+async function notifyDm(db, user, ident, target, msg, msgId, st) {
+  const sx = st && st.last ? { st: st.count, sd: st.last } : {};
   const snip = chat.snippet(msg, 90) || (msg.voice ? '[suara]' : '');
   const toName = (await db.ref(`users/${target.to}/name`).once('value')).val() || 'User';
   const toUser = (await db.ref(`users/${target.to}/username`).once('value')).val() || '';
   await db.ref('/').update({
     [`chatMentions/${target.to}/${msgId}`]: { from: ident.name, role: msg.role, text: snip, ts: msg.ts, dm: user.uid },
-    [`chatDm/${target.to}/${user.uid}`]: { name: ident.name, username: ident.username, text: snip, ts: msg.ts, unread: true },
-    [`chatDm/${user.uid}/${target.to}`]: { name: String(toName).substring(0, 40), username: String(toUser).substring(0, 30), text: snip, ts: msg.ts },
+    [`chatDm/${target.to}/${user.uid}`]: { name: ident.name, username: ident.username, text: snip, ts: msg.ts, unread: true, ...sx },
+    [`chatDm/${user.uid}/${target.to}`]: { name: String(toName).substring(0, 40), username: String(toUser).substring(0, 30), text: snip, ts: msg.ts, ...sx },
   });
   await push.sendToUser(target.to, { title: 'DM dari ' + ident.name, body: snip, url: '/chat', tag: 'dm-' + user.uid });
 }

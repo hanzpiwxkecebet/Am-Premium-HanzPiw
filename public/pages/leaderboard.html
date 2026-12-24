@@ -53,6 +53,10 @@
       </div>
     </div>
 
+    <div id="lb-tabs" style="display:flex;gap:6px;margin-bottom:10px">
+      <button type="button" class="btn btn-secondary ta-tab active" data-b="all" style="padding:6px 12px;font-size:.78rem">Semua</button>
+      <button type="button" class="btn btn-secondary ta-tab" data-b="premium" style="padding:6px 12px;font-size:.78rem">Premium</button>
+    </div>
     <div class="lb-me" id="lb-me" hidden></div>
     <div id="lb-list"><div class="skeleton" style="height:64px;border-radius:14px;margin-bottom:8px"></div><div class="skeleton" style="height:64px;border-radius:14px;margin-bottom:8px"></div><div class="skeleton" style="height:64px;border-radius:14px"></div></div>
     <div id="lb-last" hidden></div>
@@ -88,7 +92,7 @@
     const esc = (s) => Utils.escapeHtml(String(s == null ? '' : s));
     const tierOf = (l) => (l >= 100 ? 'tmax' : l >= 60 ? 't3' : l >= 30 ? 't2' : l >= 10 ? 't1' : '');
     const chip = (l) => `<span class="lvchip ${tierOf(l)}">${l >= 100 ? '<i class="ic ic-flame"></i>MAX' : 'Lv ' + l}</span>`;
-    let DATA = null, ME = null, avatars = {};
+    let DATA = null, ME = null, avatars = {}, BOARD = 'all';
 
     function left(ms) {
       const s = Math.max(0, Math.floor(ms / 1000));
@@ -104,7 +108,7 @@
         <div class="lb-rank">${medal}</div>
         <div class="lb-ava${fr}" data-uid="${esc(r.uid)}">${a ? `<img src="${esc(a)}" alt="">` : esc((r.name || '?').charAt(0).toUpperCase())}</div>
         <div class="lb-info"><div class="lb-name"><span>${esc(r.name)}</span>${chip(r.level)}</div><div class="lb-user">@${esc(r.username || '-')}</div></div>
-        <div class="lb-xp">${Number(r.xp).toLocaleString('id-ID')}<small>XP minggu ini</small></div>
+        <div class="lb-xp">${Number(r.xp).toLocaleString('id-ID')}<small>XP minggu ini${BOARD === 'premium' && DATA && DATA.prizes && DATA.prizes[r.rank - 1] && DATA.top.indexOf(r) >= 0 ? ' \u00B7 +' + DATA.prizes[r.rank - 1] + ' hari Premium' : ''}</small></div>
       </div>`;
     }
     function paint() {
@@ -127,8 +131,8 @@
     }
     async function load() {
       try {
-        const r = await AMApp.apiCall('GET', '/api/auth/leaderboard?limit=30');
-        DATA = r.data;
+        const r = await AMApp.apiCall('GET', '/api/auth/leaderboard?limit=30' + (BOARD === 'premium' ? '&board=premium' : ''));
+        DATA = r.data; DATA.lastWeek = DATA.lastWeek || [];
         paint();
         await loadAvatars(DATA.top.concat(DATA.lastWeek));
         paint();
@@ -137,6 +141,13 @@
       }
     }
     // ── Admin teraktif (website + grup WhatsApp) ──
+    document.getElementById('lb-tabs').addEventListener('click', (ev) => {
+      const b = ev.target.closest('.ta-tab'); if (!b || b.dataset.b === BOARD) return;
+      BOARD = b.dataset.b; DATA = null;
+      document.querySelectorAll('#lb-tabs .ta-tab').forEach((x) => x.classList.toggle('active', x === b));
+      document.getElementById('lb-last').hidden = true;
+      load();
+    });
     let TA_PERIOD = 'week', TA = null;
     function taRow(r, i, kind) {
       const rank = i + 1;

@@ -469,7 +469,7 @@
       tbody.innerHTML = list.map(em => `
         <tr>
           <td style="font-family:var(--font-mono);font-size:0.78rem">${Utils.escapeHtml(em.email)}</td>
-          <td>${Utils.escapeHtml(em.label || '-')}</td>
+          <td>${Utils.escapeHtml(em.label || '-')}${em.premiumOnly ? ' <span class="badge badge-premium" style="font-size:.6rem">Premium</span>' : ''}</td>
           <td>
             <span class="email-status-dot email-${(em.status==='in_use'||em.status==='used')?'inuse':(!em.status||em.status==='available')?'available':'disabled'}"></span>
             ${(em.status === 'in_use' || em.status === 'used') ? 'Telah Digunakan' : (!em.status || em.status === 'available') ? 'Tersedia' : 'Nonaktif'}
@@ -505,6 +505,9 @@
           <label class="form-label">Label (opsional, dipakai untuk semua email)</label>
           <input type="text" class="form-input" id="new-email-label" placeholder="Email Utama" maxlength="50">
         </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem"><input type="checkbox" id="new-email-prem"> Khusus Premium</label>
+        </div>
       `, [
         { label: 'Batal', action: 'cancel', class: 'btn-secondary' },
         { label: 'Tambah', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
@@ -516,7 +519,7 @@
           const btn = overlay.querySelector('[data-action="save"]');
           Utils.setButtonLoading(btn);
           try {
-            const res = await AMApp.apiCall('POST', '/api/admin/emails', { emails: text, label }, {}, 30000);
+            const res = await AMApp.apiCall('POST', '/api/admin/emails', { emails: text, label, premiumOnly: document.getElementById('new-email-prem').checked }, {}, 30000);
             const d = res.data || {};
             const parts = [`${d.added} ditambah`];
             if (d.duplicates) parts.push(`${d.duplicates} duplikat`);

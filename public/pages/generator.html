@@ -545,7 +545,7 @@
             </div>` : `
             <div class="email-select-item${hidden.value === e.email ? ' selected' : ''}" data-email="${Utils.escapeHtml(e.email)}" onclick="selectSystemEmail(this)">
               <span title="${Utils.escapeHtml(e.email)}" style="font-family:var(--font-mono);font-size:0.8rem">${Utils.escapeHtml(e.email)}</span>
-              <span class="badge badge-active">Tersedia</span>
+              <span class="badge ${e.premium ? 'badge-premium' : 'badge-active'}">${e.premium ? 'Premium' : 'Tersedia'}</span>
             </div>`).join('');
       }
 
@@ -616,11 +616,12 @@
             method: currentMethod,
           }, {}, 60000);
 
-          currentEmail = email;
+          currentEmail = (res.swapped && res.email) ? res.email : email;
           currentRequestId = res.requestId;
 
           renderProgressSteps(['init','validating','checking','connecting','sending'], 'waiting');
-          logTerminal(`Verifikasi dikirim ke ${email}`, 'ok');
+          if (res.swapped) logTerminal('Email diganti otomatis (Premium)', 'info');
+          logTerminal(`Verifikasi dikirim ke ${currentEmail}`, 'ok');
           logTerminal('Menunggu link verifikasi dari pengguna...', 'info');
 
           if (res.remaining !== undefined) {
@@ -629,8 +630,8 @@
 
           Utils.setButtonLoading(btn, false);
 
-          showInboxHint(currentMethod === 'system' ? email : null);
-          Toast.info(currentMethod === 'system' ? 'Buka inbox email sistem untuk ambil link verifikasi' : 'Cek email kamu dan paste link verifikasinya');
+          showInboxHint(currentMethod === 'system' ? currentEmail : null);
+          Toast.info(res.swapped ? res.message : (currentMethod === 'system' ? 'Buka inbox email sistem untuk ambil link verifikasi' : 'Cek email kamu dan paste link verifikasinya'));
         } catch (err) {
           renderProgressSteps([], 'sending', true);
           logTerminal('ERROR: ' + err.message, 'err');
@@ -675,8 +676,9 @@
           } else {
             renderProgressSteps(['init','validating','checking','connecting','sending','waiting'], 'verifying', true);
             logTerminal('Verifikasi tidak berhasil.', 'err');
-            Toast.error('Verifikasi gagal. Link tidak valid?');
+            Toast.error(res.refunded ? 'Verifikasi gagal. Limit dikembalikan (garansi Premium).' : 'Verifikasi gagal. Link tidak valid?');
             showResult(false, duration, currentRequestId);
+            if (res.refunded) AMApp.apiCall('GET', '/api/generator/limit').then((r) => { const d = r.data || {}; document.getElementById('limit-display').textContent = (d.unlimited || d.remaining < 0) ? '∞' : d.remaining; Cache.remove('limit:' + user.uid); }).catch(() => {});
           }
         } catch (err) {
           renderProgressSteps(['init','validating','checking','connecting','sending','waiting'], 'verifying', true);

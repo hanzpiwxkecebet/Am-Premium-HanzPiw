@@ -29,7 +29,7 @@ async function getStatus(db, { force = false } = {}) {
     db.ref('system/genLoad/avgSendMs').once('value'),
   ]);
   let available = 0, inUse = 0, pending = 0;
-  av.forEach((c) => { const e = c.val() || {}; if (e.authorized === true) available++; });
+  av.forEach((c) => { const e = c.val() || {}; if (e.authorized === true && !e.premiumOnly) available++; });   // stok publik; pool Premium dihitung terpisah
   iu.forEach((c) => { const e = c.val() || {}; if (e.authorized === true) inUse++; });
   const now = Date.now();
   pr.forEach((c) => { const t = c.val() && c.val().t; if (t && now - t < PENDING_WINDOW_MS) pending++; });

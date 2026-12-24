@@ -56,14 +56,14 @@ async function enqueue(item, db = getDb()) {
   let dup = null;
   snap.forEach((c) => { const v = c.val(); if (key && v.key === key && v.status !== 'done') dup = { id: c.key, ...v }; });
   if (dup) {
-    await db.ref(`workQueue/${dup.id}`).update({ count: (Number(dup.count) || 1) + 1, lastAt: Date.now() });
+    await db.ref(`workQueue/${dup.id}`).update({ count: (Number(dup.count) || 1) + 1, lastAt: Date.now(), ...(item.priority ? { priority: true } : {}) });
     return { id: dup.id, merged: true };
   }
   const ref = db.ref('workQueue').push();
   await ref.set({
     type: item.type, title: String(item.title || '').slice(0, 120), detail: String(item.detail || '').slice(0, 200),
     uid: item.uid || '', username: String(item.username || '').slice(0, 30), key, emailId: item.emailId || null,
-    count: 1, at: Date.now(), status: 'open',
+    count: 1, at: Date.now(), status: 'open', ...(item.priority ? { priority: true } : {}),
   });
   return { id: ref.key, merged: false };
 }
@@ -113,7 +113,7 @@ async function board(uid, role, db = getDb()) {
   rows.forEach((r, i) => { r.rank = i + 1; });
   const mine = rows.find((r) => r.uid === uid) || null;
   const queue = await readQueue(db);
-  queue.sort((a, b) => (a.at || 0) - (b.at || 0));
+  queue.sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || (a.at || 0) - (b.at || 0));   // permintaan Premium di atas
   return {
     target, day: today,
     me: mine ? { today: mine.today, week: mine.week, pct: mine.pct, met: mine.met, rank: mine.rank } : { today: zero(), week: zero(), pct: 0, met: 0, rank: null },

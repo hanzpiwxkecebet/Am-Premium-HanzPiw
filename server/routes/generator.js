@@ -85,12 +85,15 @@ router.get('/emails', verifyToken, async (req, res) => {
   const snap = await db.ref('emails').orderByChild('authorized').equalTo(true).once('value');
   const emails = [];
   const now = Date.now();
+  const perk = require('../services/perks').isPerk(req.user && req.user.role);
   snap.forEach(child => {
     const e = child.val();
     if (!e.authorized) return;
     if (e.status === 'used' && e.usedAt && now - e.usedAt >= USED_RETENTION_MS) return; // menunggu dihapus
-    if (e.status === 'in_use' || e.status === 'used') emails.push({ id: child.key, email: e.email, status: e.status, inUse: true });
-    else if (!e.status || e.status === 'available') emails.push({ id: child.key, email: e.email, status: 'available', inUse: false });
+    if (e.premiumOnly && !perk) return;   // kolam eksklusif Premium: disembunyikan dari user biasa
+    const pm = e.premiumOnly ? { premium: true } : {};
+    if (e.status === 'in_use' || e.status === 'used') emails.push({ id: child.key, email: e.email, status: e.status, inUse: true, ...pm });
+    else if (!e.status || e.status === 'available') emails.push({ id: child.key, email: e.email, status: 'available', inUse: false, ...pm });
   });
   // yang tersedia di atas, yang sedang dipakai di bawah
   emails.sort((a, b) => Number(a.inUse) - Number(b.inUse) || a.email.localeCompare(b.email));

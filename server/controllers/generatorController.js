@@ -6,6 +6,7 @@ const stats = require('../services/statsService');
 const tg = require('../services/telegramService');
 const { consumeLimit, refundLimit, recordUsage, updateStats, bumpGlobalStat } = require('../services/limitService');
 const { v4: uuidv4 } = require('uuid');
+const perks = require('../services/perks');
 
 // requestId dipakai sebagai key di Firebase: tidak boleh mengandung . # $ [ ] /
 const SEND_INFLIGHT_MS = 60 * 1000;
@@ -56,6 +57,7 @@ async function sendVerify(req, res) {
 }
 
 async function doSend({ req, res, db, uid, email, method, requestId }) {
+  email = String(email);
   // If system email, check availability and lock it
   let emailLocked = false;
   let emailKeyForUsage = null;
@@ -76,6 +78,9 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
     }
     if (emailData.status && emailData.status !== 'available') {
       return res.status(403).json({ success: false, message: 'Email sistem sedang dinonaktifkan' });
+    }
+    if (emailData.premiumOnly && !perks.isPerk(req.user && req.user.role)) {
+      return res.status(403).json({ success: false, code: 'PREMIUM_ONLY', message: 'Email ini khusus pengguna Premium' });
     }
 
     // Lock email secara atomik (cegah dua user mengunci email yang sama bersamaan)
@@ -126,17 +131,47 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
 
     // Call API
     let apiResult;
+    let swapped = false;
     try {
       const t0 = Date.now();
       apiResult = await sendVerification(email);
       await genLoad.recordSend(db, Date.now() - t0);
-    } catch (err) {
+    } catch (err0) {
+      let err = err0;
+      // Premium: kirim verifikasi gagal -> otomatis coba email sistem lain (maks 2x) sebelum menyerah
+      if (emailLocked && perks.isPerk(req.user && req.user.role)) {
+        const badId = emailKeyForUsage;
+        try { await require('../services/workService').enqueue({ type: 'email', title: email, detail: 'Gagal kirim verifikasi (otomatis)', uid, username: 'sistem', key: 'email:' + badId, emailId: badId }); } catch (e) { /* abaikan */ }
+        await unlockSystemEmail(email, db);
+        emailLocked = false;
+        const tried = new Set([badId]);
+        for (let i = 0; i < perks.AUTO_SWAP_TRIES; i++) {
+          const alt = await lockAlternativeEmail(db, uid, requestId, tried);
+          if (!alt) break;
+          tried.add(alt.key);
+          email = alt.email; emailKeyForUsage = alt.key; emailLocked = true;
+          try {
+            const t1 = Date.now();
+            apiResult = await sendVerification(email);
+            await genLoad.recordSend(db, Date.now() - t1);
+            err = null; swapped = true;
+            await usageRef.update({ email_masked: maskEmail(email), sysEmailId: alt.key });
+            break;
+          } catch (e2) {
+            err = e2;
+            await unlockSystemEmail(email, db);
+            emailLocked = false;
+          }
+        }
+      }
+      if (!err) { /* berhasil lewat email pengganti */ } else {
       // Refund limit on API failure
       await refundLimit(uid);
       await bumpGlobalStat('totalProcess', -1);
       await usageRef.update({ status: 'failed_send', completedAt: Date.now() });
       if (emailLocked) await unlockSystemEmail(email, db);
       return res.status(502).json({ success: false, message: `API gagal: ${err.message}` });
+      }
     }
 
     // Update status to waiting verification
@@ -144,7 +179,8 @@ async function doSend({ req, res, db, uid, email, method, requestId }) {
 
     return res.json({
       success: true,
-      message: 'Verifikasi dikirim. Cek email kamu dan masukkan link verifikasi.',
+      message: swapped ? 'Email sebelumnya bermasalah, kami otomatis menggantinya. Cek email baru di bawah.' : 'Verifikasi dikirim. Cek email kamu dan masukkan link verifikasi.',
+      ...(swapped ? { email, swapped: true } : {}),
       requestId,
       remaining: limitResult.remaining,
       unlimited: !!limitResult.unlimited,
@@ -213,6 +249,7 @@ async function submitVerify(req, res) {
       return res.status(502).json({ success: false, refunded: true, message: `Verifikasi gagal karena gangguan sistem (${err.message}). Limit kamu sudah dikembalikan, silakan ulangi dari awal.` });
     }
     await usageRef.update({ status: 'failed', completedAt: Date.now(), duration, error: err.message });
+    const guaranteedA = await premiumGuarantee(db, uid, req.user && req.user.role, usageRef);
     await updateStats(uid, false);
     await bumpGlobalStat('totalFailed', 1);
     await stats.bump('fail');
@@ -223,7 +260,7 @@ async function submitVerify(req, res) {
       await unlockSystemEmail(email, db);
     }
 
-    return res.status(502).json({ success: false, message: `Verifikasi gagal: ${err.message}` });
+    return res.status(502).json({ success: false, ...(guaranteedA ? { refunded: true } : {}), message: `Verifikasi gagal: ${err.message}` + (guaranteedA ? ' Limit dikembalikan (garansi Premium).' : '') });
   }
 
   const duration = Date.now() - startVerify;
@@ -236,6 +273,7 @@ async function submitVerify(req, res) {
     verifySuccess: isSuccess,
   });
 
+  const guaranteedB = isSuccess ? false : await premiumGuarantee(db, uid, req.user && req.user.role, usageRef);
   await updateStats(uid, isSuccess);
 
   // Email sistem: sukses -> ditandai "Telah Digunakan" (tidak dipakai lagi); gagal -> dibuka kembali
@@ -260,8 +298,9 @@ async function submitVerify(req, res) {
 
   return res.json({
     success: true,
-    message: isSuccess ? 'Proses berhasil!' : 'Verifikasi tidak berhasil',
+    message: isSuccess ? 'Proses berhasil!' : ('Verifikasi tidak berhasil' + (guaranteedB ? '. Limit dikembalikan (garansi Premium).' : '')),
     result: isSuccess,
+    ...(guaranteedB ? { refunded: true } : {}),
     data: { duration, requestId, xp },
   });
 }
@@ -282,6 +321,35 @@ async function unlockSystemEmail(email, db) {
     updates.push(db.ref(`emails/${child.key}`).update({ status: 'available', lockedBy: null, lockedAt: null, lockedRequestId: null }));
   });
   await Promise.all(updates);
+}
+
+// Cari & kunci (atomik) email sistem lain yang tersedia untuk pengganti otomatis (Premium)
+async function lockAlternativeEmail(db, uid, requestId, exclude) {
+  const snap = await db.ref('emails').orderByChild('status').equalTo('available').once('value');
+  const cands = [];
+  snap.forEach((c) => { const e = c.val() || {}; if (e.authorized === true && !exclude.has(c.key)) cands.push({ key: c.key, email: e.email }); });
+  for (let i = cands.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cands[i], cands[j]] = [cands[j], cands[i]]; }
+  for (const c of cands.slice(0, 6)) {
+    const r = await db.ref(`emails/${c.key}`).transaction((cur) => {
+      if (!cur) return cur;   // tebakan awal SDK (cache kosong): SDK mengulang dengan data asli
+      if (cur.status !== 'available' || cur.authorized !== true) return;
+      cur.status = 'in_use'; cur.lockedBy = uid; cur.lockedAt = Date.now(); cur.lockedRequestId = requestId;
+      return cur;
+    });
+    if (r.committed) return c;
+  }
+  return null;
+}
+
+// Garansi limit Premium: verifikasi gagal -> limit dikembalikan (maks GUARANTEE_PER_DAY per hari)
+async function premiumGuarantee(db, uid, role, usageRef) {
+  if (!perks.isPerk(role)) return false;
+  const day = new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10);
+  const r = await db.ref(`premiumRefund/${uid}/${day}`).transaction((c) => ((Number(c) || 0) >= perks.GUARANTEE_PER_DAY ? undefined : (Number(c) || 0) + 1));
+  if (!r.committed) return false;
+  try { await refundLimit(uid); await bumpGlobalStat('totalProcess', -1); } catch (e) { return false; }
+  await usageRef.update({ refunded: true, guarantee: true }).catch(() => {});
+  return true;
 }
 
 function maskEmail(email) {

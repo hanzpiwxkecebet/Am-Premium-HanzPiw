@@ -36,7 +36,9 @@ async function putCosmetics(req, res) {
   try { return ok(res, await level.setCosmetics(getDb(), req.user.uid, req.user.role, req.body)); } catch (e) { return wrapErr(res, e); }
 }
 async function getLeaderboard(req, res) {
-  const data = await level.leaderboard(getDb(), req.user.uid, req.query.limit);
+  const data = req.query.board === 'premium'
+    ? await level.premiumLeaderboard(getDb(), req.user.uid, req.query.limit)
+    : await level.leaderboard(getDb(), req.user.uid, req.query.limit);
   res.set('Cache-Control', 'private, max-age=15');
   return ok(res, data);
 }

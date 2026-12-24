@@ -6,6 +6,9 @@ const push = require('../services/pushService');
 
 const DID_RE = /^[a-f0-9]{16,40}$/;
 const MAX_REFERRALS = 20;
+const PREMIUM_REF_MULT = 2;      // Premium: bonus pemilik kode x2, batas teman x2, plus XP
+const PREMIUM_REF_XP = 50;
+const refCap = (role) => (role === 'premium' ? MAX_REFERRALS * PREMIUM_REF_MULT : MAX_REFERRALS);
 const DEFAULT_MAX_ACCOUNTS = 1; // 1 HP 1 akun
 const { invalidateUser } = require('../middleware/auth');
 const NEW_ACCOUNT_DAYS = 3;
@@ -65,7 +68,7 @@ async function getReferral(req, res) {
   const uid = req.user.uid;
   const [me, list, bonus] = await Promise.all([db.ref(`users/${uid}`).once('value'), db.ref(`referrals/${uid}`).once('value'), readBonus(db)]);
   const u = me.val() || {};
-  return res.json({ success: true, data: { code: u.username || '', count: list.numChildren(), max: MAX_REFERRALS, bonus, referredBy: u.referredBy || null, canApply: !u.referredBy && Date.now() - (u.createdAt || 0) <= NEW_ACCOUNT_DAYS * 86400000 } });
+  return res.json({ success: true, data: { code: u.username || '', count: list.numChildren(), max: refCap(u.role), bonus, ownerBonus: u.role === 'premium' ? bonus * PREMIUM_REF_MULT : bonus, premium: u.role === 'premium', referredBy: u.referredBy || null, canApply: !u.referredBy && Date.now() - (u.createdAt || 0) <= NEW_ACCOUNT_DAYS * 86400000 } });
 }
 
 async function addLimitBonus(db, uid, add, fallback) {
@@ -90,7 +93,7 @@ async function applyReferral(req, res) {
   if (refUid === uid) return fail(res, 400, 'Tidak bisa memakai kode sendiri');
   const refUser = (await db.ref(`users/${refUid}`).once('value')).val();
   if (!refUser || refUser.status === 'banned') return fail(res, 404, 'Kode referral tidak ditemukan');
-  if ((await db.ref(`referrals/${refUid}`).once('value')).numChildren() >= MAX_REFERRALS) return fail(res, 400, 'Kode ini sudah mencapai batas referral');
+  if ((await db.ref(`referrals/${refUid}`).once('value')).numChildren() >= refCap(refUser.role)) return fail(res, 400, 'Kode ini sudah mencapai batas referral');
 
   // Anti akun kembar: perangkat/IP yang sama dengan pemilik kode -> ditolak. Perangkat belum terdeteksi -> minta coba lagi.
   const [m1, m2] = await Promise.all([db.ref(`userMeta/${uid}`).once('value'), db.ref(`userMeta/${refUid}`).once('value')]);
@@ -103,7 +106,9 @@ async function applyReferral(req, res) {
   if (!claim.committed) return fail(res, 409, 'Kamu sudah pernah memakai kode referral');
   const fallback = await getDefaultLimit();
   await addLimitBonus(db, uid, bonus, fallback);
-  await addLimitBonus(db, refUid, bonus, fallback);
+  const refBonus = refUser.role === 'premium' ? bonus * PREMIUM_REF_MULT : bonus;
+  await addLimitBonus(db, refUid, refBonus, fallback);
+  if (refUser.role === 'premium') { try { await require('../services/levelService').award(db, refUid, 'bonus', { amount: PREMIUM_REF_XP }); } catch (e) { /* XP opsional */ } }
   await db.ref(`referrals/${refUid}/${uid}`).set(Date.now());
   return res.json({ success: true, message: `Berhasil! Kamu dan @${code} masing-masing dapat +${bonus} limit harian.`, data: { bonus } });
 }

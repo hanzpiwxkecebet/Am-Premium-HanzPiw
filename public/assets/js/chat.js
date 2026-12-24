@@ -357,7 +357,7 @@
 
     if (!mine) {
       var head = el('div', 'cm-head');
-      var nm = el('button', 'cm-name', m.name || 'User'); nm.type = 'button';
+      var nm = el('button', 'cm-name' + (m.role === 'premium' ? ' nm-premium' : ''), m.name || 'User'); nm.type = 'button';
       nm.title = m.username ? 'Sebut @' + m.username : '';
       nm.addEventListener('click', function () { if (m.username) insertMention(m.username); });
       head.appendChild(nm);
@@ -817,6 +817,7 @@
       input.value = ''; grow(); closeMention(); clearReply(); setImage(null); toggleStickers(false); clearShare();
       S.stick = true;
       if (pr && pr.data && pr.data.xp && pr.data.xp.leveled) Toast.success('Naik ke Level ' + pr.data.xp.level + '!');
+      if (pr && pr.data && pr.data.streak && window.StreakFx) { var sm = StreakFx.message(pr.data.streak); if (sm) Toast[sm.kind](sm.text); if (isDm() && S.dms[S.target.to]) { S.dms[S.target.to].st = pr.data.streak.count; S.dms[S.target.to].sd = StreakFx.dayStr(Date.now()); paintDmHead(); } }
       if (!hadImg && text) askAssistant(pr && pr.data && pr.data.id);
       if (S.mode === 'poll') pollOnce();
     } catch (e) { Toast.error(e.message || 'Gagal mengirim'); }
@@ -1086,10 +1087,19 @@
     }
     $('chat-compose').style.display = (S.dmPanel || (cl && !isAdminUp())) ? 'none' : '';
     $('chat-typing').style.display = S.dmPanel ? 'none' : '';
-    if (isDm()) $('chat-dmhead-name').textContent = S.target.name || 'User';
+    if (isDm()) paintDmHead();
     var pb = $('chat-poll-btn'); if (pb) pb.style.display = isOwner() && !isDm() ? '' : 'none';
     var gb = $('chat-gv-btn'); if (gb) gb.style.display = isAdminUp() && !isDm() ? '' : 'none';
     $('chat-input').placeholder = isAdminUp() && !isDm() ? (window.I18n ? I18n.t('Ketik pesan... (/closegc, /opengc)', 'Type a message... (/closegc, /opengc)') : 'Ketik pesan... (/closegc, /opengc)') : (window.I18n ? I18n.t('Ketik pesan...', 'Type a message...') : 'Ketik pesan...');
+  }
+  // Nama lawan DM + api streak (kalau streak aktif)
+  function paintDmHead() {
+    var n = $('chat-dmhead-name'); if (!n) return;
+    n.textContent = S.target.name || 'User';
+    if (!window.StreakFx) return;
+    var c = StreakFx.alive(S.dms[S.target.to]);
+    var b = StreakFx.badge(c, true);
+    if (b) { n.appendChild(document.createTextNode(' ')); n.appendChild(b); if (StreakFx.atRisk(S.dms[S.target.to])) b.style.opacity = '.7'; }
   }
   async function switchTarget(t) {
     if (!t.dm && !S.dmPanel && !isDm() && S.target.room === t.room) return;
@@ -1123,7 +1133,9 @@
     var recent = Object.keys(S.dms).map(function (u) { return Object.assign({ uid: u }, S.dms[u]); }).sort(function (a, b) { return b.ts - a.ts; });
     function row(uid, name, sub, unread) {
       var r = el('div', 'men-row'); r.appendChild(avatarEl(uid, name));
-      var tx = el('div', 'men-tx'); tx.appendChild(el('div', 'men-n', name)); tx.appendChild(el('div', 'men-s', sub)); r.appendChild(tx);
+      var tx = el('div', 'men-tx'); var nm = el('div', 'men-n', name);
+      if (window.StreakFx && S.dms[uid]) { var sb = StreakFx.badge(StreakFx.alive(S.dms[uid])); if (sb) { nm.appendChild(document.createTextNode(' ')); nm.appendChild(sb); } }
+      tx.appendChild(nm); tx.appendChild(el('div', 'men-s', sub)); r.appendChild(tx);
       if (unread) r.appendChild(el('span', 'ctab-n', ''));
       r.addEventListener('click', function () { openDm(uid, name); });
       box.appendChild(r);
