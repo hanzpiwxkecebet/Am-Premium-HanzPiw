@@ -138,7 +138,7 @@ async function getRedeemHistory(req, res) {
   const db = getDb();
   const snap = await db.ref(`users/${uid}/redeemHistory`).once('value');
   const history = [];
-  snap.forEach(child => history.push({ id: child.key, ...child.val() }));
+  snap.forEach(child => { history.push({ id: child.key, ...child.val() }); });
   history.sort((a, b) => (b.redeemedAt || 0) - (a.redeemedAt || 0));
   return res.json({ success: true, data: history });
 }

@@ -104,3 +104,18 @@ test('dbRateLimit: lewat batas -> 429, jendela baru -> lolos lagi', async () => 
   await run();
   assert.equal(passed, 3);
 });
+
+test('daftar email sistem & riwayat: semua data muncul (callback forEach tidak boleh menghentikan enumerasi)', async () => {
+  state.db = new FakeDb({
+    emails: { a: { email: 'a@x.com', status: 'available' }, b: { email: 'b@x.com', status: 'in_use' }, c: { email: 'c@x.com', status: 'disabled' } },
+    users: { u1: { role: 'user', redeemHistory: { r1: { redeemedAt: 1 }, r2: { redeemedAt: 2 }, r3: { redeemedAt: 3 } } } }
+  });
+  const admin = require('../server/controllers/adminController');
+  const redeem = require('../server/controllers/redeemController');
+  const r1 = mockRes();
+  await admin.getEmails({ user: { uid: 'o', role: 'owner' }, query: {}, body: {}, params: {} }, r1);
+  assert.equal(r1.body.data.length, 3);
+  const r2 = mockRes();
+  await redeem.getRedeemHistory({ user: { uid: 'u1', role: 'user' }, query: {}, body: {}, params: {} }, r2);
+  assert.equal(r2.body.data.length, 3);
+});

@@ -66,7 +66,7 @@ router.get('/history', verifyToken, async (req, res) => {
   const lim = Math.max(20, Math.min(300, parseInt(req.query.limit, 10) || 100));
   const snap = await db.ref(`usage/${uid}`).limitToLast(lim).once('value');
   const history = [];
-  snap.forEach(child => history.push({ id: child.key, ...child.val() }));
+  snap.forEach(child => { history.push({ id: child.key, ...child.val() }); });
   history.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   return res.json({ success: true, data: history });
 });

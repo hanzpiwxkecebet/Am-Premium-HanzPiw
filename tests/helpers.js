@@ -13,7 +13,8 @@ class Snap {
   exists() { return this._v !== null && this._v !== undefined; }
   numChildren() { return this._v && typeof this._v === 'object' ? Object.keys(this._v).length : 0; }
   child(k) { return new Snap(k, this._v && typeof this._v === 'object' ? this._v[k] : null); }
-  forEach(fn) { if (this._v && typeof this._v === 'object') for (const k of Object.keys(this._v)) fn(new Snap(k, this._v[k])); }
+  // Sama seperti Firebase: callback yang mengembalikan nilai truthy menghentikan enumerasi.
+  forEach(fn) { if (this._v && typeof this._v === 'object') for (const k of Object.keys(this._v)) { if (fn(new Snap(k, this._v[k]))) return true; } return false; }
 }
 
 class FakeDb {

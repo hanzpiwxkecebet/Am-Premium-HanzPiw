@@ -397,7 +397,7 @@ async function getEmails(req, res) {
   const db = getDb();
   const snap = await db.ref('emails').once('value');
   const emails = [];
-  snap.forEach(child => emails.push({ id: child.key, ...child.val() }));
+  snap.forEach(child => { emails.push({ id: child.key, ...child.val() }); });
   return res.json({ success: true, data: emails });
 }
 
