@@ -78,10 +78,31 @@ async function getDupes(req, res) {
   const db = getDb();
   const [dev, ips, users] = await Promise.all([db.ref('deviceLinks').once('value'), db.ref('ipLinks').once('value'), db.ref('users').once('value')]);
   const U = users.val() || {};
-  const who = (uid) => ({ blocked: !!(U[uid] && U[uid].multiBlocked && !U[uid].multiAllowed), uid, name: (U[uid] && U[uid].name) || '?', username: (U[uid] && U[uid].username) || '', role: (U[uid] && U[uid].role) || 'user', createdAt: (U[uid] && U[uid].createdAt) || 0 });
-  const groups = (snap, kind) => { const out = []; snap.forEach((c) => { const ids = Object.keys(c.val() || {}); if (ids.length > 1) out.push({ kind, users: ids.slice(0, 12).map(who) }); }); return out; };
+  const q = String((req.query && req.query.q) || '').trim().toLowerCase().replace(/^@/, '');
+  const who = (uid) => {
+    const u = U[uid] || {};
+    return { blocked: !!(u.multiBlocked && !u.multiAllowed), suspended: u.status === 'suspended', uid, name: u.name || '?', username: u.username || '', role: u.role || 'user', createdAt: u.createdAt || 0 };
+  };
+  const hit = (w) => !q || [w.name, w.username, w.uid].some((x) => String(x || '').toLowerCase().includes(q));
+  const groups = (snap, kind) => {
+    const out = [];
+    snap.forEach((c) => {
+      const ids = Object.keys(c.val() || {});
+      if (ids.length < 2) return;
+      const users = ids.slice(0, 12).map(who);
+      if (users.some(hit)) out.push({ kind, users });   // pencarian: grup tampil utuh kalau salah satu akunnya cocok
+    });
+    return out;
+  };
   const list = [...groups(dev, 'perangkat'), ...groups(ips, 'ip')].slice(0, 60);
   return res.json({ success: true, data: list });
+}
+
+// Suspend semua akun kembar yang sudah terdeteksi (termasuk akun lama) sekaligus
+async function sweepDupes(req, res) {
+  const r = await require('../services/dupeService').sweepAll(getDb());
+  await audit(req, 'dupe_sweep', `Suspend akun kembar: ${r.suspended.length} akun di ${r.devices} perangkat`);
+  return res.json({ success: true, data: { max: r.max, devices: r.devices, count: r.suspended.length, accounts: r.suspended.slice(0, 50) } });
 }
 async function putReferralBonus(req, res) {
   const n = Number(req.body && req.body.bonus);
@@ -102,8 +123,11 @@ async function allowDupe(req, res) {
   const uid = String((req.body && req.body.uid) || '');
   if (!/^[A-Za-z0-9_-]{2,128}$/.test(uid)) return fail(res, 400, 'UID tidak valid');
   const allow = req.body.allow !== false;
-  await getDb().ref('/').update({ [`users/${uid}/multiAllowed`]: allow ? true : null, [`users/${uid}/multiBlocked`]: allow ? null : true });
-  require('../middleware/auth').invalidateUser(uid);
+  const dupe = require('../services/dupeService');
+  const tgt = (await getDb().ref(`users/${uid}`).once('value')).val();
+  if (!tgt) return fail(res, 404, 'Akun tidak ditemukan');
+  if (!allow && dupe.EXEMPT_ROLES.includes(tgt.role)) return fail(res, 400, 'Owner / Tangan Kanan tidak bisa disuspend lewat fitur ini');
+  if (allow) await dupe.releaseDupe(getDb(), uid); else await dupe.suspendDupe(getDb(), uid);
   await audit(req, 'dupe_allow', `${allow ? 'Izinkan' : 'Blokir'} akun ${uid}`);
   return res.json({ success: true });
 }
@@ -127,4 +151,4 @@ async function revenueLog(req, res) {
   return res.json({ success: true, data: out.reverse() });
 }
 
-module.exports = { putMaxAccounts, allowDupe, addRevenue, revenueLog, getDupes, putReferralBonus, getStats, getOps, putFlags, testTelegram, backupNow, backupDownload, restoreBackup, healthNow };
+module.exports = { putMaxAccounts, allowDupe, sweepDupes, addRevenue, revenueLog, getDupes, putReferralBonus, getStats, getOps, putFlags, testTelegram, backupNow, backupDownload, restoreBackup, healthNow };

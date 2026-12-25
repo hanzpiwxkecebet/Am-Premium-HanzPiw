@@ -372,8 +372,12 @@
         </div>
         <div id="ops-push-status" class="text-xs text-muted" style="margin-bottom:10px"></div>
         <div class="text-sm" style="font-weight:700;margin-bottom:6px">Akun terdeteksi kembar</div>
+        <input class="form-input" id="ops-dupes-q" type="search" placeholder="Cari nama / username / UID" autocomplete="off" style="margin-bottom:8px">
         <div id="ops-dupes" class="text-xs text-muted">Memuat…</div>
-        <button class="btn btn-secondary" id="ops-dupes-reload" type="button" style="margin-top:8px">Muat Ulang</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn btn-secondary" id="ops-dupes-reload" type="button">Muat Ulang</button>
+          <button class="btn btn-primary" id="ops-dupes-sweep" type="button">Suspend Semua Kembar</button>
+        </div>
         <div class="text-muted text-xs" style="margin-top:6px">"Perangkat" = satu perangkat dipakai beberapa akun (indikasi kuat). "IP" = jaringan sama (bisa wajar, mis. satu WiFi). Referral otomatis ditolak untuk keduanya.</div>
       </div>
 
@@ -2180,19 +2184,20 @@
     async function loadDupes() {
       const box = document.getElementById('ops-dupes'); box.textContent = 'Memuat…';
       try {
-        const r = await AMApp.apiCall('GET', '/api/admin/ops/dupes');
+        const dq = document.getElementById('ops-dupes-q').value.trim();
+        const r = await AMApp.apiCall('GET', '/api/admin/ops/dupes' + (dq ? '?q=' + encodeURIComponent(dq) : ''));
         box.textContent = '';
-        if (!r.data.length) { box.textContent = 'Tidak ada akun kembar terdeteksi.'; return; }
+        if (!r.data.length) { box.textContent = dq ? 'Tidak ada akun kembar yang cocok.' : 'Tidak ada akun kembar terdeteksi.'; return; }
         r.data.forEach(g => {
           const d = document.createElement('div'); d.style.cssText = 'padding:8px 10px;margin-bottom:6px;border-radius:10px;border:1px solid var(--border-glass);background:var(--bg-glass)';
           const t = document.createElement('div'); t.style.cssText = 'font-weight:700;color:var(--text-primary);margin-bottom:2px'; t.textContent = (g.kind === 'perangkat' ? '📱 Perangkat sama' : '🌐 IP sama') + ` (${g.users.length} akun)`;
           d.appendChild(t);
           g.users.forEach(u => {
             const l = document.createElement('div'); l.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px';
-            const tx = document.createElement('span'); tx.textContent = `${u.name} (@${u.username}${u.role !== 'user' ? ', ' + u.role : ''})${u.blocked ? ' — DIBLOKIR' : ''}`; tx.style.cssText = 'min-width:0;overflow-wrap:anywhere';
+            const tx = document.createElement('span'); tx.textContent = `${u.name} (@${u.username}${u.role !== 'user' ? ', ' + u.role : ''})${u.blocked ? ' — SUSPEND (kembar)' : (u.suspended ? ' — SUSPEND' : '')}`; tx.style.cssText = 'min-width:0;overflow-wrap:anywhere';
             l.appendChild(tx);
             if (g.kind === 'perangkat') {
-              const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.style.cssText = 'padding:3px 10px;font-size:.7rem;flex:0 0 auto'; b.textContent = u.blocked ? 'Izinkan' : 'Blokir';
+              const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-secondary'; b.style.cssText = 'padding:3px 10px;font-size:.7rem;flex:0 0 auto'; b.textContent = u.blocked ? 'Izinkan' : 'Suspend';
               b.addEventListener('click', async () => { try { await AMApp.apiCall('POST', '/api/admin/ops/dupes/allow', { uid: u.uid, allow: !!u.blocked }); Toast.success('Tersimpan'); loadDupes(); } catch (e) { Toast.error(e.message); } });
               l.appendChild(b);
             }
@@ -2203,6 +2208,14 @@
       } catch (e) { box.textContent = e.message || 'Gagal memuat'; }
     }
     document.getElementById('ops-dupes-reload').addEventListener('click', loadDupes);
+    (function () { let t; document.getElementById('ops-dupes-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(loadDupes, 350); }); })();
+    document.getElementById('ops-dupes-sweep').addEventListener('click', async (ev) => {
+      if (!confirm('Suspend SEMUA akun yang terdeteksi kembar di satu perangkat, termasuk akun lama? (Owner dan Tangan Kanan dikecualikan)')) return;
+      const b = ev.currentTarget; b.disabled = true;
+      try { const r = await AMApp.apiCall('POST', '/api/admin/ops/dupes/sweep', {}, {}, 60000); Toast.success(r.data.count + ' akun disuspend dari ' + r.data.devices + ' perangkat'); loadDupes(); }
+      catch (e) { Toast.error(e.message); }
+      b.disabled = false;
+    });
     document.getElementById('ops-max-save').addEventListener('click', async () => {
       try { const r = await AMApp.apiCall('PUT', '/api/admin/ops/max-accounts', { max: Number(document.getElementById('ops-max-acc').value) }); Toast.success('Batas akun per perangkat: ' + r.data.max); }
       catch (e) { Toast.error(e.message); }

@@ -276,10 +276,9 @@ async function twinsSet(req, res) {
   if (f.user.role === 'owner' || f.user.role === 'righthand') return fail(res, 400, 'Owner / Tangan Kanan tidak bisa diblokir lewat fitur ini');
   const block = !!(req.body && req.body.blocked);
   const db = getDb();
-  // buka = izinkan manual (multiAllowed) supaya sinkron perangkat berikutnya tidak memblokirnya lagi
-  await db.ref('/').update(block
-    ? { [`users/${f.uid}/multiBlocked`]: true, [`users/${f.uid}/multiBlockedAt`]: Date.now(), [`users/${f.uid}/multiAllowed`]: null }
-    : { [`users/${f.uid}/multiBlocked`]: null, [`users/${f.uid}/multiBlockedAt`]: null, [`users/${f.uid}/multiAllowed`]: true });
+  // blokir = suspend; buka = aktif + izinkan manual (multiAllowed) supaya sinkron perangkat berikutnya tidak memblokirnya lagi
+  const dupe = require('../services/dupeService');
+  if (block) await dupe.suspendDupe(db, f.uid); else await dupe.releaseDupe(db, f.uid);
   invalidateUser(f.uid);
   await logAction({ actorUID: 'bot', actorRole: 'owner', action: 'dupe_allow', targetUID: f.uid, targetUsername: f.username, summary: `${block ? 'Blokir' : 'Buka blokir'} akun kembar @${f.username} (via bot)` }).catch(() => {});
   return res.json({ success: true, data: { username: f.username, blocked: block } });

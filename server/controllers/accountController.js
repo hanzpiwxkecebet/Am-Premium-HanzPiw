@@ -41,22 +41,13 @@ async function postDevice(req, res) {
     [`ipLinks/${ip}/${uid}`]: now,
   });
   // 1 HP 1 akun (bawaan 1; owner bisa ubah di panel, 0 = tanpa batas). Owner dikecualikan.
-  const raw = (await db.ref('system/maxAccountsPerDevice').once('value')).val();
-  const max = raw === null || raw === undefined ? DEFAULT_MAX_ACCOUNTS : Number(raw) || 0;
-  if (max > 0 && req.user.role !== 'owner') {
-    const links = (await db.ref(`deviceLinks/${did}`).once('value')).val() || {};
-    // akun owner tidak ikut dihitung; akun yang diizinkan manual juga tidak memakai jatah
-    const ids = Object.keys(links);
-    const infos = await Promise.all(ids.map((id) => db.ref(`users/${id}`).once('value').then((x) => x.val()).catch(() => null)));
-    const ranked = ids.filter((id, i) => infos[i] && infos[i].role !== 'owner' && !infos[i].multiAllowed).sort((x, y) => links[x] - links[y]);
-    const idx = ranked.indexOf(uid);
-    if (idx >= max) {
-      const u = infos[ids.indexOf(uid)] || {};
-      if (!u.multiAllowed && !u.multiBlocked) {
-        await db.ref('/').update({ [`users/${uid}/multiBlocked`]: true, [`users/${uid}/multiBlockedAt`]: now });
-        invalidateUser(uid);
-        await require('../services/telegramService').notify('newUser', `🚫 Akun kembar diblokir: ${u.name || uid} (@${u.username || '-'}) — perangkat sudah punya ${max} akun`, { key: 'multi-' + uid, cooldownMs: 24 * 3600 * 1000 });
-      }
+  // Kalau melebihi batas, SEMUA akun di perangkat itu (termasuk yang lama) langsung disuspend.
+  if (req.user.role !== 'owner') {
+    const dupe = require('../services/dupeService');
+    const max = await dupe.readMax(db);
+    const hit = await dupe.evaluateDevice(db, did, max, now);
+    for (const h of hit) {
+      await require('../services/telegramService').notify('newUser', `🚫 Akun kembar disuspend: ${h.name} (@${h.username || '-'}) — perangkat dipakai lebih dari ${max} akun`, { key: 'multi-' + h.uid, cooldownMs: 24 * 3600 * 1000 });
     }
   }
   return res.json({ success: true });

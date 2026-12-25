@@ -89,6 +89,7 @@ router.post('/ops/health', ...menu('ops'), ops.healthNow);
 router.get('/ops/dupes', ...menu('ops'), ops.getDupes);
 router.put('/ops/max-accounts', ...menu('ops'), ops.putMaxAccounts);
 router.post('/ops/dupes/allow', ...menu('ops'), ops.allowDupe);
+router.post('/ops/dupes/sweep', ...menu('ops'), ops.sweepDupes);
 router.post('/ops/revenue', ...menu('ops'), ops.addRevenue);
 router.get('/ops/revenue', ...menu('ops'), ops.revenueLog);
 router.get('/lyrics/search', ...menu('audio'), extras.searchLyrics);

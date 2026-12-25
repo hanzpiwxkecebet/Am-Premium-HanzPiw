@@ -79,29 +79,69 @@ test('top admin WA: bot kirim daftar, dibersihkan & disimpan', async () => {
   assert.equal(state.db.root.system.waAdminTop.list[0].tag, '62•••123');
 });
 
-test('1 HP 1 akun: akun ke-2 diblokir, akun pertama aman, owner dikecualikan, izin manual dihormati', async () => {
+test('1 HP 1 akun: akun ke-2 muncul -> SEMUA akun (termasuk yang lama) disuspend; owner/izin manual dikecualikan', async () => {
   const did = 'abcdef0123456789abcd';
   state.db = new FakeDb({ users: {
     a1abcdef: { name: 'A', username: 'a', role: 'user' }, b1abcdef: { name: 'B', username: 'b', role: 'user' },
     c1abcdef: { name: 'C', username: 'c', role: 'user', multiAllowed: true }, o1abcdef: { name: 'O', username: 'o', role: 'owner' },
+    r1abcdef: { name: 'R', username: 'r', role: 'righthand' },
   } });
   const sync = async (uid, role) => { const r = mockRes(); await acct.postDevice({ user: { uid, role }, body: { did }, headers: {}, ip: '1.1.1.1' }, r); return r; };
   await sync('o1abcdef', 'owner'); // owner tidak memakai jatah
   await sync('a1abcdef', 'user');
   assert.ok(!state.db.root.users.a1abcdef.multiBlocked);
+  assert.ok(!state.db.root.users.a1abcdef.status || state.db.root.users.a1abcdef.status === 'active');
   await sync('b1abcdef', 'user');
-  assert.equal(state.db.root.users.b1abcdef.multiBlocked, true);
-  await sync('a1abcdef', 'user'); // akun pertama sinkron lagi: tetap aman
-  assert.ok(!state.db.root.users.a1abcdef.multiBlocked);
+  for (const u of ['a1abcdef', 'b1abcdef']) {
+    assert.equal(state.db.root.users[u].multiBlocked, true);
+    assert.equal(state.db.root.users[u].status, 'suspended');
+    assert.equal(state.db.root.users[u].suspendedBy, 'dupe');
+  }
   await sync('c1abcdef', 'user'); // diizinkan manual
   assert.ok(!state.db.root.users.c1abcdef.multiBlocked);
+  await sync('r1abcdef', 'righthand'); // tangan kanan dikecualikan
+  assert.ok(!state.db.root.users.r1abcdef.multiBlocked);
   await sync('o1abcdef', 'owner');
   assert.ok(!state.db.root.users.o1abcdef.multiBlocked);
-  // owner mematikan batas (0) -> tidak ada yang diblokir
+  // owner mematikan batas (0) -> tidak ada yang baru disuspend
   state.db.root.system = { maxAccountsPerDevice: 0 };
   state.db.root.users.d1abcdef = { name: 'D', username: 'd', role: 'user' };
   await sync('d1abcdef', 'user');
   assert.ok(!state.db.root.users.d1abcdef.multiBlocked);
+});
+
+test('akun kembar: pencarian di daftar, sweep akun lama, aktifkan manual = diizinkan, suspend manual tidak ikut', async () => {
+  const ops = require('../server/controllers/adminOpsController');
+  const admin = require('../server/controllers/adminController');
+  state.db = new FakeDb({
+    users: {
+      old1: { name: 'Budi Lama', username: 'budilama', role: 'user' }, new1: { name: 'Budi Baru', username: 'budibaru', role: 'user' },
+      man1: { name: 'Manual', username: 'manual', role: 'user', status: 'suspended' }, solo: { name: 'Solo', username: 'solo', role: 'user' },
+      x1: { name: 'Xa', username: 'xa', role: 'user' }, x2: { name: 'Xb', username: 'xb', role: 'user' }, o1: { name: 'Own', username: 'own', role: 'owner' },
+    },
+    deviceLinks: { d1: { old1: 1, new1: 2 }, d2: { man1: 1, solo: 2 }, d3: { x1: 1, x2: 2, o1: 3 } },
+    ipLinks: {},
+  });
+  // pencarian
+  let r = mockRes(); await ops.getDupes({ query: { q: 'budibaru' } }, r);
+  assert.equal(r.body.data.length, 1); assert.deepEqual(r.body.data[0].users.map((u) => u.username), ['budilama', 'budibaru']);
+  r = mockRes(); await ops.getDupes({ query: { q: '@NOPE' } }, r); assert.equal(r.body.data.length, 0);
+  r = mockRes(); await ops.getDupes({ query: {} }, r); assert.equal(r.body.data.length, 3);
+  // sweep: akun lama & baru disuspend; suspend manual (man1) tidak membuat 'solo' ikut disuspend; owner aman
+  r = mockRes(); await ops.sweepDupes({ user: { uid: 'o1', role: 'owner' }, body: {} }, r);
+  assert.equal(r.body.data.count, 4);
+  const U = state.db.root.users;
+  assert.equal(U.old1.status, 'suspended'); assert.equal(U.new1.status, 'suspended');
+  assert.equal(U.x1.status, 'suspended'); assert.equal(U.x2.status, 'suspended');
+  assert.equal(U.solo.status, undefined); assert.equal(U.man1.suspendedBy, undefined); assert.equal(U.o1.status, undefined);
+  r = mockRes(); await ops.getDupes({ query: { q: 'budilama' } }, r);
+  assert.ok(r.body.data[0].users.every((u) => u.suspended && u.blocked));
+  // admin mengaktifkan akun kembar -> aktif + diizinkan (tidak diblokir lagi)
+  r = mockRes(); await admin.activateUser({ params: { uid: 'old1' }, user: { uid: 'o1', role: 'owner' } }, r);
+  assert.equal(U.old1.status, 'active'); assert.equal(U.old1.multiAllowed, true); assert.ok(!U.old1.multiBlocked);
+  // sweep ulang tidak menyuspend ulang akun yang diizinkan
+  r = mockRes(); await ops.sweepDupes({ user: { uid: 'o1', role: 'owner' }, body: {} }, r);
+  assert.equal(U.old1.status, 'active');
 });
 
 test('hadiah redeem teks: hanya owner/tangan kanan, tidak mengubah akun, teks tampil ke user', async () => {
@@ -139,7 +179,7 @@ test('bot akun kembar: cek daftar, blokir & buka (izin manual), owner/tangan kan
   assert.deepEqual(r.body.data.accounts.map((x) => x.username), ['aaa', 'bbb']);
   assert.equal(r.body.data.accounts[0].blocked, true);
   r = mockRes(); await bot.twinsSet({ params: { username: 'bbb' }, body: { blocked: true } }, r);
-  assert.equal(state.db.root.users.b1abcdef.multiBlocked, true);
+  assert.equal(state.db.root.users.b1abcdef.multiBlocked, true); assert.equal(state.db.root.users.b1abcdef.status, 'suspended');
   r = mockRes(); await bot.twinsSet({ params: { username: 'aaa' }, body: { blocked: false } }, r);
   assert.ok(!state.db.root.users.a1abcdef.multiBlocked);
   assert.equal(state.db.root.users.a1abcdef.multiAllowed, true);

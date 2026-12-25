@@ -286,12 +286,14 @@ test('celah: blokir akun kembar di atas batas, bisa diizinkan; pendapatan tercat
   const acct = require('../server/controllers/accountController');
   const call = async (fn, req) => { const r = mockRes(); await fn(Object.assign({ headers: {}, query: {} }, req), r); return r; };
   for (const u of ['ua', 'ub', 'uc']) { await call(acct.postDevice, { user: { uid: u }, body: { did: 'dddddddddddddddd' } }); await new Promise((r) => setTimeout(r, 3)); }
-  assert.equal(st.db.root.users.uc.multiBlocked, true, 'akun ke-3 diblokir');
-  assert.equal(st.db.root.users.ua.multiBlocked, undefined);
+  assert.equal(st.db.root.users.uc.multiBlocked, true, 'akun ke-3 disuspend');
+  assert.equal(st.db.root.users.uc.status, 'suspended');
+  assert.equal(st.db.root.users.ua.multiBlocked, true, 'akun lama ikut disuspend');
+  assert.equal(st.db.root.users.ua.status, 'suspended');
   delete require.cache[require.resolve('../server/controllers/adminOpsController')];
   const ops = require('../server/controllers/adminOpsController');
   await call(ops.allowDupe, { user: { uid: 'o', role: 'owner' }, body: { uid: 'uc', allow: true } });
-  assert.equal(st.db.root.users.uc.multiAllowed, true); assert.equal(st.db.root.users.uc.multiBlocked, undefined);
+  assert.equal(st.db.root.users.uc.multiAllowed, true); assert.equal(st.db.root.users.uc.multiBlocked, undefined); assert.equal(st.db.root.users.uc.status, 'active');
   assert.equal((await call(ops.putMaxAccounts, { user: { uid: 'o' }, body: { max: 99 } })).statusCode, 400);
   // pendapatan
   await call(ops.addRevenue, { user: { uid: 'o', role: 'owner' }, body: { amount: 15000, note: 'Premium <b>' } });

@@ -263,7 +263,8 @@ async function activateUser(req, res) {
     return res.status(403).json({ success: false, message: 'Tidak bisa mengaktifkan user dengan role lebih tinggi' });
   }
 
-  await db.ref(`users/${uid}`).update({ status: 'active' });
+  if (target.multiBlocked) await require('../services/dupeService').releaseDupe(db, uid);   // akun kembar: aktif + diizinkan
+  else await db.ref(`users/${uid}`).update({ status: 'active' });
   invalidateUser(uid);
   await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'activate_user', targetUID: uid, targetUsername: target.username, summary: 'Account activated' });
   return res.json({ success: true, message: `Akun ${target.username} diaktifkan` });
