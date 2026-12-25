@@ -357,6 +357,7 @@ async function audioFinish(req, res) {
     const f = await findUser(req.body.by);
     if (!f.error) actor = { uid: f.uid, role: f.user.role || 'user', tag: ` oleh @${f.username}` };
   }
+  if (actor.uid !== 'bot') await require('../services/workService').credit(actor.uid, actor.role, 'song', 1);   // dihitung ke Papan Kerja akun yang dipetakan
   await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'upload_song', summary: `Tambah lagu "${title}" ke playlist${cat ? ' ' + cat : ''} (via bot${actor.tag})` }).catch(() => {});
   return res.json({ success: true, data: { url, title: list[list.length - 1].title, cat, total: list.length, lyrics: !!lyrics } });
 }

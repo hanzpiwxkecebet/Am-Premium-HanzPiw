@@ -80,8 +80,7 @@ async function askAi(req, res) {
     db.ref('system/aiStatus').set({ ts: Date.now(), error: String(e.message).substring(0, 200) }).catch(() => {});
   }
   if (!reply) {
-    if (trig === 'question') return no('error');                       // pertanyaan otomatis: diam saja kalau gagal
-    reply = 'Maaf, aku lagi tidak bisa menjawab. Coba lagi sebentar ya.';
+    return no('error');                                                // gagal: diam saja, tidak menulis pesan error ke chat
   } else db.ref('system/aiStatus').set({ ts: Date.now(), ok: true }).catch(() => {});
 
   await db.ref(path).push().set({

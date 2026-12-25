@@ -195,6 +195,8 @@ test('bot upload lagu atas nama akun website: poin aksi admin bertambah', async 
   await new Promise((ok) => setTimeout(ok, 30));
   const act = Object.values(state.db.root.adminActivity || {})[0];
   assert.equal(act.a9abcdef.act, 1);
+  const wd = Object.values(state.db.root.adminWork || {})[0];
+  assert.equal(wd.a9abcdef.song, 1);   // juga masuk Papan Kerja akun yang dipetakan
 });
 
 test('bot hapus lagu: masuk tempat sampah, bisa dipulihkan, urls kosong ditolak', async () => {

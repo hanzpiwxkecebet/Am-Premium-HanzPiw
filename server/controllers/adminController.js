@@ -616,6 +616,7 @@ async function updateSystemSettings(req, res) {
   if (apiStatus !== undefined) updates['system/apiStatus'] = apiStatus;
 
   // Backsound: hanya owner
+  let songAdded = 0;   // lagu baru di playlist -> dihitung ke Papan Kerja (upload file maupun URL)
   if (sysOk) {
     if (backsoundEnabled !== undefined) updates['system/backsoundEnabled'] = backsoundEnabled === true || backsoundEnabled === 'true';
     if (backsoundUrl !== undefined) {
@@ -635,6 +636,7 @@ async function updateSystemSettings(req, res) {
         updates['system/backsoundPlaylist'] = list.length ? list : null; // kosong = hapus playlist
         // Lagu yang dibuang dari playlist masuk tempat sampah (bisa dipulihkan 30 hari)
         const oldList = readPlaylist((await db.ref('system/backsoundPlaylist').once('value')).val());
+        songAdded = list.filter((x) => !oldList.some((o) => o.url === x.url)).length;
         Object.assign(updates, trashUpdates(oldList, list));
         // File lagu upload yang sudah tidak ada di playlist ikut dihapus (hemat penyimpanan database)
         const cleanup = await orphanCleanupUpdates(db, list);
@@ -686,6 +688,7 @@ async function updateSystemSettings(req, res) {
   }
   if (Object.keys(updates).length === 0) return res.status(400).json({ success: false, message: 'Tidak ada setting yang diubah' });
   await db.ref('/').update(updates);
+  if (songAdded > 0) await require('../services/workService').credit(req.user.uid, req.user.role, 'song', songAdded);
   clearDefaultLimitCache();
   await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'update_system', summary: `Updated: ${Object.keys(updates).join(', ')}` });
   return res.json({ success: true, message: 'Pengaturan sistem diperbarui' });

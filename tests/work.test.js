@@ -162,3 +162,23 @@ test('request lagu: masuk antrean, owner dikabari lewat Telegram & push', async 
     assert.equal(calls.push[0].p.url, '/work');
   } finally { Object.assign(tg, { notify: o.notify }); Object.assign(push, { configured: o.configured, sendToUser: o.sendToUser }); }
 });
+
+test('lagu baru di playlist (upload atau URL) dihitung ke admin yang menyimpan; lagu lama / hapus tidak', async () => {
+  const song = require('../server/controllers/songController');
+  assert.ok(song && !/workService/.test(String(song.finishUpload)));          // tidak dihitung ganda saat upload selesai
+  const A = 'https://x.test/a.mp3', B = '/api/public/song/bbbb000000000002', C = 'https://x.test/c.mp3';
+  state.db = seed();
+  state.db.root.system = { backsoundPlaylist: [{ title: 'A', url: A }] };
+  const save = async (list, uid = 'a1', role = 'righthand') => { const r = mockRes(); await admin.updateSystemSettings({ user: { uid, role }, body: { backsoundPlaylist: list } }, r); return r; };
+  const owner = (list) => save(list, 'o1', 'owner');
+  let r = await owner([{ title: 'A', url: A }, { title: 'B', url: B }, { title: 'C', url: C }]);
+  assert.equal(r.body.success, true, JSON.stringify(r.body));
+  assert.equal((state.db.root.adminWork || {})[today], undefined);              // owner bukan pekerja -> tidak dihitung
+  state.db.root.users.r1 = { role: 'righthand', name: 'Kanan', username: 'kanan' };
+  const before = [{ title: 'A', url: A }, { title: 'B', url: B }, { title: 'C', url: C }];
+  r = await save(before.concat([{ title: 'D', url: 'https://x.test/d.mp3' }, { title: 'E', url: 'https://x.test/e.mp3' }]), 'r1', 'righthand');
+  assert.equal(r.statusCode, 200);
+  assert.equal(state.db.root.adminWork[today].r1.song, 2);
+  await save(before.concat([{ title: 'D', url: 'https://x.test/d.mp3' }]), 'r1', 'righthand');   // hanya mengurangi
+  assert.equal(state.db.root.adminWork[today].r1.song, 2);
+});

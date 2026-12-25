@@ -1,7 +1,10 @@
 // Asisten AI untuk Global Chat. Murni (tanpa database) supaya mudah dites: aturan kapan membalas,
 // pembersihan pengaturan owner, penyusunan prompt, dan pemanggilan Gemini.
 const AI_UID = 'ai-assistant';
-const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_MODEL = 'gemini-3.8-flash';
+// Cadangan otomatis kalau model yang dipilih sudah dimatikan Google / tidak ditemukan
+const FALLBACK_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const goodModel = {};   // model yang terakhir terbukti jalan (per model awal), supaya tidak mencoba yang mati terus
 const ROOM_CHOICES = ['umum', 'bantuan', 'jualbeli'];
 
 const DEFAULT_PERSONA = [
@@ -118,7 +121,9 @@ function sanitizeReply(t, ai) {
   return s.substring(0, 480).trim();
 }
 
-async function askGemini({ key, model, system, contents, http, timeoutMs }) {
+const modelGone = (e) => e && (e.status === 404 || /no longer available|not found|is not supported|deprecated/i.test(String(e.message)));
+
+async function askGeminiOnce({ key, model, system, contents, http, timeoutMs }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const body = {
     systemInstruction: { parts: [{ text: system }] },
@@ -131,8 +136,26 @@ async function askGemini({ key, model, system, contents, http, timeoutMs }) {
     const e = new Error('Gemini: ' + String(msg).substring(0, 200)); e.status = r.status; throw e;
   }
   const c = r.data && r.data.candidates && r.data.candidates[0];
-  const text = c && c.content && Array.isArray(c.content.parts) ? c.content.parts.map((p) => p.text || '').join('') : '';
-  return text;
+  return c && c.content && Array.isArray(c.content.parts) ? c.content.parts.map((p) => p.text || '').join('') : '';
 }
 
-module.exports = { AI_UID, DEFAULT_MODEL, DEFAULTS, DEFAULT_PERSONA, ROOM_CHOICES, RESERVED_USERNAMES, cleanAi, settingsOf, triggerOf, systemPrompt, buildContents, sanitizeReply, askGemini };
+// Kalau model dimatikan/tidak ada, otomatis coba model cadangan (maks 3 percobaan). Error lain langsung dilempar.
+async function askGemini(opts) {
+  const first = goodModel[opts.model] || opts.model;
+  const queue = [first, opts.model].concat(FALLBACK_MODELS).filter((m, i, a) => m && a.indexOf(m) === i).slice(0, 4);
+  let lastErr;
+  for (const m of queue) {
+    try {
+      const text = await askGeminiOnce(Object.assign({}, opts, { model: m }));
+      if (m !== opts.model) goodModel[opts.model] = m;
+      return text;
+    } catch (e) {
+      lastErr = e;
+      if (!modelGone(e)) throw e;
+      if (goodModel[opts.model] === m) delete goodModel[opts.model];
+    }
+  }
+  throw lastErr;
+}
+
+module.exports = { AI_UID, DEFAULT_MODEL, FALLBACK_MODELS, DEFAULTS, DEFAULT_PERSONA, ROOM_CHOICES, RESERVED_USERNAMES, cleanAi, settingsOf, triggerOf, systemPrompt, buildContents, sanitizeReply, askGemini };

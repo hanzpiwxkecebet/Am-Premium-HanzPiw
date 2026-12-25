@@ -76,7 +76,6 @@ async function finishUpload(req, res) {
     [`songMeta/${id}/parts`]: null,
   });
   await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'upload_song', summary: `Upload lagu "${meta.name}" (${Math.round(meta.size / 1024)} KB)` });
-  await require('../services/workService').credit(req.user.uid, req.user.role, 'song', 1);
   return res.json({ success: true, data: { id, url: S.songPath(id), title: S.titleFromFilename(meta.name), type: kind.type } });
 }
 

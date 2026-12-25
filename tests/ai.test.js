@@ -62,7 +62,7 @@ test('askAi: pertanyaan dijawab sebagai user asisten (role ai, nama, badge, bala
   assert.equal(b[0].role, 'ai'); assert.equal(b[0].name, 'Asisten AM'); assert.equal(b[0].badge, 'AI');
   assert.equal(b[0].reply.id, 'm1'); assert.match(b[0].text, /Generator/);
   const call1 = state.axiosCalls.filter((c) => /generativelanguage/.test(c.url)).pop();
-  assert.match(call1.url, /gemini-3\.5-flash-lite/); assert.equal(call1.opts.headers['x-goog-api-key'], 'k');
+  assert.match(call1.url, /gemini-3\.8-flash/); assert.equal(call1.opts.headers['x-goog-api-key'], 'k');
 });
 test('askAi: satu pesan hanya dijawab sekali', async () => {
   seed({ enabled: true }, { m1: msg({ text: 'gimana cara generate akun?' }) });
@@ -100,13 +100,13 @@ test('askAi: jeda per user & batas harian', async () => {
   state.db.root.chat.aiUsage = { [day]: 10 };
   assert.equal((await ask('m1')).body.data.reason, 'daylimit');
 });
-test('askAi: Gemini gagal -> pertanyaan otomatis diam, mention dijawab permintaan maaf', async () => {
+test('askAi: Gemini gagal -> diam (tidak menulis pesan error ke chat), status error tersimpan', async () => {
   seed({ enabled: true }, { m1: msg({ text: 'gimana cara generate?' }) }); geminiFail = true;
   assert.equal((await ask('m1')).body.data.reason, 'error');
   assert.equal(botMsgs().length, 0);
   seed({ enabled: true }, { m1: msg({ text: '@asisten halo, bisa bantu?' }) }); geminiFail = true;
-  assert.equal((await ask('m1')).body.data.replied, true);
-  assert.match(botMsgs()[0].text, /Maaf/);
+  assert.equal((await ask('m1')).body.data.reason, 'error');
+  assert.equal(botMsgs().length, 0);
   assert.match(state.db.root.system.aiStatus.error, /quota/);
 });
 test('getAi: info publik untuk klien (mati bila tanpa key)', async () => {
@@ -125,4 +125,23 @@ test('adminPut: username yang sudah dipakai user ditolak, tersimpan bila bebas',
   const ok = await call(ctrl.adminPut, { user: { uid: 'own', role: 'owner' }, body: { username: 'helper', enabled: true, rooms: ['umum'] } });
   assert.equal(ok.statusCode, 200);
   assert.equal(state.db.root.system.ai.username, 'helper'); assert.equal(state.db.root.system.ai.enabled, true);
+});
+
+test('askGemini: model lama sudah dimatikan -> otomatis pakai model cadangan, dan diingat', async () => {
+  const urls = [];
+  const http = { post: async (url) => {
+    urls.push(url);
+    if (/gemini-2\.0-flash:/.test(url)) return { status: 404, data: { error: { message: 'This model models/gemini-2.0-flash is no longer available.' } } };
+    return { status: 200, data: { candidates: [{ content: { parts: [{ text: 'halo' }] } }] } };
+  } };
+  const ai = require('../server/services/aiService');
+  const base = { key: 'k', model: 'gemini-2.0-flash', system: 's', contents: [], http };
+  assert.equal(await ai.askGemini(base), 'halo');
+  assert.match(urls[0], /gemini-2\.0-flash:/); assert.match(urls[1], /gemini-3\.8-flash:/);
+  urls.length = 0;
+  assert.equal(await ai.askGemini(base), 'halo');           // percobaan berikutnya langsung ke model yang jalan
+  assert.equal(urls.length, 1); assert.match(urls[0], /gemini-3\.8-flash:/);
+  // error lain (kuota) tidak memicu fallback
+  const quota = { post: async () => ({ status: 429, data: { error: { message: 'quota' } } }) };
+  await assert.rejects(() => ai.askGemini({ key: 'k', model: 'm-x', system: 's', contents: [], http: quota }), /quota/);
 });
