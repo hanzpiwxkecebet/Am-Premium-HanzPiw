@@ -10,7 +10,7 @@
  */
 const { getDb } = require('../config/firebase');
 
-const WORKERS = ['moderator', 'admin', 'manager', 'righthand'];
+const WORKERS = ['moderator', 'admin', 'manager', 'righthand', 'owner'];
 const KINDS = ['email', 'song', 'request'];
 const DEFAULT_TARGET = { email: 20, song: 2, request: 3 };
 const LEVEL = { moderator: 2, admin: 3, manager: 4, righthand: 5, owner: 6 };

@@ -29,7 +29,7 @@ test('target: default, simpan, dan validasi', async () => {
   assert.deepEqual(await work.getTarget(), { email: 10, song: 0, request: 4 });
 });
 
-test('tambah email bulk dihitung ke admin (owner & user biasa tidak dihitung), email dicap addedBy', async () => {
+test('tambah email bulk dihitung ke admin (owner ikut dihitung, user biasa tidak), email dicap addedBy', async () => {
   state.db = seed();
   const res = mockRes();
   await admin.addEmail(reqOf('a1', 'admin', { emails: 'a@x.com\nb@x.com\nc@x.com\na@x.com' }), res);
@@ -37,19 +37,19 @@ test('tambah email bulk dihitung ke admin (owner & user biasa tidak dihitung), e
   assert.equal(state.db.root.adminWork[today].a1.email, 3);
   assert.ok(Object.values(state.db.root.emails).every((e) => e.addedBy === 'a1'));
   await admin.addEmail(reqOf('o1', 'owner', { emails: 'o@x.com' }), mockRes());
-  assert.equal(state.db.root.adminWork[today].o1, undefined);
+  assert.equal(state.db.root.adminWork[today].o1.email, 1);
   await work.credit('u1', 'user', 'email', 5);
   assert.equal(state.db.root.adminWork[today].u1, undefined);
 });
 
-test('papan: persentase, peringkat, suspended tidak ikut, owner tidak ikut', async () => {
+test('papan: persentase, peringkat, suspended tidak ikut, owner ikut', async () => {
   state.db = seed();
   await work.setTarget({ email: 10, song: 2, request: 0 });
   await work.credit('a1', 'admin', 'email', 10);
   await work.credit('a1', 'admin', 'song', 1);
   await work.credit('a2', 'moderator', 'email', 5);
   const b = await work.board('a2', 'moderator');
-  assert.deepEqual(b.board.map((r) => r.uid), ['a1', 'a2']);
+  assert.deepEqual(b.board.map((r) => r.uid), ['a1', 'a2', 'o1']);
   assert.equal(b.board[0].pct, 75); // (10/10 + 1/2) / 2
   assert.equal(b.board[1].pct, 25); // (5/10 + 0/2) / 2
   assert.equal(b.me.rank, 2);
@@ -173,7 +173,8 @@ test('lagu baru di playlist (upload atau URL) dihitung ke admin yang menyimpan; 
   const owner = (list) => save(list, 'o1', 'owner');
   let r = await owner([{ title: 'A', url: A }, { title: 'B', url: B }, { title: 'C', url: C }]);
   assert.equal(r.body.success, true, JSON.stringify(r.body));
-  assert.equal((state.db.root.adminWork || {})[today], undefined);              // owner bukan pekerja -> tidak dihitung
+  assert.equal(state.db.root.adminWork[today].o1.song, 2);                      // owner ikut dihitung (B dan C baru)
+  assert.equal(state.db.root.adminWork[today].r1, undefined);
   state.db.root.users.r1 = { role: 'righthand', name: 'Kanan', username: 'kanan' };
   const before = [{ title: 'A', url: A }, { title: 'B', url: B }, { title: 'C', url: C }];
   r = await save(before.concat([{ title: 'D', url: 'https://x.test/d.mp3' }, { title: 'E', url: 'https://x.test/e.mp3' }]), 'r1', 'righthand');
