@@ -35,7 +35,22 @@ async function getLevel(req, res) {
 async function putCosmetics(req, res) {
   try { return ok(res, await level.setCosmetics(getDb(), req.user.uid, req.user.role, req.body)); } catch (e) { return wrapErr(res, e); }
 }
+const wp = () => require('../services/weeklyPrizeService');
+async function getChampions(req, res) {
+  res.set('Cache-Control', 'private, max-age=20');
+  return ok(res, await wp().overview(getDb()));
+}
+async function putChampion(req, res) {
+  const b = req.body || {};
+  try {
+    const db = getDb();
+    if (b.song !== undefined) return ok(res, { song: await wp().setKingSong(db, req.user.uid, b.song) });
+    if (b.broadcast !== undefined) return ok(res, await wp().kingBroadcast(db, req.user.uid, b.broadcast));
+    return ok(res, { message: await wp().setKingMessage(db, req.user.uid, b.message) });
+  } catch (e) { return wrapErr(res, e); }
+}
 async function getLeaderboard(req, res) {
+  try { await wp().settleCurrent(getDb()); } catch (e) { /* dicoba lagi nanti */ }
   const data = req.query.board === 'premium'
     ? await level.premiumLeaderboard(getDb(), req.user.uid, req.query.limit)
     : await level.leaderboard(getDb(), req.user.uid, req.query.limit);
@@ -153,4 +168,4 @@ async function setUserLevel(req, res) {
   } catch (e) { return wrapErr(res, e); }
 }
 
-module.exports = { getLevel, putCosmetics, getLeaderboard, createGiveaway, joinGiveaway, finishGiveaway, answerQuiz, getMine, tick, runDaily, getCommunity, putQuiz, quizNow, lookupLevel, setUserLevel };
+module.exports = { getChampions, putChampion, getLevel, putCosmetics, getLeaderboard, createGiveaway, joinGiveaway, finishGiveaway, answerQuiz, getMine, tick, runDaily, getCommunity, putQuiz, quizNow, lookupLevel, setUserLevel };

@@ -79,7 +79,7 @@ async function requestSong(req, res) {
   const db = getDb();
   const u = (await db.ref(`users/${req.user.uid}`).once('value')).val() || {};
   const username = String(u.username || u.name || req.user.name || 'user').slice(0, 30);
-  const priority = req.user.role === 'premium';
+  const priority = req.user.role === 'premium' || (await require('../services/levelService').championRank(db, req.user.uid)) === 1;
   await db.ref('songRequests').push().set({ uid: req.user.uid, username, title, artist, at: Date.now(), ...(priority ? { premium: true } : {}) });
   try { await require('../services/workService').enqueue({ type: 'song', title: artist ? `${title} — ${artist}` : title, detail: 'Request lagu', uid: req.user.uid, username, priority, key: 'song:' + (title + '|' + artist).toLowerCase() }); } catch (e) { /* antrean tidak boleh menggagalkan request */ }
   // Kabari owner: Telegram (kalau dikonfigurasi & flag nyala) dan push ke perangkat owner

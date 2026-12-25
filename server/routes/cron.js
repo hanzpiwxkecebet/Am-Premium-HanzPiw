@@ -46,6 +46,7 @@ router.get('/daily', async (req, res) => {
   const out = {};
   try { out.health = (await require('../services/healthService').runHealth({ alert: true })).ok; } catch (e) { out.health = 'error: ' + e.message; }
   try { const lv = require('../services/levelService'); out.premiumPrize = await lv.payPremiumWeek(getDb(), lv.weekInfo().prevKey); } catch (e) { out.premiumPrize = 'error: ' + e.message; }
+  try { out.weeklyPrize = await require('../services/weeklyPrizeService').settleCurrent(getDb()); } catch (e) { out.weeklyPrize = 'error: ' + e.message; }
   try {
     const b = await require('../services/backupService').runBackup({ sendToTelegram: true });
     out.backup = { bytes: b.bytes, telegram: b.telegram };

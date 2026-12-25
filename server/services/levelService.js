@@ -23,6 +23,9 @@ const FRAMES = [
   { id: 'fire', name: 'Api Abadi', lv: LEVEL_MAX },
   { id: 'vip', name: 'Premium Aurora', lv: 1, premium: true },
   { id: 'vipgold', name: 'Premium Mahkota', lv: 1, premium: true },
+  { id: 'raja', name: 'Mahkota Raja', lv: 1, champ: 1 },       // khusus Juara 1 minggu berjalan
+  { id: 'pangeran', name: 'Bingkai Pangeran', lv: 1, champ: 2 },
+  { id: 'ksatria', name: 'Bingkai Ksatria', lv: 1, champ: 3 },
 ];
 const THEMES = [
   { id: 'default', name: 'Standar', lv: 1 },
@@ -61,9 +64,46 @@ function weekInfo(now = Date.now()) {
 const effectiveLevel = (role, xp) => (role === 'owner' ? LEVEL_MAX : levelOfXp(xp));
 
 // Pilihan frame/tema yang masih sah dengan level sekarang (level bisa diturunkan owner)
-function validCosmetics(level, rec, perk) {
+function validCosmetics(level, rec, perk, champ) {
   const f = frameById(rec && rec.frame), t = themeById(rec && rec.theme);
-  return { frame: f && f.lv <= level && (!f.premium || perk) ? f.id : 'none', theme: t && t.lv <= level ? t.id : 'default' };
+  return { frame: f && f.lv <= level && (!f.premium || perk) && (!f.champ || f.champ === champ) ? f.id : 'none', theme: t && t.lv <= level ? t.id : 'default' };
+}
+
+
+// ─── Juara mingguan (system/champions/current): peringkat 1-4 minggu berjalan ───
+let champCache = { t: 0, v: null };
+const CHAMP_TTL = 60 * 1000;
+async function champions(db) {
+  if (champCache.v !== undefined && Date.now() - champCache.t < CHAMP_TTL && champCache.t) return champCache.v;
+  let v = null;
+  try { v = (await db.ref('system/champions/current').once('value')).val(); } catch (e) { v = null; }
+  if (v && Number(v.until) < Date.now()) v = Object.assign({}, v, { expired: true });
+  champCache = { t: Date.now(), v };
+  return v;
+}
+const forgetChampions = () => { champCache = { t: 0, v: null }; };
+// 1..4 kalau uid termasuk juara minggu ini, selain itu 0
+async function championRank(db, uid) {
+  const c = await champions(db);
+  if (!c || c.expired || !Array.isArray(c.ranks)) return 0;
+  const r = c.ranks.find((x) => x && x.uid === uid);
+  return r ? Number(r.rank) || 0 : 0;
+}
+const champFrame = (ch) => ({ 1: 'raja', 2: 'pangeran', 3: 'ksatria' }[ch] || null);
+// Gelar permanen dari jumlah kemenangan juara 1: 3 Veteran, 5 Master, 10 Legenda
+const WIN_TITLES = [[10, 'Legenda'], [5, 'Master'], [3, 'Veteran']];
+const winTier = (n) => { n = Number(n) || 0; const t = WIN_TITLES.find((x) => n >= x[0]); return t ? t[0] : 0; };
+// Jam Emas: Minggu 21.00-24.00 WIB, XP x1.5
+const GOLDEN_BOOST = 1.5;
+function goldenHour(now = Date.now()) {
+  const d = wibDate(now);
+  return d.getUTCDay() === 0 && d.getUTCHours() >= 21;
+}
+function goldenInfo(now = Date.now()) {
+  const w = weekInfo(now);
+  const active = goldenHour(now);
+  const startsAt = w.endsAt - 3 * 3600 * 1000;
+  return { active, startsAt, endsAt: w.endsAt, boost: GOLDEN_BOOST };
 }
 
 // ─── Cache kecil supaya pesan chat tidak menambah banyak pembacaan DB ───
@@ -78,8 +118,10 @@ async function chatStamp(db, uid, role) {
   let rec = null;
   try { rec = (await db.ref(`userXp/${uid}`).once('value')).val(); } catch (e) { rec = null; }
   const lv = effectiveLevel(role, rec && rec.xp);
-  const c = validCosmetics(lv, rec, isPerk(role));
+  const ch = await championRank(db, uid);
+  const c = validCosmetics(lv, rec, isPerk(role), ch);
   const v = { lv, fr: c.frame };
+  if (ch) v.ch = ch;
   if (stampCache.size > 800) stampCache.clear();
   stampCache.set(uid, { t: Date.now(), role, v });
   return v;
@@ -87,7 +129,7 @@ async function chatStamp(db, uid, role) {
 
 // Tambah XP. kind: 'chat' | 'gen' | 'visit' | 'bonus' (amount). Mengembalikan { gained, xp, level, leveled }.
 async function award(db, uid, kind, opts = {}) {
-  const now = Date.now(), day = dayKey(now);
+  const now = opts.now || Date.now(), day = dayKey(now);
   let gained = 0, before = 0, after = 0;
   const bonus = kind === 'bonus' ? Math.max(0, Math.min(MAX_BONUS, Math.floor(Number(opts.amount) || 0))) : 0;
   if (kind === 'bonus' && !bonus) return { gained: 0 };
@@ -113,6 +155,7 @@ async function award(db, uid, kind, opts = {}) {
       if (add <= 0) return undefined;
       s.dv = (s.dv || 0) + add;
     } else add = bonus;
+    if (kind !== 'bonus' && goldenHour(now)) add = Math.round(add * GOLDEN_BOOST);   // Jam Emas
     s.xp = before + add; s.lv = levelOfXp(s.xp);
     gained = add; after = s.xp;
     return s;
@@ -123,6 +166,8 @@ async function award(db, uid, kind, opts = {}) {
     const wk = weekInfo(now).key;
     await db.ref(`weeklyXp/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
     if (isPremium(opts.role)) await db.ref(`weeklyXpP/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
+    const wxp = await db.ref(`weeklyXp/${wk}/${uid}`).once('value').then((x) => Number(x.val()) || 0).catch(() => 0);
+    notifyOvertaken(db, uid, wk, wxp, gained).catch(() => {});
   }
   return { gained, xp: after, level: levelOfXp(after), leveled: levelOfXp(after) > levelOfXp(before) };
 }
@@ -147,8 +192,9 @@ async function getStats(db, uid, role) {
   const p = progress(xp);
   const level = effectiveLevel(role, xp);
   if (role === 'owner') { p.level = LEVEL_MAX; p.max = true; p.pct = 100; p.need = 0; p.cur = 0; }
-  const c = validCosmetics(level, rec, isPerk(role));
-  return Object.assign(p, { perk: isPerk(role), level, frame: c.frame, theme: c.theme, today: { chat: rec.day === dayKey() ? rec.dc || 0 : 0, gen: rec.day === dayKey() ? rec.dg || 0 : 0, visit: rec.day === dayKey() ? rec.dv || 0 : 0 }, caps: isPremium(role) ? { chat: DAY_CAP.chat * XP_MULT, gen: DAY_CAP.gen * XP_MULT, visit: DAY_CAP.visit * XP_MULT } : DAY_CAP, mult: isPremium(role) ? XP_MULT : 1 });
+  const champ = await championRank(db, uid);
+  const c = validCosmetics(level, rec, isPerk(role), champ);
+  return Object.assign(p, { champ, wins: Number((await db.ref(`users/${uid}/cw`).once('value')).val()) || 0, perk: isPerk(role), level, frame: c.frame, theme: c.theme, today: { chat: rec.day === dayKey() ? rec.dc || 0 : 0, gen: rec.day === dayKey() ? rec.dg || 0 : 0, visit: rec.day === dayKey() ? rec.dv || 0 : 0 }, caps: isPremium(role) ? { chat: DAY_CAP.chat * XP_MULT, gen: DAY_CAP.gen * XP_MULT, visit: DAY_CAP.visit * XP_MULT } : DAY_CAP, mult: isPremium(role) ? XP_MULT : 1 });
 }
 
 async function setCosmetics(db, uid, role, input) {
@@ -158,6 +204,7 @@ async function setCosmetics(db, uid, role, input) {
   if (input && input.frame !== undefined) {
     const f = frameById(String(input.frame));
     if (!f) throw Object.assign(new Error('Frame tidak dikenal'), { status: 400 });
+    if (f.champ && (await championRank(db, uid)) !== f.champ) throw Object.assign(new Error('Frame ini khusus juara minggu ini'), { status: 403 });
     if (f.premium && !isPerk(role)) throw Object.assign(new Error('Frame ini khusus Premium'), { status: 403 });
     if (f.lv > level) throw Object.assign(new Error(`Frame ini terbuka di Level ${f.lv}`), { status: 403 });
     upd.frame = f.id;
@@ -171,7 +218,7 @@ async function setCosmetics(db, uid, role, input) {
   if (!Object.keys(upd).length) throw Object.assign(new Error('Tidak ada yang diubah'), { status: 400 });
   await db.ref(`userXp/${uid}`).transaction((cur) => Object.assign(cur && typeof cur === 'object' ? cur : {}, upd));
   forget(uid);
-  return validCosmetics(level, Object.assign({}, rec, upd), isPerk(role));
+  return validCosmetics(level, Object.assign({}, rec, upd), isPerk(role), await championRank(db, uid));
 }
 
 // ─── Papan peringkat mingguan ───
@@ -184,12 +231,35 @@ async function rankedWeek(db, key) {
   return Object.keys(raw).map((uid) => ({ uid, xp: Number(raw[uid]) || 0 })).filter((r) => r.xp > 0)
     .sort((a, b) => b.xp - a.xp || (a.uid < b.uid ? -1 : 1)).slice(0, LB_MAX);
 }
+// ─── Notifikasi "kamu disalip": hanya untuk peringkat 10 besar, dibatasi agar hemat baca DB ───
+const overCache = { t: 0, wk: '', rows: [] };
+const overCool = new Map();
+async function notifyOvertaken(db, uid, wk, newXp, gained) {
+  if (newXp < 50 || gained <= 0) return;
+  const now = Date.now();
+  if (overCache.wk !== wk || now - overCache.t > 60 * 1000) {
+    overCache.rows = (await rankedWeek(db, wk)).slice(0, 10); overCache.t = now; overCache.wk = wk;
+  }
+  const before = newXp - gained;
+  const passed = overCache.rows.filter((r) => r.uid !== uid && r.xp >= before && r.xp < newXp);
+  if (!passed.length) return;
+  const me = (await db.ref(`users/${uid}`).once('value')).val() || {};
+  const push = require('./pushService');
+  for (const t of passed) {
+    if (now - (overCool.get(t.uid) || 0) < 30 * 60 * 1000) continue;
+    overCool.set(t.uid, now);
+    if (overCool.size > 2000) overCool.clear();
+    await push.sendToUser(t.uid, { title: 'Kamu disalip!', body: `@${me.username || 'seseorang'} menyalipmu di papan peringkat. Kejar lagi!`, url: '/leaderboard' }).catch(() => {});
+  }
+}
+
 async function decorate(db, rows) {
   return Promise.all(rows.map(async (r) => {
     const [u, x] = await Promise.all([db.ref(`users/${r.uid}`).once('value').then((s) => s.val() || {}), db.ref(`userXp/${r.uid}`).once('value').then((s) => s.val() || {})]);
     const lv = effectiveLevel(u.role, x.xp);
-    const c = validCosmetics(lv, x, isPerk(u.role));
-    return { uid: r.uid, xp: r.xp, name: String(u.name || 'User').substring(0, 40), username: String(u.username || '').substring(0, 30), role: u.role || 'user', level: lv, frame: c.frame, theme: c.theme };
+    const ch = await championRank(db, r.uid);
+    const c = validCosmetics(lv, x, isPerk(u.role), ch);
+    return { uid: r.uid, xp: r.xp, ch, wt: winTier(u.cw), name: String(u.name || 'User').substring(0, 40), username: String(u.username || '').substring(0, 30), role: u.role || 'user', level: lv, frame: champFrame(ch) || c.frame, theme: c.theme };
   }));
 }
 
@@ -211,6 +281,8 @@ async function leaderboard(db, uid, limit = 20) {
     me: idx >= 0 ? { rank: idx + 1, xp: lbCache.rows[idx].xp } : { rank: null, xp: 0 },
     total: lbCache.rows.length,
     lastWeek: lbCache.prev.map((r, i) => Object.assign({ rank: i + 1 }, r)),
+    golden: goldenInfo(),
+    gap: idx > 0 ? { xp: Math.max(1, lbCache.rows[idx - 1].xp - lbCache.rows[idx].xp + 1), name: (lbCache.top[idx - 1] || {}).username || null, rank: idx } : null,
   };
 }
 
@@ -256,5 +328,5 @@ const _resetCache = () => { lbCache = { t: 0, key: '', rows: [] }; stampCache.cl
 
 module.exports = {
   LEVEL_MAX, XP, DAY_CAP, FRAMES, THEMES, frameById, themeById, xpFor, levelOfXp, progress, dayKey, weekInfo, effectiveLevel, validCosmetics,
-  chatStamp, award, setLevel, getStats, setCosmetics, leaderboard, premiumLeaderboard, payPremiumWeek, PREMIUM_PRIZE_DAYS, forget, _resetCache,
+  chatStamp, award, setLevel, champFrame, champions, championRank, forgetChampions, winTier, goldenHour, goldenInfo, rankedWeek, getStats, setCosmetics, leaderboard, premiumLeaderboard, payPremiumWeek, PREMIUM_PRIZE_DAYS, forget, _resetCache,
 };

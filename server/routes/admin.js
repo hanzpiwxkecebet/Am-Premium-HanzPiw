@@ -60,6 +60,7 @@ router.post('/work/queue/:id/release', ...menu('work'), require('../controllers/
 router.post('/work/queue/:id/done', ...menu('work'), require('../controllers/workController').done);
 router.get('/emails', ...menu('emails'), ctrl.getEmails);
 router.post('/emails', ...menu('emails'), ctrl.addEmail);
+router.post('/emails/bulk-delete', ...menu('emails'), ctrl.bulkDeleteEmails);
 router.delete('/emails/:id', ...menu('emails'), ctrl.deleteEmail);
 update('/emails/:id', ...menu('emails'), ctrl.updateEmailStatus);
 

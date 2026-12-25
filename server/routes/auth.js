@@ -33,6 +33,8 @@ const comm = require('../controllers/communityController');
 router.get('/level', verifyToken, comm.getLevel);
 router.put('/cosmetics', verifyToken, comm.putCosmetics);
 router.get('/leaderboard', verifyToken, comm.getLeaderboard);
+router.get('/champions', verifyToken, comm.getChampions);
+router.put('/champions', verifyToken, comm.putChampion);
 router.get('/top-admins', verifyToken, getTopAdmins);
 router.get('/team', verifyToken, require('../controllers/teamController').getTeam);
 router.get('/referral', verifyToken, acct.getReferral);

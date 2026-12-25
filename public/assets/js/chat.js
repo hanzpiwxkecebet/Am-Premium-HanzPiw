@@ -152,6 +152,17 @@
     if (l >= 100) { c.appendChild(icon('flame')); c.appendChild(document.createTextNode('MAX')); } else c.textContent = 'Lv ' + l;
     return c;
   }
+  // Juara mingguan (peringkat 1-4): uid -> rank. Bingkai & gelar mengikuti juara minggu berjalan, bukan tersimpan di pesan lama.
+  var CH = {};
+  var CH_TITLE = { 1: 'Raja', 2: 'Pangeran', 3: 'Ksatria', 4: 'Pendekar' };
+  function chFrame(uid) { return { 1: 'raja', 2: 'pangeran', 3: 'ksatria' }[CH[uid]] || ''; }
+  function chChip(r) { return el('span', 'chchip c' + r, (r === 1 ? '\uD83D\uDC51 ' : '') + CH_TITLE[r]); }
+  function loadChamps() {
+    AMApp.apiCall('GET', '/api/auth/champions').then(function (r) {
+      var c = r && r.data && r.data.current; CH = {};
+      if (c && c.ranks) c.ranks.forEach(function (x) { CH[x.uid] = x.rank; });
+    }).catch(function () { /* opsional */ });
+  }
   function badgeEl(role, label) {
     if (role === 'ai') return el('span', 'badge badge-ai', label || 'AI');
     if (!LABELS[role]) return null;
@@ -350,19 +361,20 @@
     var mine = m.uid === S.uid;
     var row = el('div', 'cm-row' + (mine ? ' mine' : ''));
     row.setAttribute('data-id', m.id);
-    if (!mine) row.appendChild(avatarEl(m.uid, m.name, m.fr));
+    if (!mine) row.appendChild(avatarEl(m.uid, m.name, chFrame(m.uid) || m.fr));
     var col = el('div', 'cm-col');
     var onlySticker = !!m.st && !m.text;
-    var bub = el('div', 'cm-bub' + roleCls(m.role, m.lv) + (onlySticker ? ' sticker' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
+    var bub = el('div', 'cm-bub' + roleCls(m.role, m.lv) + (onlySticker ? ' sticker' : '') + (m.champ ? ' cm-champ' : '') + (!mine && mentionsMe(m) ? ' mention' : ''));
 
     if (!mine) {
       var head = el('div', 'cm-head');
-      var nm = el('button', 'cm-name' + (m.role === 'premium' ? ' nm-premium' : ''), m.name || 'User'); nm.type = 'button';
+      var nm = el('button', 'cm-name' + (CH[m.uid] === 1 ? ' nm-raja' : m.role === 'premium' ? ' nm-premium' : ''), m.name || 'User'); nm.type = 'button';
       nm.title = m.username ? 'Sebut @' + m.username : '';
       nm.addEventListener('click', function () { if (m.username) insertMention(m.username); });
       head.appendChild(nm);
       var bd = badgeEl(m.role, m.badge); if (bd) head.appendChild(bd);
       if (m.lv && m.role !== 'ai') head.appendChild(lvChip(m.lv));
+      if (CH[m.uid]) head.appendChild(chChip(CH[m.uid]));
       bub.appendChild(head);
     } else {
       // Pesan sendiri: tampilkan role-mu juga
@@ -370,6 +382,7 @@
       mh.appendChild(el('span', 'cm-name', 'Kamu'));
       var mb = badgeEl(m.role || 'user'); if (mb) mh.appendChild(mb);
       if (m.lv) mh.appendChild(lvChip(m.lv));
+      if (CH[S.uid]) mh.appendChild(chChip(CH[S.uid]));
       bub.appendChild(mh);
     }
     if (m.reply) {
@@ -492,7 +505,7 @@
   // ─── Pin ──────────────────────────────────────────────────
   var MAX_PINS = 5;
   function pinArr(v) {
-    return Object.keys(v || {}).map(function (k) { var o = v[k] || {}; o.id = k; return o; }).filter(function (p) { return p.text || p.img || p.st; });
+    return Object.keys(v || {}).map(function (k) { var o = v[k] || {}; o.id = k; return o; }).filter(function (p) { return (p.text || p.img || p.st) && !(p.exp && p.exp < Date.now()); });
   }
   // Pin room saat ini (terbaru dulu). Pin lama versi satu-pin ikut tampil di Umum sampai dilepas/dipindah server.
   function pinList() {
@@ -1493,6 +1506,7 @@
     if (prof.photoAnim && prof.photoAnim.url) avaCache[S.uid] = prof.photoAnim.url;
     else if (prof.photoURL && /^data:image\//.test(prof.photoURL)) avaCache[S.uid] = prof.photoURL;
 
+    loadChamps();
     bind(); bindTabs();
     AMApp.apiCall('GET', '/api/chat/ai').then(function (r) { if (r && r.data) S.ai = r.data; }).catch(function () { /* asisten tidak aktif */ });
     $('chat-song-x').addEventListener('click', clearShare);

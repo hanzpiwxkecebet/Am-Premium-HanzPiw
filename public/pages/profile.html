@@ -468,11 +468,11 @@
         const st = LV.stats, lvl = st.level;
         const need = st.max ? 'Level tertinggi' : `${st.cur} / ${st.need} XP menuju Level ${lvl + 1}`;
         const opt = (kind, it, cur) => {
-          const locked = it.lv > lvl || (it.premium && !st.perk);
+          const locked = it.lv > lvl || (it.premium && !st.perk) || (it.champ && st.champ !== it.champ);
           const prev = kind === 'fr'
             ? `<span class="lv-fr-prev ${it.id !== 'none' ? 'frm fr-' + it.id : ''}"></span>`
             : `<span class="lv-th-prev ${it.id !== 'default' ? 'thm th-' + it.id : ''}"></span>`;
-          return `<button type="button" class="lv-opt${cur === it.id ? ' on' : ''}${locked ? ' locked' : ''}" data-k="${kind}" data-id="${it.id}" data-lv="${it.lv}"${it.premium ? ' data-prem="1"' : ''}>${prev}<span>${Utils.escapeHtml(it.name)}</span>${locked ? `<small><i class="ic ic-lock"></i> ${it.premium ? 'Premium' : 'Lv ' + it.lv}</small>` : ''}</button>`;
+          return `<button type="button" class="lv-opt${cur === it.id ? ' on' : ''}${locked ? ' locked' : ''}" data-k="${kind}" data-id="${it.id}" data-lv="${it.lv}"${it.premium ? ' data-prem="1"' : ''}>${prev}<span>${Utils.escapeHtml(it.name)}</span>${locked ? `<small><i class="ic ic-lock"></i> ${it.champ ? 'Juara ' + it.champ : it.premium ? 'Premium' : 'Lv ' + it.lv}</small>` : ''}</button>`;
         };
         card.hidden = false;
         card.innerHTML = `

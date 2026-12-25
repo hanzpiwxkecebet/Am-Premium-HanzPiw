@@ -122,7 +122,7 @@ async function sendMessage(req, res) {
   require('../services/adminActivityService').bump(req.user.uid, req.user.role, 'chat');
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role || 'user', ts: Date.now() };
-  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none') msg.fr = st.fr; } catch (e) { /* level opsional */ }
+  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none' && !(level.frameById(st.fr) || {}).champ) msg.fr = st.fr; } catch (e) { /* level opsional */ }
   if (text) msg.text = text;
 
   if (img) {
@@ -389,7 +389,7 @@ async function createPoll(req, res) {
   if (!target || target.dm) return fail(res, 400, 'Polling hanya untuk room');
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role, ts: Date.now(), poll };
-  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none') msg.fr = st.fr; } catch (e) { /* level opsional */ }
+  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none' && !(level.frameById(st.fr) || {}).champ) msg.fr = st.fr; } catch (e) { /* level opsional */ }
   const ref = db.ref(mpath(target)).push();
   await ref.set(msg);
   return res.json({ success: true, data: { id: ref.key } });
@@ -436,7 +436,7 @@ async function readDm(req, res) {
 // ─── Pin (maks. 5 per room) ──────────────────────────────────
 const MAX_PINS = 5;
 function pinList(val) {
-  return Object.keys(val || {}).map((k) => ({ id: k, ...val[k] })).filter((p) => p && (p.text || p.img || p.st)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return Object.keys(val || {}).map((k) => ({ id: k, ...val[k] })).filter((p) => p && (p.text || p.img || p.st) && !(p.exp && p.exp < Date.now())).sort((a, b) => (b.ts || 0) - (a.ts || 0));
 }
 // Pin lama (satu pin global di chat/pin) dipindah menjadi pin pertama di room Umum
 async function migrateLegacyPin(db) {

@@ -474,10 +474,33 @@ async function deleteEmail(req, res) {
   const db = getDb();
   const snap = await db.ref(`emails/${id}`).once('value');
   if (!snap.exists()) return res.status(404).json({ success: false, message: 'Email tidak ditemukan' });
-  if (snap.val().status === 'in_use') return res.status(409).json({ success: false, message: 'Email sedang digunakan' });
   await db.ref(`emails/${id}`).remove();
   await waAlert.check({ maxMs: 5000 });
   return res.json({ success: true, message: 'Email dihapus' });
+}
+
+// Jenis email, sama dengan pengelompokan di panel: digunakan / nonaktif / tersedia
+const emailKind = (e) => {
+  if (e.status === 'in_use' || e.status === 'used') return 'in_use';
+  if (e.authorized === false || (e.status && e.status !== 'available')) return 'disabled';
+  return 'available';
+};
+// Hapus banyak email sekaligus: { filter: 'all' | 'available' | 'in_use' | 'disabled' }
+async function bulkDeleteEmails(req, res) {
+  const filter = String((req.body && req.body.filter) || 'all');
+  if (!['all', 'available', 'in_use', 'disabled'].includes(filter)) return res.status(400).json({ success: false, message: 'Filter tidak valid' });
+  const db = getDb();
+  const snap = await db.ref('emails').once('value');
+  const ids = [];
+  snap.forEach((c) => { if (filter === 'all' || emailKind(c.val() || {}) === filter) ids.push(c.key); });
+  for (let i = 0; i < ids.length; i += 400) {
+    const up = {};
+    ids.slice(i, i + 400).forEach((id) => { up[`emails/${id}`] = null; });
+    await db.ref('/').update(up);
+  }
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'delete_emails', summary: `Hapus ${ids.length} email sistem (${filter})` }).catch(() => {});
+  if (ids.length) await waAlert.check({ maxMs: 5000 });
+  return res.json({ success: true, data: { deleted: ids.length, filter }, message: `${ids.length} email dihapus` });
 }
 
 async function updateEmailStatus(req, res) {
@@ -919,7 +942,7 @@ module.exports = {
   uploadBackground, deleteBackground,
   getUsers, getUserDetail, updateUserRole, updateUserLimit, suspendUser, activateUser,
   createRedeemCode, getRedeemCodes, deleteRedeemCode, updateRedeemCode,
-  getEmails, addEmail, deleteEmail, updateEmailStatus,
+  getEmails, addEmail, deleteEmail, bulkDeleteEmails, updateEmailStatus,
   getAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement,
   getSystemSettings, updateSystemSettings, getAdminStats, getAdminLogs,
   resetGlobalStats, resetAllLimits, applyDefaultLimit,

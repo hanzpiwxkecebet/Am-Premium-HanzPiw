@@ -86,6 +86,7 @@
 
     <!-- Running text (diatur owner) -->
     <div class="ticker-wrap" id="ticker" hidden></div>
+    <div id="king-card" hidden></div>
 
     <!-- Limit Bar -->
     <div id="pen-note" class="glass-card" hidden style="padding:12px 16px;border-radius:var(--radius-lg);margin-bottom:12px;border:1px solid rgba(255,170,0,.45);color:var(--text-warning);font-size:.85rem;line-height:1.45"></div>
@@ -467,7 +468,46 @@
         renderUser(ud);
       })();
       if (!cachedProfile) await profileTask;
-      await Promise.allSettled([profileTask, loadLimit(user), loadGlobalStats(user), apiStatusTask]);
+      await Promise.allSettled([profileTask, loadLimit(user), loadGlobalStats(user), apiStatusTask, loadKing(user)]);
+    }
+
+
+    // ── Raja minggu ini ──
+    async function loadKing(user) {
+      const box = document.getElementById('king-card');
+      try {
+        const r = await AMApp.apiCall('GET', '/api/auth/champions');
+        const c = r.data && r.data.current;
+        const king = c && c.ranks && c.ranks.find((x) => x.rank === 1);
+        if (!king) { box.hidden = true; return; }
+        const esc = Utils.escapeHtml, mine = king.uid === user.uid;
+        const msg = c.message ? `<div class="k-msg">\u201C${esc(c.message)}\u201D</div>` : '';
+        const song = c.song ? `<div class="k-song"><button type="button" id="k-play">\u25B6 Putar</button><span>${esc(c.song.title)} \u00B7 dipilih oleh @${esc(king.username || king.name)}</span></div>` : '';
+        let act = '';
+        if (mine) {
+          act = `<div class="k-act">
+            <div class="row"><input id="k-msg" maxlength="100" placeholder="Pesan untuk semua (1 kalimat)" value="${esc(c.message || '')}"><button type="button" id="k-save">Simpan</button></div>
+            <div class="row"><select id="k-song"><option value="">Pilih lagu dari playlist</option></select><button type="button" id="k-songsave">Pilih</button></div>
+            ${c.broadcast ? '' : '<div class="row"><input id="k-bc" maxlength="200" placeholder="Siaran ke chat Umum (sekali)"><button type="button" id="k-send">Siarkan</button></div>'}
+          </div>`;
+        }
+        box.innerHTML = `<div class="king-card"><div class="k-top"><span class="k-crown">\uD83D\uDC51</span><div><div class="k-t">Raja minggu ini</div><div class="k-n nm-raja">@${esc(king.username || king.name)}</div></div></div>${msg}${song}${act}</div>`;
+        box.hidden = false;
+        const play = document.getElementById('k-play');
+        if (play) play.addEventListener('click', () => { const B = window.Backsound; if (!B || !B.playUrl || !B.playUrl(c.song.url)) Toast.error('Lagu ini sudah tidak ada di playlist'); });
+        if (!mine) return;
+        try {
+          const pl = await AMApp.apiCall('GET', '/api/public/status');
+          const list = ((pl.data || pl).backsound || {}).playlist || [];
+          const sel = document.getElementById('k-song');
+          list.forEach((x) => { const o = document.createElement('option'); o.value = x.url; o.textContent = x.title; if (c.song && c.song.url === x.url) o.selected = true; sel.appendChild(o); });
+        } catch (e) { /* daftar lagu opsional */ }
+        const put = async (body, ok) => { try { await AMApp.apiCall('PUT', '/api/auth/champions', body); Toast.success(ok); loadKing(user); } catch (e) { Toast.error(e.message || 'Gagal'); } };
+        document.getElementById('k-save').addEventListener('click', () => put({ message: document.getElementById('k-msg').value }, 'Pesan disimpan'));
+        document.getElementById('k-songsave').addEventListener('click', () => { const v = document.getElementById('k-song').value; if (v) put({ song: v }, 'Lagu dipilih'); });
+        const send = document.getElementById('k-send');
+        if (send) send.addEventListener('click', () => { const v = document.getElementById('k-bc').value.trim(); if (v) put({ broadcast: v }, 'Siaran terkirim'); });
+      } catch (e) { box.hidden = true; }
     }
 
     if (document.readyState === 'loading') {

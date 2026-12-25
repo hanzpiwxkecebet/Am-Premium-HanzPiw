@@ -232,6 +232,7 @@
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/redeem-text.js"></script>
+  <script src="/assets/js/email-tools.js?v=1"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/panel-menu.js?v=3"></script>
@@ -463,16 +464,27 @@
     };
 
     // ========== EMAILS ==========
-    function renderEmails(list) {
+    let EMAIL_ALL = [];
+    async function bulkDeleteEmails(filter, label) {
+      const n = EMAIL_ALL.filter(e => filter === 'all' || EmailTools.statusOf(e) === filter).length;
+      if (!n) { Toast.info('Tidak ada email untuk dihapus'); return; }
+      if (!confirm(`Hapus ${n} email (${label})? Tindakan ini tidak bisa dibatalkan.`)) return;
+      try { const r = await AMApp.apiCall('POST', '/api/admin/emails/bulk-delete', { filter }, {}, 60000); Toast.success(r.message || 'Email dihapus'); await loadEmails(); }
+      catch (e) { Toast.error(e.message); }
+    }
+    const EMAIL_ST = EmailTools.mount(document.getElementById('tab-emails'), { onChange: () => renderEmails(EMAIL_ALL), onDelete: bulkDeleteEmails });
+    function renderEmails(all) {
+      EMAIL_ALL = all;
+      const list = EmailTools.apply(all, EMAIL_ST);
       const tbody = document.getElementById('emails-tbody');
-      if (!list.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">Belum ada email sistem</td></tr>'; return; }
+      if (!list.length) { tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">${all.length ? 'Tidak ada email di filter ini' : 'Belum ada email sistem'}</td></tr>`; return; }
       tbody.innerHTML = list.map(em => `
         <tr>
           <td style="font-family:var(--font-mono);font-size:0.78rem">${Utils.escapeHtml(em.email)}</td>
           <td>${Utils.escapeHtml(em.label || '-')}${em.premiumOnly ? ' <span class="badge badge-premium" style="font-size:.6rem">Premium</span>' : ''}</td>
           <td>
-            <span class="email-status-dot email-${(em.status==='in_use'||em.status==='used')?'inuse':(!em.status||em.status==='available')?'available':'disabled'}"></span>
-            ${(em.status === 'in_use' || em.status === 'used') ? 'Telah Digunakan' : (!em.status || em.status === 'available') ? 'Tersedia' : 'Nonaktif'}
+            <span class="email-status-dot email-${({ in_use: 'inuse', available: 'available', disabled: 'disabled' })[EmailTools.statusOf(em)]}"></span>
+            ${({ in_use: 'Telah Digunakan', available: 'Tersedia', disabled: 'Nonaktif' })[EmailTools.statusOf(em)]}
           </td>
           <td>
             <button class="action-btn" style="color:var(--text-error);border-color:rgba(255,34,68,0.3)" onclick="deleteEmail('${Utils.escapeHtml(em.id)}','${Utils.escapeHtml(em.email)}')">Hapus</button>

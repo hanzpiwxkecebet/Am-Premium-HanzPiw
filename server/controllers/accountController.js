@@ -97,7 +97,8 @@ async function applyReferral(req, res) {
   if (!claim.committed) return fail(res, 409, 'Kamu sudah pernah memakai kode referral');
   const fallback = await getDefaultLimit();
   await addLimitBonus(db, uid, bonus, fallback);
-  const refBonus = refUser.role === 'premium' ? bonus * PREMIUM_REF_MULT : bonus;
+  const isKing = (await require('../services/levelService').championRank(db, refUid)) === 1;
+  const refBonus = refUser.role === 'premium' || isKing ? bonus * PREMIUM_REF_MULT : bonus;
   await addLimitBonus(db, refUid, refBonus, fallback);
   if (refUser.role === 'premium') { try { await require('../services/levelService').award(db, refUid, 'bonus', { amount: PREMIUM_REF_XP }); } catch (e) { /* XP opsional */ } }
   await db.ref(`referrals/${refUid}/${uid}`).set(Date.now());

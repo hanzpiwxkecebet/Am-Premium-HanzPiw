@@ -33,20 +33,31 @@ async function releaseDupe(db, uid) {
   inv(uid);
 }
 
+// Akun yang dihitung untuk batas perangkat (pure function: dipakai sync per-perangkat dan sapu massal)
+function eligibleOf(ids, users) {
+  const out = [];
+  for (const id of ids) {
+    const u = users[id];
+    if (!u || EXEMPT_ROLES.includes(u.role) || u.multiAllowed || u.status === 'banned') continue;
+    if (u.status === 'suspended' && !u.multiBlocked) continue;          // suspend manual: bukan bagian dari hitungan
+    out.push({ id, u });
+  }
+  return out;
+}
+const suspendPaths = (uid, now) => ({
+  [`users/${uid}/status`]: 'suspended', [`users/${uid}/multiBlocked`]: true, [`users/${uid}/multiBlockedAt`]: now,
+  [`users/${uid}/suspendedBy`]: 'dupe', [`users/${uid}/multiAllowed`]: null,
+});
+
 /** Evaluasi satu perangkat. Mengembalikan daftar akun yang baru disuspend. */
 async function evaluateDevice(db, did, max, now = Date.now()) {
   if (!(max > 0)) return [];
   const links = (await db.ref(`deviceLinks/${did}`).once('value')).val() || {};
   const ids = Object.keys(links);
   if (ids.length <= max) return [];
-  const infos = await Promise.all(ids.map((id) => db.ref(`users/${id}`).once('value').then((x) => x.val()).catch(() => null)));
-  const eligible = [];
-  ids.forEach((id, i) => {
-    const u = infos[i];
-    if (!u || EXEMPT_ROLES.includes(u.role) || u.multiAllowed || u.status === 'banned') return;
-    if (u.status === 'suspended' && !u.multiBlocked) return;            // suspend manual: bukan bagian dari hitungan
-    eligible.push({ id, u });
-  });
+  const users = {};
+  await Promise.all(ids.map((id) => db.ref(`users/${id}`).once('value').then((x) => { users[id] = x.val(); }).catch(() => {})));
+  const eligible = eligibleOf(ids, users);
   if (eligible.length <= max) return [];
   const out = [];
   for (const { id, u } of eligible) {
@@ -57,26 +68,34 @@ async function evaluateDevice(db, did, max, now = Date.now()) {
   return out;
 }
 
-/** Sapu semua perangkat (untuk akun kembar yang terdeteksi sebelum aturan ini). */
+/** Sapu semua perangkat (untuk akun kembar yang terdeteksi sebelum aturan ini). Dihitung di memori, ditulis per kelompok. */
 async function sweepAll(db, now = Date.now()) {
   const max = await readMax(db);
   if (!(max > 0)) return { max, devices: 0, suspended: [] };
-  const all = (await db.ref('deviceLinks').once('value')).val() || {};
-  const suspended = [];
+  const [linksSnap, usersSnap] = await Promise.all([db.ref('deviceLinks').once('value'), db.ref('users').once('value')]);
+  const all = linksSnap.val() || {}, users = usersSnap.val() || {};
+  const picked = new Map();
   let devices = 0;
   for (const did of Object.keys(all)) {
-    if (Object.keys(all[did] || {}).length <= max) continue;
+    const ids = Object.keys(all[did] || {});
+    if (ids.length <= max) continue;
+    const eligible = eligibleOf(ids, users);
+    if (eligible.length <= max) continue;
     devices++;
-    suspended.push(...(await evaluateDevice(db, did, max, now)));
+    for (const { id, u } of eligible) if (!(u.multiBlocked && u.status === 'suspended')) picked.set(id, u);
   }
   // akun yang dulu hanya diberi penanda blokir (belum berstatus suspended) ikut dipindah
-  const users = (await db.ref('users').once('value')).val() || {};
   for (const [uid, u] of Object.entries(users)) {
-    if (u && u.multiBlocked && !u.multiAllowed && u.status !== 'suspended' && u.status !== 'banned' && !EXEMPT_ROLES.includes(u.role)) {
-      await suspendDupe(db, uid, now);
-      suspended.push({ uid, name: u.name || uid, username: u.username || '' });
-    }
+    if (u && u.multiBlocked && !u.multiAllowed && u.status !== 'suspended' && u.status !== 'banned' && !EXEMPT_ROLES.includes(u.role)) picked.set(uid, u);
   }
+  const suspended = [];
+  const entries = [...picked.entries()];
+  for (let i = 0; i < entries.length; i += 60) {
+    const up = {};
+    for (const [uid, u] of entries.slice(i, i + 60)) { Object.assign(up, suspendPaths(uid, now)); suspended.push({ uid, name: u.name || uid, username: u.username || '' }); }
+    await db.ref('/').update(up);
+  }
+  suspended.forEach((x) => inv(x.uid));
   return { max, devices, suspended };
 }
 

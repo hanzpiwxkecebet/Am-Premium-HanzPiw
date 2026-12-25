@@ -697,6 +697,7 @@
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/redeem-text.js"></script>
+  <script src="/assets/js/email-tools.js?v=1"></script>
   <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/panel-menu.js?v=3"></script>
@@ -1120,12 +1121,23 @@
     });
 
     // ========== EMAIL SISTEM ==========
-    function renderEmails(list) {
+    let EMAIL_ALL = [];
+    async function bulkDeleteEmails(filter, label) {
+      const n = EMAIL_ALL.filter(e => filter === 'all' || EmailTools.statusOf(e) === filter).length;
+      if (!n) { Toast.info('Tidak ada email untuk dihapus'); return; }
+      if (!confirm(`Hapus ${n} email (${label})? Tindakan ini tidak bisa dibatalkan.`)) return;
+      try { const r = await AMApp.apiCall('POST', '/api/admin/emails/bulk-delete', { filter }, {}, 60000); Toast.success(r.message || 'Email dihapus'); await loadEmails(); }
+      catch (e) { Toast.error(e.message); }
+    }
+    const EMAIL_ST = EmailTools.mount(document.getElementById('tab-emails'), { onChange: () => renderEmails(EMAIL_ALL), onDelete: bulkDeleteEmails });
+    function renderEmails(all) {
+      EMAIL_ALL = all;
+      const list = EmailTools.apply(all, EMAIL_ST);
       const tbody = document.getElementById('emails-tbody');
       const cnt = { available: 0, in_use: 0, disabled: 0 };
-      list.forEach(e => { const k = (e.status === 'in_use' || e.status === 'used') ? 'in_use' : (!e.status || e.status === 'available') && e.authorized !== false ? 'available' : 'disabled'; cnt[k]++; });
-      document.getElementById('emails-summary').textContent = list.length ? `${cnt.available} tersedia · ${cnt.in_use} dipakai · ${cnt.disabled} nonaktif` : '';
-      if (!list.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">Belum ada email sistem</td></tr>'; return; }
+      all.forEach(e => { cnt[EmailTools.statusOf(e)]++; });
+      document.getElementById('emails-summary').textContent = all.length ? `${cnt.available} tersedia · ${cnt.in_use} dipakai · ${cnt.disabled} nonaktif` : '';
+      if (!list.length) { tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:20px;color:var(--text-muted)">${all.length ? 'Tidak ada email di filter ini' : 'Belum ada email sistem'}</td></tr>`; return; }
       tbody.innerHTML = list.map(em => {
         const id = Utils.escapeHtml(em.id);
         const inUse = em.status === 'in_use' || em.status === 'used';

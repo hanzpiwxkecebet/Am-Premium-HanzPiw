@@ -17,7 +17,7 @@ async function getDefaultLimit() {
   return v;
 }
 // Owner selalu unlimited; user lain unlimited kalau owner menandainya (users/{uid}/unlimited = true)
-const isUnlimited = (d) => !!d && (d.role === 'owner' || d.unlimited === true);
+const isUnlimited = (d) => !!d && (d.role === 'owner' || d.unlimited === true || Number(d.unlimitedUntil) > Date.now());
 function clearDefaultLimitCache() { defaultCache = { v: null, t: 0 }; }
 
 // Limit efektif: dikurangi karena keluar dari grup wajib join (joinPen), atau 1 selama masa pelanggaran
@@ -198,4 +198,4 @@ async function bumpGlobalStat(field, delta = 1) {
   }
 }
 
-module.exports = { effLimit, checkLimit, consumeLimit, refundLimit, recordUsage, updateStats, getTodayJakarta, bumpGlobalStat, getDefaultLimit, clearDefaultLimitCache };
+module.exports = { effLimit, checkLimit, consumeLimit, refundLimit, recordUsage, updateStats, getTodayJakarta, bumpGlobalStat, getDefaultLimit, clearDefaultLimitCache, isUnlimited };
