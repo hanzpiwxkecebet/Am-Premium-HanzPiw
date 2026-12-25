@@ -75,6 +75,7 @@ async function verifyToken(req, res, next) {
       return res.status(403).json({ success: false, code: 'MULTI_BLOCKED', message: 'Akun ini diblokir karena terdeteksi lebih dari 1 akun di 1 perangkat. Hubungi admin kalau ini salah.' });
     }
 
+    require('../services/adminActivityService').seen(uid, userData.role).catch(() => {});
     req.user = {
       uid,
       role: userData.role || 'user',

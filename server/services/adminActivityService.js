@@ -19,6 +19,18 @@ function bump(uid, role, kind) {
   return Promise.resolve(p).catch(() => {});
 }
 
+// Staf yang sesi loginnya masih aktif tidak memanggil /login-method lagi. Tandai "hari login" dari aktivitas
+// pertama mereka tiap hari (cukup 1 tulis per staf per hari per instance, in-memory).
+const seenToday = new Map();
+function seen(uid, role) {
+  if (!uid || !STAFF.includes(role)) return Promise.resolve();
+  const d = dayKey();
+  if (seenToday.get(uid) === d) return Promise.resolve();
+  if (seenToday.size > 500) seenToday.clear();
+  seenToday.set(uid, d);
+  return bump(uid, role, 'login');
+}
+
 const score = (r) => r.act * 3 + r.chat + r.loginDays * 5;
 
 async function ranking(period = 'week', limit = 10) {
@@ -49,4 +61,4 @@ async function ranking(period = 'week', limit = 10) {
   return out.filter((r) => r.score > 0).slice(0, limit).map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
-module.exports = { bump, ranking, STAFF, PERIODS, dayKey };
+module.exports = { bump, seen, ranking, STAFF, PERIODS, dayKey };

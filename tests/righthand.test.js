@@ -331,3 +331,11 @@ test('rating tertunda: rata-rata diperbarui ke angka terbaru', () => {
   assert.match(refreshAvg(old, { avg: 4.7, count: 173 }), /dari 173 ulasan/);
   assert.equal(refreshAvg(old, null), old);
 });
+
+test('hari login staf dihitung dari aktivitas pertama hari itu (sesi lama tanpa login ulang), user biasa tidak', async () => {
+  state.db = new FakeDb({ users: {} });
+  const today = act.dayKey();
+  await act.seen('s1abcdef', 'admin'); await act.seen('s1abcdef', 'admin'); await act.seen('u1abcdef', 'user');
+  assert.equal(state.db.root.adminActivity[today].s1abcdef.login, 1);
+  assert.equal(state.db.root.adminActivity[today].u1abcdef, undefined);
+});
