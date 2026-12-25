@@ -60,11 +60,11 @@ function pickBox(kind, rnd = Math.random) {
 
 async function announce(db, ranks, streakN, jackpot) {
   const chatSvc = require('./chatService');
-  const names = ranks.map((r) => `${['🥇', '🥈', '🥉', '4️⃣'][r.rank - 1]} @${r.username || r.name}`).join('  ');
+  const names = ranks.map((r) => `#${r.rank} @${r.username || r.name}`).join('  ');
   const king = ranks.find((r) => r.rank === 1);
-  const text = `🏆 Juara mingguan: ${names}\n👑 @${king.username || king.name} jadi ${TITLES[1]}${streakN > 1 ? ` (${streakN} minggu beruntun!)` : ''}. Hadiah sudah masuk, selamat!${jackpot ? '\n🎰 JACKPOT! Raja minggu ini kena jackpot 60 hari Premium + 30 hari Limit Tak Terbatas!' : ''}`;
+  const text = `Juara mingguan: ${names}\n@${king.username || king.name} jadi ${TITLES[1]}${streakN > 1 ? ` (${streakN} minggu beruntun!)` : ''}. Hadiah sudah masuk, selamat!${jackpot ? '\nJACKPOT! Raja minggu ini kena jackpot 60 hari Premium + 30 hari Limit Tak Terbatas!' : ''}`;
   await db.ref(chatSvc.messagesPath({ room: 'umum' })).push().set({
-    uid: require('./aiService').AI_UID, name: 'Pengumuman', username: 'pengumuman', role: 'ai', badge: '🏆', ai: true, champ: 1, ts: Date.now(), text,
+    uid: require('./aiService').AI_UID, name: 'Pengumuman', username: 'pengumuman', role: 'ai', badge: 'JUARA', ai: true, champ: 1, ts: Date.now(), text,
   });
 }
 
@@ -116,7 +116,7 @@ async function settle(db, key, now = Date.now(), rnd = Math.random) {
     await db.ref(`system/hallOfFame/${key}/${p.rank}`).set({ uid: p.uid, name: p.name, username: p.username, xp: p.xp }).catch(() => {});
     try { require('../middleware/auth').invalidateUser(p.uid); } catch (e) { /* abaikan */ }
     try {
-      await require('./pushService').sendToUser(p.uid, { title: `${['🥇', '🥈', '🥉', '🏅'][p.rank - 1]} Kamu ${TITLES[p.rank]}!`, body: 'Hadiah mingguan sudah masuk ke akunmu.', url: '/leaderboard' });
+      await require('./pushService').sendToUser(p.uid, { title: `Kamu ${TITLES[p.rank]}!`, body: 'Hadiah mingguan sudah masuk ke akunmu.', url: '/leaderboard' });
     } catch (e) { /* abaikan */ }
     out.push({ uid: p.uid, rank: p.rank, got, box, ...(p.rank === 1 ? { jackpot } : {}) });
   }
@@ -177,7 +177,7 @@ async function kingBroadcast(db, uid, text, now = Date.now()) {
   await db.ref(chatSvc.messagesPath({ room: 'umum' })).push().set({
     uid, name: me.name, username: me.username, role: 'user', champ: 1, ts: now, text: t, ...(await level.chatStamp(db, uid, 'user')),
   });
-  await db.ref('chat/pins/umum/champ').set({ name: me.name, role: 'user', text: `👑 ${t}`.substring(0, 200), ts: now, exp: now + DAY });
+  await db.ref('chat/pins/umum/champ').set({ name: me.name, role: 'user', text: t.substring(0, 200), ts: now, exp: now + DAY });
   level.forgetChampions();
   return { text: t };
 }

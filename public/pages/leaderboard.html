@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Papan Peringkat - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=19">
+  <link rel="stylesheet" href="/assets/css/main.css?v=20">
   <style>
     .lb-me { padding: 14px 16px; border-radius: var(--radius-lg); border: 1px solid var(--border-neon-blue); background: var(--bg-glass); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .lb-me b { font-size: 1.25rem; }
@@ -96,15 +96,15 @@
     const esc = (s) => Utils.escapeHtml(String(s == null ? '' : s));
     const tierOf = (l) => (l >= 100 ? 'tmax' : l >= 60 ? 't3' : l >= 30 ? 't2' : l >= 10 ? 't1' : '');
     const chip = (l) => `<span class="lvchip ${tierOf(l)}">${l >= 100 ? '<i class="ic ic-flame"></i>MAX' : 'Lv ' + l}</span>`;
-    const CH_T = { 1: '\uD83D\uDC51 Raja', 2: 'Pangeran', 3: 'Ksatria', 4: 'Pendekar' };
+    const CH_T = { 1: 'Raja', 2: 'Pangeran', 3: 'Ksatria', 4: 'Pendekar' };
     const WT_T = { 3: 'Veteran', 5: 'Master', 10: 'Legenda' };
     const PZ = [
-      ['\uD83E\uDD47', 'Juara 1 \u00B7 Raja Minggu Ini', 'Mahkota animasi di semua tempat, banner Raja di beranda dengan pesan & lagu pilihanmu, 1 siaran chat + pin 24 jam, 14 hari Premium, 3 hari Limit Tak Terbatas, +30 limit permanen, kotak misterius besar, request lagu diprioritaskan, referral x2, masuk Hall of Fame'],
-      ['\uD83E\uDD48', 'Juara 2 \u00B7 Pangeran', 'Bingkai perak & gelar, 10 hari Premium, 1 hari Limit Tak Terbatas, +20 limit permanen, kotak misterius kecil, Hall of Fame'],
-      ['\uD83E\uDD49', 'Juara 3 \u00B7 Ksatria', 'Bingkai perunggu & gelar, 7 hari Premium, +10 limit permanen, Hall of Fame'],
-      ['4\uFE0F\u20E3', 'Juara 4 \u00B7 Pendekar', 'Gelar 7 hari, 3 hari Premium, +5 limit permanen, Hall of Fame'],
-      ['\uD83C\uDFB0', 'Jackpot Juara 1', 'Tiap minggu Raja punya peluang kena jackpot 60 hari Premium + 30 hari Limit Tak Terbatas. Kalau tidak kena, peluang naik 5% minggu depan (maks 50%) dan kembali ke 5% setelah ada yang kena'],
-      ['\uD83D\uDD25', 'Bonus Juara Bertahan', 'Jadi juara 1 beruntun: minggu ke-2 +7, ke-3 +14, ke-4 dst +21 hari Premium. Menang 3x Veteran, 5x Master, 10x Legenda + Premium 1 tahun']
+      ['1', 'Juara 1 \u00B7 Raja Minggu Ini', 'Mahkota animasi di semua tempat, banner Raja di beranda dengan pesan & lagu pilihanmu, 1 siaran chat + pin 24 jam, 14 hari Premium, 3 hari Limit Tak Terbatas, +30 limit permanen, kotak misterius besar, request lagu diprioritaskan, referral x2, masuk Hall of Fame'],
+      ['2', 'Juara 2 \u00B7 Pangeran', 'Bingkai perak & gelar, 10 hari Premium, 1 hari Limit Tak Terbatas, +20 limit permanen, kotak misterius kecil, Hall of Fame'],
+      ['3', 'Juara 3 \u00B7 Ksatria', 'Bingkai perunggu & gelar, 7 hari Premium, +10 limit permanen, Hall of Fame'],
+      ['4', 'Juara 4 \u00B7 Pendekar', 'Gelar 7 hari, 3 hari Premium, +5 limit permanen, Hall of Fame'],
+      ['gift', 'Jackpot Juara 1', 'Tiap minggu Raja punya peluang kena jackpot 60 hari Premium + 30 hari Limit Tak Terbatas. Kalau tidak kena, peluang naik 5% minggu depan (maks 50%) dan kembali ke 5% setelah ada yang kena'],
+      ['flame', 'Bonus Juara Bertahan', 'Jadi juara 1 beruntun: minggu ke-2 +7, ke-3 +14, ke-4 dst +21 hari Premium. Menang 3x Veteran, 5x Master, 10x Legenda + Premium 1 tahun']
     ];
     let HOF = null, CHAMP = null;
     let DATA = null, ME = null, avatars = {}, BOARD = 'all';
@@ -137,17 +137,17 @@
       const gold = document.getElementById('lb-gold');
       if (g) {
         const on = g.active || (Date.now() >= g.startsAt && Date.now() < g.endsAt);
-        gold.innerHTML = `<div class="pz-gold${on ? ' on' : ''}">${on ? '\u26A1 Jam Emas aktif: XP x' + g.boost + ' sampai reset' : '\u26A1 Jam Emas Minggu 21.00\u201324.00 WIB: XP x' + g.boost + ' (' + left(g.startsAt - Date.now()) + ' lagi)'}</div>`;
+        gold.innerHTML = `<div class="pz-gold${on ? ' on' : ''}">${on ? '<i class="ic ic-bolt"></i> Jam Emas aktif: XP x' + g.boost + ' sampai reset' : '<i class="ic ic-bolt"></i> Jam Emas Minggu 21.00\u201324.00 WIB: XP x' + g.boost + ' (' + left(g.startsAt - Date.now()) + ' lagi)'}</div>`;
       }
-      const jpx = HOF && HOF.jackpot ? `<div class="pz-gold">\uD83C\uDFB0 Peluang jackpot minggu ini: ${HOF.jackpot.chance}%${HOF.jackpot.lastWin ? ' \u00B7 terakhir kena @' + esc(HOF.jackpot.lastWin.username) : ''}</div>` : '';
+      const jpx = HOF && HOF.jackpot ? `<div class="pz-gold"><i class="ic ic-gift"></i> Peluang jackpot minggu ini: ${HOF.jackpot.chance}%${HOF.jackpot.lastWin ? ' \u00B7 terakhir kena @' + esc(HOF.jackpot.lastWin.username) : ''}</div>` : '';
       gold.innerHTML += jpx;
       const gap = document.getElementById('lb-gap');
       gap.innerHTML = BOARD === 'all' && DATA.gap ? `<div class="pz-gap">Butuh ${Number(DATA.gap.xp).toLocaleString('id-ID')} XP lagi untuk menyalip #${DATA.gap.rank}${DATA.gap.name ? ' @' + esc(DATA.gap.name) : ''}</div>` : '';
-      document.getElementById('lb-prize').innerHTML = BOARD === 'all' ? `<div class="pz-box"><div class="lb-h" style="margin:0 0 6px"><i class="ic ic-trophy"></i> Hadiah Mingguan</div>${PZ.map((p) => `<div class="pz-row"><div class="m">${p[0]}</div><div><b>${p[1]}</b><span>${p[2]}</span></div></div>`).join('')}</div>` : '';
+      document.getElementById('lb-prize').innerHTML = BOARD === 'all' ? `<div class="pz-box"><div class="lb-h" style="margin:0 0 6px"><i class="ic ic-trophy"></i> Hadiah Mingguan</div>${PZ.map((p) => `<div class="pz-row"><div class="m">${/^\d$/.test(p[0]) ? `<span class="rk-m m${p[0]}">${p[0]}</span>` : `<i class="ic ic-${p[0]}"></i>`}</div><div><b>${p[1]}</b><span>${p[2]}</span></div></div>`).join('')}</div>` : '';
       const hof = document.getElementById('lb-hof');
       if (BOARD === 'all' && HOF && HOF.length) {
         hof.hidden = false;
-        hof.innerHTML = '<div class="lb-h" style="margin-top:22px"><i class="ic ic-trophy"></i> Hall of Fame</div><div class="pz-box">' + HOF.map((h) => `<div class="hof-row"><small>${esc(h.week)}</small>${h.ranks.map((r) => `<b>${['\uD83E\uDD47', '\uD83E\uDD48', '\uD83E\uDD49', '4\uFE0F\u20E3'][r.rank - 1]} @${esc(r.username || r.name)}</b>`).join(' ')}</div>`).join('') + '</div>';
+        hof.innerHTML = '<div class="lb-h" style="margin-top:22px"><i class="ic ic-trophy"></i> Hall of Fame</div><div class="pz-box">' + HOF.map((h) => `<div class="hof-row"><small>${esc(h.week)}</small>${h.ranks.map((r) => `<b><span class="rk-m m${r.rank}">${r.rank}</span> @${esc(r.username || r.name)}</b>`).join(' ')}</div>`).join('') + '</div>';
       } else hof.hidden = true;
       const list = document.getElementById('lb-list');
       list.innerHTML = DATA.top.length ? DATA.top.map((r) => rowHtml(r, r.uid === ME)).join('') : '<div class="empty-state">Belum ada yang mengumpulkan XP minggu ini.<br>Jadilah yang pertama: kirim chat atau generate!</div>';

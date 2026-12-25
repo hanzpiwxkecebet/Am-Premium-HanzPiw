@@ -1,6 +1,6 @@
 /* Menu panel ☰ untuk halaman Owner dan Admin.
    - Semua menu tampil; yang rolenya belum cukup diberi label LOCK.
-   - Owner bisa memilih 2 tampilan: "Menu ☰" (baru) atau "Tab" (lama). Role lain selalu memakai Menu ☰.
+   - Owner bisa memilih 2 tampilan: "Menu" (baru) atau "Tab" (lama). Role lain selalu memakai Menu.
    Pilihan tampilan owner disimpan di perangkat (localStorage 'am_panel_view').
    Hak akses sebenarnya tetap dicek server; ini hanya tampilan. */
 (function () {
@@ -180,7 +180,7 @@
     if (st.role === 'owner') {
       var foot = ce('div', 'pm-foot'); foot.appendChild(ce('div', 'pm-foot-t', T('Tampilan Panel', 'Panel view')));
       var seg = ce('div', 'pm-seg'); seg.id = 'pm-seg';
-      [['menu', 'Menu ☰'], ['tabs', 'Tab (lama)']].forEach(function (p) {
+      [['menu', 'Menu'], ['tabs', 'Tab (lama)']].forEach(function (p) {
         var bb = ce('button', null, T(p[1], p[1])); bb.type = 'button'; bb.dataset.v = p[0];
         bb.addEventListener('click', function () { setView(p[0]); applyView(); close(); });
         seg.appendChild(bb);

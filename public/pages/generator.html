@@ -411,7 +411,7 @@
       box.innerHTML = '';
       for (let i = 1; i <= 5; i++) {
         const sp = document.createElement('span');
-        sp.textContent = i <= rateStars ? '\u2605' : '\u2606';
+        sp.textContent = ''; { const si = document.createElement('i'); si.className = 'ic ic-star'; si.style.opacity = i <= rateStars ? '1' : '.35'; sp.appendChild(si); }
         sp.style.color = i <= rateStars ? '#ffc83d' : 'rgba(255,255,255,.4)';
         sp.addEventListener('click', () => { rateStars = i; document.getElementById('rate-send').disabled = false; paintStars(); });
         box.appendChild(sp);
@@ -762,7 +762,7 @@
       tg.textContent = it.type === 'channel' ? 'Lebih baik join' : it.type === 'tiktok' ? 'Lebih baik follow' : it.required ? 'Wajib' : 'Opsional';
       info.appendChild(nm); info.appendChild(tg);
       var stt = document.createElement('div'); stt.className = 'jg-state ' + (it.member === true ? 'ok' : it.member === false ? 'no' : 'na');
-      stt.textContent = it.member === true ? '✓' : it.member === false ? '✗' : '';
+      if (it.member !== null && it.member !== undefined) { var ic = document.createElement('i'); ic.className = 'ic ic-' + (it.member === true ? 'check' : 'x'); stt.appendChild(ic); }
       var a = document.createElement('a'); a.className = 'btn btn-secondary jg-join'; a.href = it.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = it.type === 'tiktok' ? 'Follow' : 'Join';
       row.appendChild(ic); row.appendChild(info); row.appendChild(stt); row.appendChild(a); list.appendChild(row);
     });

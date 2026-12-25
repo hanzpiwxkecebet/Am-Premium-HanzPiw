@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Papan Kerja - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=19">
+  <link rel="stylesheet" href="/assets/css/main.css?v=20">
   <style>
     .wk-card { padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 14px; }
     .wk-h { font-size: .82rem; font-weight: 800; margin: 20px 0 8px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
@@ -122,7 +122,7 @@
     }
     function qItem(q) {
       const mine = q.takenBy === ME;
-      const chip = (q.priority ? '\u2B50 ' : '') + (q.type === 'email' ? 'Email bermasalah' : (q.priority ? 'Request lagu Premium' : 'Request lagu'));
+      const chip = (q.priority ? '<i class="ic ic-star"></i> ' : '') + (q.type === 'email' ? 'Email bermasalah' : (q.priority ? 'Request lagu Premium' : 'Request lagu'));
       const cnt = q.count > 1 ? ` · ${q.count} laporan` : '';
       let status = '', btns = '';
       if (q.status === 'open') {

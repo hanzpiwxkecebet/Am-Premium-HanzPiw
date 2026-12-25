@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Owner Panel - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=19">
+  <link rel="stylesheet" href="/assets/css/main.css?v=20">
   <style>
     .owner-header { background: linear-gradient(135deg, rgba(156, 156, 156,0.15) 0%, rgba(89, 89, 89,0.15) 100%); border: 1px solid rgba(156, 156, 156,0.3); border-radius: var(--radius-xl); padding: 20px; margin-bottom: 16px; }
     .owner-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--gradient-primary); padding: 4px 12px; border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; }
@@ -421,7 +421,7 @@
         <div class="form-group">
           <label class="form-label">Playlist Lagu</label>
           <details id="owner-pl-folder" style="border:1px solid var(--border-glass);border-radius:12px;padding:8px">
-            <summary id="owner-pl-sum" style="cursor:pointer;font-weight:600">📁 Daftar lagu (0)</summary>
+            <summary id="owner-pl-sum" style="cursor:pointer;font-weight:600"><i class="ic ic-file"></i> Daftar lagu (0)</summary>
             <div id="owner-pl-list" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
           </details>
           <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
@@ -458,7 +458,7 @@
         <button class="btn btn-primary btn-full" id="jg-save" type="button" style="margin-top:10px">Simpan</button>
         <button class="btn btn-secondary btn-full" id="jg-reset-all" type="button" style="margin-top:10px">Reset semua nomor</button>
         <details id="jg-folder" style="border:1px solid var(--border-glass);border-radius:12px;padding:8px;margin-top:16px">
-          <summary id="jg-sum" style="cursor:pointer;font-weight:600">📁 Nomor user (0) — ketuk untuk buka</summary>
+          <summary id="jg-sum" style="cursor:pointer;font-weight:600"><i class="ic ic-file"></i> Nomor user (0) — ketuk untuk buka</summary>
           <input class="form-input" id="jg-find" placeholder="Cari nomor / nama / email" style="margin-top:10px">
           <div id="jg-found" style="display:flex;flex-direction:column;gap:8px;margin-top:10px"></div>
           <button class="btn btn-secondary btn-full" id="jg-more" type="button" style="margin-top:10px;display:none">Muat lagi</button>
@@ -702,6 +702,8 @@
   <script src="/assets/js/topbar.js?v=7"></script>
   <script src="/assets/js/panel-menu.js?v=3"></script>
   <script>
+    // Ikon kustom (bukan emoji bawaan): isi elemen dengan <i class="ic ic-NAMA"> + teks aman
+    function icoText(el, icon, text) { el.textContent = ''; var i = document.createElement('i'); i.className = 'ic ic-' + icon; el.appendChild(i); if (text) el.appendChild(document.createTextNode(' ' + text)); return el; }
     let allUsers = [];
     let allLogs = [];
 
@@ -1610,7 +1612,7 @@
       if (reset && !countOnly) { phOff = 0; box.textContent = ''; }
       let d;
       try { d = (await AMApp.apiCall('GET', '/api/admin/join-gate/phones?' + (countOnly ? 'limit=1&' : 'offset=' + phOff + '&') + 'q=' + encodeURIComponent(document.getElementById('jg-find').value.trim()))).data; } catch (e) { return; }
-      document.getElementById('jg-sum').textContent = '📁 Nomor user (' + (d.total || 0) + ') — ketuk untuk buka';
+      icoText(document.getElementById('jg-sum'), 'file', 'Nomor user (' + (d.total || 0) + ') — ketuk untuk buka');
       if (countOnly) return;
       (d.list || []).forEach((r) => {
         const row = document.createElement('div');
@@ -1679,7 +1681,7 @@
           const info = document.createElement('div');
           info.textContent = (it.title || 'Lagu') + (it.cat ? ' · ' + it.cat : '') + ' · sisa ' + it.daysLeft + ' hari';
           const rs = document.createElement('button'); rs.type = 'button'; rs.className = 'btn btn-secondary'; rs.textContent = 'Pulihkan';
-          const pg = document.createElement('button'); pg.type = 'button'; pg.className = 'btn btn-danger'; pg.textContent = '✕'; pg.setAttribute('aria-label', 'Hapus permanen');
+          const pg = document.createElement('button'); pg.type = 'button'; pg.className = 'btn btn-danger'; icoText(pg, 'x'); pg.setAttribute('aria-label', 'Hapus permanen');
           rs.addEventListener('click', async () => {
             try {
               const r = await AMApp.apiCall('POST', '/api/admin/audio-trash/' + it.key + '/restore');
@@ -1710,7 +1712,7 @@
       const cat = document.createElement('input');
       cat.className = 'form-input pl-cat'; cat.placeholder = 'OLD'; cat.maxLength = 20; cat.setAttribute('list', 'owner-pl-cats'); cat.value = (song && song.cat) || '';
       const del = document.createElement('button');
-      del.type = 'button'; del.className = 'btn btn-danger'; del.setAttribute('aria-label', 'Hapus lagu'); del.textContent = '✕'; del.style.padding = '0';
+      del.type = 'button'; del.className = 'btn btn-danger'; del.setAttribute('aria-label', 'Hapus lagu'); icoText(del, 'x'); del.style.padding = '0';
       del.addEventListener('click', () => {
         const nm = title.value.trim() || 'lagu ini';
         if (!confirm('Hapus "' + nm + '" dari playlist?\n\nLagu masuk Tempat Sampah setelah kamu tekan Simpan Pengaturan Audio, dan bisa dipulihkan selama 30 hari.')) return;
@@ -1720,7 +1722,7 @@
       url.className = 'form-input pl-url'; url.type = 'url'; url.placeholder = 'https://.../lagu.mp3'; url.style.gridColumn = '1 / -1'; url.value = (song && song.url) || '';
       row.append(title, cat, del, url);
       const lyr = document.createElement('button');
-      lyr.type = 'button'; lyr.className = 'btn btn-secondary'; lyr.textContent = '🎤 Lirik'; lyr.style.cssText = 'grid-column:1 / -1;padding:6px';
+      lyr.type = 'button'; lyr.className = 'btn btn-secondary'; icoText(lyr, 'mic', 'Lirik'); lyr.style.cssText = 'grid-column:1 / -1;padding:6px';
       lyr.addEventListener('click', () => openLyricsEditor(row));
       row.appendChild(lyr);
       if (/^\/api\/public\/song\//.test(url.value)) {
@@ -1743,7 +1745,7 @@
       try { const j = await fetch('/api/public/lyrics?u=' + encodeURIComponent(url)).then(r => r.json()); cur = (j && j.data && j.data.text) || ''; } catch (e) { /* kosong */ }
       const m = Utils.createModal('Lirik: ' + Utils.escapeHtml(name),
         '<div class="text-muted text-xs" style="margin-bottom:6px">Tempel lirik biasa, atau format LRC (<code>[00:12.50]baris</code>) supaya lirik ikut berjalan mengikuti lagu. Kosongkan lalu simpan untuk menghapus.</div><input class="form-input" id="owner-lyr-q" placeholder="Cari: judul + artis (kosong = nama lagu)" style="width:100%;margin-bottom:6px"><div id="owner-lyr-res" class="text-xs text-muted" style="margin-bottom:8px"></div><textarea class="form-input" id="owner-lyr-ta" rows="12" maxlength="12000" style="width:100%;font-family:var(--font-mono);font-size:.8rem"></textarea>',
-        [{ label: 'Batal', action: 'close', class: 'btn-secondary' }, { label: '🔎 Cari Otomatis', action: 'search', class: 'btn-secondary', close: false, onClick: async () => {
+        [{ label: 'Batal', action: 'close', class: 'btn-secondary' }, { label: 'Cari Otomatis', action: 'search', class: 'btn-secondary', close: false, onClick: async () => {
           const q = (name + '').trim();
           const box = m.overlay.querySelector('#owner-lyr-res'); box.textContent = 'Mencari…';
           try {
@@ -1767,7 +1769,7 @@
     }
     function updatePlCount() {
       const n = document.querySelectorAll('#owner-pl-list .owner-pl-row').length;
-      const sm = document.getElementById('owner-pl-sum'); if (sm) sm.textContent = '📁 Daftar lagu (' + n + ') — ketuk untuk buka';
+      const sm = document.getElementById('owner-pl-sum'); if (sm) icoText(sm, 'file', 'Daftar lagu (' + n + ') — ketuk untuk buka');
     }
     function readPlaylistEditor() {
       return Array.from(document.querySelectorAll('#owner-pl-list .owner-pl-row')).map(r => ({
@@ -1997,7 +1999,7 @@
           const media = document.createElement(m.m === 'video/webm' ? 'video' : 'img');
           media.src = '/api/chat/sticker/' + id; media.style.cssText = 'width:100%;height:100%;object-fit:contain';
           if (m.m === 'video/webm') { media.muted = true; media.loop = true; media.autoplay = true; media.playsInline = true; }
-          const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Hapus stiker'); x.textContent = '✕';
+          const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', 'Hapus stiker'); icoText(x, 'x');
           x.style.cssText = 'position:absolute;top:-4px;right:-4px;width:22px;height:22px;border-radius:50%;border:1px solid var(--border-glass);background:var(--bg-secondary);color:var(--text-primary);font-size:.7rem;cursor:pointer;padding:0';
           x.addEventListener('click', async () => {
             try { await AMApp.apiCall('DELETE', '/api/chat/stickers/' + id); delete stkState.map[id]; renderStickerAdmin(); } catch (e) { Toast.error(e.message); }
@@ -2066,7 +2068,7 @@
     function paintHealth(h) {
       const box = document.getElementById('ops-health');
       if (!h) { box.textContent = 'Belum pernah dicek.'; return; }
-      box.textContent = (h.ok ? '✅ Semua normal' : '⚠️ Bermasalah: ' + (h.bad || []).join(', ')) + ' • ' + new Date(h.ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+      icoText(box, h.ok ? 'check' : 'alert', (h.ok ? 'Semua normal' : 'Bermasalah: ' + (h.bad || []).join(', ')) + ' • ' + new Date(h.ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }));
     }
     function paintBackupInfo(b) {
       document.getElementById('ops-backup-info').textContent = b ? `Backup terakhir: ${new Date(b.ts).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} (${Math.round((b.bytes || 0) / 1024)} KB)` : 'Belum ada backup.';
@@ -2076,7 +2078,7 @@
         const [st, ops] = await Promise.all([AMApp.apiCall('GET', '/api/admin/stats/daily?days=14'), AMApp.apiCall('GET', '/api/admin/ops')]);
         drawStats(st.data.days);
         const o = ops.data;
-        document.getElementById('ops-tg-status').textContent = o.telegram.token && o.telegram.chatId ? '✅ Bot Telegram terhubung' : '⚠️ Belum lengkap: ' + [!o.telegram.token && 'TELEGRAM_BOT_TOKEN', !o.telegram.chatId && 'TELEGRAM_OWNER_CHAT_ID'].filter(Boolean).join(' & ') + ' belum diisi';
+        { const okTg = !!(o.telegram.token && o.telegram.chatId); icoText(document.getElementById('ops-tg-status'), okTg ? 'check' : 'alert', okTg ? 'Bot Telegram terhubung' : 'Belum lengkap: ' + [!o.telegram.token && 'TELEGRAM_BOT_TOKEN', !o.telegram.chatId && 'TELEGRAM_OWNER_CHAT_ID'].filter(Boolean).join(' & ') + ' belum diisi');}
         const fl = document.getElementById('ops-flags'); fl.textContent = '';
         Object.keys(FLAG_LABELS).forEach(k => {
           const lab = document.createElement('label'); lab.style.cssText = 'display:flex;gap:8px;align-items:center;font-size:.85rem;cursor:pointer';
@@ -2089,7 +2091,7 @@
         });
         paintHealth(o.healthInfo); paintBackupInfo(o.backupInfo);
         document.getElementById('ops-ref-bonus').value = o.referralBonus;
-        document.getElementById('ops-push-status').textContent = o.push ? '✅ Push notifikasi aktif di server' : '⚠️ Push belum aktif: isi VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY (buat dengan: node scripts/gen-vapid.js), lalu Redeploy';
+        icoText(document.getElementById('ops-push-status'), o.push ? 'check' : 'alert', o.push ? 'Push notifikasi aktif di server' : 'Push belum aktif: isi VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY (buat dengan: node scripts/gen-vapid.js), lalu Redeploy');
         document.getElementById('ops-max-acc').value = o.maxAccounts;
         loadDupes(); loadRevenue(); loadAi(); loadWa();
       } catch (e) { Toast.error(e.message || 'Gagal memuat statistik'); }
@@ -2202,7 +2204,7 @@
         if (!r.data.length) { box.textContent = dq ? 'Tidak ada akun kembar yang cocok.' : 'Tidak ada akun kembar terdeteksi.'; return; }
         r.data.forEach(g => {
           const d = document.createElement('div'); d.style.cssText = 'padding:8px 10px;margin-bottom:6px;border-radius:10px;border:1px solid var(--border-glass);background:var(--bg-glass)';
-          const t = document.createElement('div'); t.style.cssText = 'font-weight:700;color:var(--text-primary);margin-bottom:2px'; t.textContent = (g.kind === 'perangkat' ? '📱 Perangkat sama' : '🌐 IP sama') + ` (${g.users.length} akun)`;
+          const t = document.createElement('div'); t.style.cssText = 'font-weight:700;color:var(--text-primary);margin-bottom:2px'; icoText(t, g.kind === 'perangkat' ? 'phone' : 'globe', (g.kind === 'perangkat' ? 'Perangkat sama' : 'IP sama') + ` (${g.users.length} akun)`);
           d.appendChild(t);
           g.users.forEach(u => {
             const l = document.createElement('div'); l.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:4px';
@@ -2263,7 +2265,7 @@
         const r = await AMApp.apiCall('POST', '/api/admin/ops/health', {}, {}, 40000);
         const bad = r.data.checks.filter(c => !c.ok);
         paintHealth({ ok: r.data.ok, ts: r.data.ts, bad: bad.map(c => c.name) });
-        Toast[r.data.ok ? 'success' : 'warning'](r.data.checks.map(c => `${c.ok ? '✓' : '✗'} ${c.name}: ${c.detail}`).join(' • '));
+        Toast[r.data.ok ? 'success' : 'warning'](r.data.checks.map(c => `${c.ok ? 'OK' : 'Gagal'} ${c.name}: ${c.detail}`).join(' • '));
       } catch (e) { Toast.error(e.message); }
       b.disabled = false;
     });

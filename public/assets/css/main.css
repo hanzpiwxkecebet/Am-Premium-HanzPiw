@@ -1844,7 +1844,10 @@ html[data-ui="flat"] .skeleton::after { animation: none; }
 /* ── Juara mingguan ── */
 @keyframes frRaja { 0%, 100% { box-shadow: 0 0 10px 2px rgba(255, 215, 0, .9), 0 0 22px 5px rgba(255, 120, 0, .5); } 50% { box-shadow: 0 0 18px 5px rgba(255, 245, 160, 1), 0 0 34px 9px rgba(255, 170, 0, .65); } }
 .fr-raja { --frg: conic-gradient(from var(--fr-a), #fff7c2, #ffb800, #ff6a00, #ffe566, #fff7c2); animation: frSpin 2.4s linear infinite, frRaja 1.6s ease-in-out infinite; position: relative; }
-.fr-raja::after { content: '\1F451'; position: absolute; top: -.62em; left: 50%; transform: translateX(-50%) rotate(-8deg); font-size: .8em; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); pointer-events: none; }
+:root { --ic-crown-m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'/%3E%3C/svg%3E"); }
+.fr-raja::after { content: ''; position: absolute; top: -.55em; left: 50%; width: .9em; height: .9em; transform: translateX(-50%) rotate(-8deg); background: linear-gradient(#fff3a0, #ff9a00); -webkit-mask: var(--ic-crown-m) center / contain no-repeat; mask: var(--ic-crown-m) center / contain no-repeat; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); pointer-events: none; }
+.rk-m { display: inline-flex; align-items: center; justify-content: center; width: 1.5em; height: 1.5em; border-radius: 50%; font-size: .78rem; font-weight: 800; color: #1b1300; background: #818cf8; }
+.rk-m.m1 { background: linear-gradient(135deg, #fff3a0, #ffb800); } .rk-m.m2 { background: linear-gradient(135deg, #f1f5f9, #94a3b8); } .rk-m.m3 { background: linear-gradient(135deg, #fcd9b6, #cd7f32); }
 .fr-pangeran { --frg: conic-gradient(from var(--fr-a), #f1f5f9, #94a3b8, #e2e8f0, #64748b, #f1f5f9); --frs: #cbd5e1; animation: frSpin 4s linear infinite; }
 .fr-ksatria { --frg: conic-gradient(from var(--fr-a), #fcd9b6, #b45f1d, #f0a868, #8a4510, #fcd9b6); --frs: #cd7f32; animation: frSpin 5s linear infinite; }
 .nm-raja { background: linear-gradient(90deg, #ffe566, #ff9a00, #fff7c2, #ffe566); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent !important; font-weight: 800; animation: nmShift 3s linear infinite; }
@@ -1856,7 +1859,7 @@ html[data-ui="flat"] .skeleton::after { animation: none; }
 .cm-bub.cm-champ, .cm-champ .cm-bub { border: 1px solid rgba(255, 190, 40, .8); background-image: linear-gradient(110deg, rgba(255, 215, 0, .16), rgba(255, 120, 0, .08), rgba(255, 215, 0, .16)); background-size: 220% 100%; animation: nmShift 4s linear infinite; box-shadow: 0 0 14px -2px rgba(255, 190, 40, .6); }
 .king-card { position: relative; overflow: hidden; border-radius: 18px; padding: 14px 16px; margin: 0 0 14px; border: 1px solid rgba(255, 190, 40, .65); background: linear-gradient(120deg, rgba(255, 215, 0, .16), rgba(255, 106, 0, .08)); box-shadow: 0 0 22px -6px rgba(255, 190, 40, .7); }
 .king-card .k-top { display: flex; align-items: center; gap: 10px; }
-.king-card .k-crown { font-size: 1.7rem; animation: frCrown 2s ease-in-out infinite; border-radius: 50%; }
+.king-card .k-crown { color: #ffb800; display: inline-flex; font-size: 1.7rem; animation: frCrown 2s ease-in-out infinite; border-radius: 50%; }
 .king-card .k-t { font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #ffb800; }
 .king-card .k-n { font-weight: 800; font-size: 1.02rem; }
 .king-card .k-msg { margin-top: 8px; font-size: .88rem; font-style: italic; color: var(--text-primary); }

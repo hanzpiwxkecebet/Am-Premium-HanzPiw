@@ -16,7 +16,7 @@
       box.innerHTML = '<div class="glass-card" style="display:flex;align-items:center;gap:10px;padding:10px 14px;margin-bottom:12px">' +
         '<span style="flex:1;font-size:13px">Pasang sebagai aplikasi biar lebih cepat dibuka.</span>' +
         '<button type="button" class="btn btn-primary btn-sm" data-i="go">Install</button>' +
-        '<button type="button" class="btn btn-sm" data-i="x" aria-label="Tutup">✕</button></div>';
+        '<button type="button" class="btn btn-sm" data-i="x" aria-label="Tutup"><i class="ic ic-x"></i></button></div>';
       box.addEventListener('click', function (e) {
         var k = e.target && e.target.getAttribute && e.target.getAttribute('data-i');
         if (k === 'x') { try { localStorage.setItem(KEY, String(Date.now())); } catch (er) {} box.hidden = true; }

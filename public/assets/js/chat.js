@@ -156,7 +156,7 @@
   var CH = {};
   var CH_TITLE = { 1: 'Raja', 2: 'Pangeran', 3: 'Ksatria', 4: 'Pendekar' };
   function chFrame(uid) { return { 1: 'raja', 2: 'pangeran', 3: 'ksatria' }[CH[uid]] || ''; }
-  function chChip(r) { return el('span', 'chchip c' + r, (r === 1 ? '\uD83D\uDC51 ' : '') + CH_TITLE[r]); }
+  function chChip(r) { var c = el('span', 'chchip c' + r); if (r === 1) c.appendChild(icon('crown')); c.appendChild(document.createTextNode(CH_TITLE[r])); return c; }
   function loadChamps() {
     AMApp.apiCall('GET', '/api/auth/champions').then(function (r) {
       var c = r && r.data && r.data.current; CH = {};
@@ -1234,7 +1234,7 @@
       if (!gvFin[m.id]) { gvFin[m.id] = 1; finishGv(m.id).catch(function () { gvFin[m.id] = 0; }); }
     } else {
       var cd = el('div', 'cm-ev-meta', 'Berakhir dalam '); var sp = el('b', 'cm-gv-left', fmtLeft(g.endsAt - now)); sp.setAttribute('data-end', g.endsAt); cd.appendChild(sp); box.appendChild(cd);
-      var b = el('button', 'cm-ev-btn', m.uid === S.uid ? 'Giveaway buatanmu' : joined ? 'Sudah ikut ✓' : 'Ikut'); b.type = 'button';
+      var b = el('button', 'cm-ev-btn', m.uid === S.uid ? 'Giveaway buatanmu' : joined ? 'Sudah ikut' : 'Ikut'); b.type = 'button';
       b.disabled = m.uid === S.uid || joined;
       b.addEventListener('click', function () {
         b.disabled = true;
