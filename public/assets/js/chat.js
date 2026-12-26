@@ -180,10 +180,24 @@
     var url = '/api/chat/sticker/' + encodeURIComponent(id);
     if (meta && meta.m === 'video/webm') {
       var v = el('video', 'cm-st'); v.src = url; v.autoplay = !dsOn(); v.preload = dsOn() ? 'none' : 'auto'; v.loop = true; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+      v.addEventListener('loadeddata', function () { markOpaque(v, v.videoWidth, v.videoHeight); });
       return v;
     }
     var im = el('img', 'cm-st'); im.src = url; im.alt = 'stiker'; im.loading = 'lazy';
+    im.addEventListener('load', function () { markOpaque(im, im.naturalWidth, im.naturalHeight); });
     return im;
+  }
+  // Stiker tanpa latar transparan (GIF/meme persegi): garis efek mengikuti bubble pesan, bukan kotak medianya.
+  // Stiker transparan tetap diberi garis mengikuti bentuk stikernya.
+  function markOpaque(node, w, h) {
+    try {
+      if (!w || !h) return;
+      var c = document.createElement('canvas'); c.width = 24; c.height = 24;
+      var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(node, 0, 0, 24, 24);
+      var d = g.getImageData(0, 0, 24, 24).data, pts = [[1, 1], [22, 1], [1, 22], [22, 22], [12, 1], [12, 22], [1, 12], [22, 12]], solid = 0;
+      pts.forEach(function (p) { if (d[(p[1] * 24 + p[0]) * 4 + 3] > 245) solid++; });
+      if (solid === pts.length) { var b = node.closest && node.closest('.cm-bub'); if (b) b.classList.add('cm-opq'); }
+    } catch (e) { /* kalau tidak bisa dibaca, tetap pakai garis mengikuti stiker */ }
   }
   function act(cls, ic, label, fn) {
     var b = el('button', 'cm-act ' + cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label;

@@ -136,14 +136,14 @@
 /* Level MAX (owner / diatur owner): garis bubble berapi-api */
 @keyframes cmFlame { 0%, 100% { box-shadow: 0 0 9px 0 rgba(255, 90, 0, .55), 0 -3px 14px -2px rgba(255, 190, 40, .4); } 50% { box-shadow: 0 0 15px 2px rgba(255, 120, 0, .8), 0 -5px 20px 0 rgba(255, 220, 60, .55); } }
 .cm-bub.r-fire { --rc1: #ff3d00; --rc2: #ffd54a; --rcg: rgba(255, 110, 0, .5); position: relative; border-color: transparent; animation: cmFlame 1.3s ease-in-out infinite; }
-.cm-bub.r-fire:not(.sticker)::before {
+.cm-bub.r-fire:not(.sticker)::before, .cm-bub.r-fire.cm-opq::before {
   content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2.5px; pointer-events: none;
   background: conic-gradient(from var(--cm-a), #ff3d00, #ffd54a 10%, #ff6d00 22%, #ff3d00 40%, #ffeb3b 58%, #ff6d00 74%, #ff3d00 100%);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
   animation: cmSpin 1.9s linear infinite;
 }
-.cm-bub.sticker.r-fire { box-shadow: none; animation: none; }
+.cm-bub.sticker.r-fire:not(.cm-opq) { box-shadow: none; animation: none; }
 html.datasaver .cm-bub.r-fire, html.datasaver .cm-bub.r-fire::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cm-bub.r-fire, .cm-bub.r-fire::before { animation: none; } }
 
@@ -180,5 +180,8 @@ html.datasaver .cm-bub.r-fire, html.datasaver .cm-bub.r-fire::before { animation
   0%, 100% { filter: drop-shadow(1.5px 0 0 #ff3d00) drop-shadow(-1.5px 0 0 #ff3d00) drop-shadow(0 1.5px 0 #ff3d00) drop-shadow(0 -1.5px 0 #ff3d00) drop-shadow(0 0 7px rgba(255, 110, 0, .6)); }
   50% { filter: drop-shadow(1.5px 0 0 #ffd54a) drop-shadow(-1.5px 0 0 #ffd54a) drop-shadow(0 1.5px 0 #ffd54a) drop-shadow(0 -1.5px 0 #ffd54a) drop-shadow(0 0 12px rgba(255, 190, 40, .85)); }
 }
+/* Stiker persegi/tidak transparan: tanpa kontur di media, garis ikut bubble */
+.cm-bub.sticker.cm-opq .cm-st { filter: none; animation: none; border-radius: 12px; }
+.cm-bub.sticker.cm-opq:not(.r-fire) { border: 1px solid var(--rc1, rgba(255, 255, 255, .55)); box-shadow: 0 0 7px var(--rcg, rgba(255, 255, 255, .22)); }
 html.datasaver .cm-bub.sticker .cm-st { animation: none; filter: none; }
 @media (prefers-reduced-motion: reduce) { .cm-bub.sticker.r-fire .cm-st { animation: none; } }
