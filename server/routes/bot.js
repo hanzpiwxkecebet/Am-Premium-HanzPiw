@@ -12,6 +12,8 @@ router.post('/ai', c.askWa);
 router.get('/top-admins', c.topAdmins);
 router.get('/rating', c.rating);
 router.get('/stok', c.stok);
+router.post('/emails', c.addEmails);
+router.get('/leaderboard', c.leaderboard);
 router.post('/join-claim', c.joinClaim);
 router.get('/join-watch', c.joinWatch);
 router.post('/join-recheck', c.joinRecheck);

@@ -109,3 +109,15 @@ test('jackpot Juara 1: peluang menumpuk 5% per minggu, kena = hadiah besar & res
   await wp.settle(db, wk.prevKey, Date.now(), () => 0.99);
   assert.equal(db.root.system.jackpot.chance, 50);                        // maksimal 50%
 });
+
+test('bot leaderboard: top 10 minggu ini tanpa data sensitif', async () => {
+  const wk = level.weekInfo();
+  const db = new FakeDb({ users: { a: { name: 'Aa', username: 'aa', role: 'user' }, b: { name: 'Bb', username: 'bb', role: 'user' } }, weeklyXp: { [wk.key]: { a: 50, b: 80 } } });
+  state.db = db; level._resetCache && level._resetCache();
+  const res = require('./helpers').mockRes();
+  await require('../server/controllers/botController').leaderboard({}, res);
+  const d = res.body.data;
+  assert.equal(d.week, wk.key);
+  assert.deepEqual(d.top.map((r) => [r.rank, r.username, r.xp]), [[1, 'bb', 80], [2, 'aa', 50]]);
+  assert.deepEqual(Object.keys(d.top[0]).sort(), ['level', 'name', 'rank', 'username', 'xp']);
+});

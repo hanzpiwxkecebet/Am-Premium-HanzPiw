@@ -81,10 +81,10 @@ test('playlist: kategori dirapikan, duplikat & baris kosong dibuang, "ALL" tidak
   ]);
 });
 
-test('playlist: URL tidak valid / terlalu banyak lagu ditolak, data DB rusak jadi kosong', () => {
+test('playlist: URL tidak valid ditolak, jumlah lagu tanpa batas, data DB rusak jadi kosong', () => {
   assert.throws(() => sanitizePlaylist([{ title: 'x', url: 'javascript:alert(1)' }]), /URL/);
   assert.throws(() => sanitizePlaylist([{ title: 'x', url: 'https://a b.com/x.mp3' }]), /URL/);
-  assert.throws(() => sanitizePlaylist(Array.from({ length: 61 }, (_, i) => ({ url: `https://x.com/${i}.mp3` }))), /Maksimal/);
+  assert.equal(sanitizePlaylist(Array.from({ length: 61 }, (_, i) => ({ url: `https://x.com/${i}.mp3` }))).length, 61);
   assert.throws(() => sanitizePlaylist('bukan array'), /daftar/);
   assert.deepEqual(readPlaylist(null), []);
   assert.deepEqual(readPlaylist([{ url: 'ftp://x' }]), []);

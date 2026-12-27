@@ -336,7 +336,7 @@ async function createRedeemCode(req, res) {
     expiresAtFinal = parsed;
   }
 
-  await db.ref(`redeem/${codeId}`).set({
+  const record = {
     type,
     value: (type === 'limit' || type === 'premium') ? Number(value) : (type === 'text' ? String(value).trim().substring(0, 300) : String(value)),
     label: label ? String(label).substring(0, 50) : '',
@@ -346,7 +346,9 @@ async function createRedeemCode(req, res) {
     expiresAt: expiresAtFinal,
     createdAt: Date.now(),
     createdBy: actor.uid,
-  });
+  };
+  await db.ref(`redeem/${codeId}`).set(record);
+  require('../services/redeemAnnounceService').announce(codeId, record).catch(() => {});
 
   await logAction({ actorUID: actor.uid, actorRole: actor.role, action: 'create_redeem', summary: `Created ${type} code ${codeId}` });
   return res.status(201).json({ success: true, message: 'Kode redeem dibuat', data: { codeId, code: codeId } });

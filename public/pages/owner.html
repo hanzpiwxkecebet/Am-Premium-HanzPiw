@@ -431,7 +431,7 @@
           <input type="file" id="owner-pl-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple style="display:none">
           <div class="text-muted text-xs" id="owner-pl-upload-info" style="margin-top:6px"></div>
           <datalist id="owner-pl-cats"><option value="OLD"><option value="SAD"><option value="HAPPY"><option value="CHILL"><option value="PARTY"></datalist>
-          <div class="text-muted text-xs" style="margin-top:4px">Setiap lagu: judul, kategori (mis. OLD, SAD), dan sumber audio: file yang diupload (MP3, M4A, OGG, WAV, FLAC; maks 12MB per lagu) atau link langsung ke audio (https). Setelah upload, tekan Simpan Pengaturan Audio. Pilihan "ALL" otomatis berisi semua lagu. Lagu pertama yang diputar diacak untuk tiap user, lalu lanjut otomatis. User membuka playlist dengan menekan equalizer. Maksimal 60 lagu.</div>
+          <div class="text-muted text-xs" style="margin-top:4px">Setiap lagu: judul, kategori (mis. OLD, SAD), dan sumber audio: file yang diupload (MP3, M4A, OGG, WAV, FLAC) atau link langsung ke audio (https). Setelah upload, tekan Simpan Pengaturan Audio. Pilihan "ALL" otomatis berisi semua lagu. Lagu pertama yang diputar diacak untuk tiap user, lalu lanjut otomatis. User membuka playlist dengan menekan equalizer.</div>
         </div>
         <div class="form-group">
           <label class="form-label">URL Audio Cadangan</label>
@@ -1813,8 +1813,6 @@
       let ok = 0;
       try {
         for (const file of files) {
-          if (document.querySelectorAll('#owner-pl-list .owner-pl-row').length >= 60) { Toast.error('Maksimal 60 lagu'); break; }
-          if (file.size > 12 * 1024 * 1024) { Toast.error(file.name + ': terlalu besar (maks 12MB)'); continue; }
           if (!/^audio\//i.test(file.type) && !/\.(mp3|m4a|aac|ogg|wav|flac|webm)$/i.test(file.name)) { Toast.error(file.name + ': bukan file audio'); continue; }
           try {
             info.textContent = 'Mengupload ' + file.name + ' (0%)...';
@@ -1833,7 +1831,6 @@
     });
 
     document.getElementById('owner-pl-add').addEventListener('click', () => {
-      if (document.querySelectorAll('#owner-pl-list .owner-pl-row').length >= 60) return Toast.error('Maksimal 60 lagu');
       addPlaylistRow({});
     });
 

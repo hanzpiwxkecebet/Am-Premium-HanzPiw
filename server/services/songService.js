@@ -6,7 +6,7 @@
 // Lagu disajikan lewat GET /api/public/song/:id (mendukung HTTP Range supaya bisa di-seek).
 
 const CHUNK_SIZE = 512 * 1024;            // 512KB mentah per potongan (~683KB base64)
-const MAX_SONG_BYTES = 12 * 1024 * 1024;  // 12MB per lagu
+const MAX_SONG_BYTES = 200 * 1024 * 1024; // batas teknis saja (200MB per lagu)
 const MAX_RESPONSE_BYTES = 3 * 1024 * 1024; // sisakan ruang di bawah batas respons Vercel (4,5MB)
 const ORPHAN_GRACE_MS = 60 * 60 * 1000;   // upload yang belum masuk playlist dihapus setelah 1 jam
 const ID_RE = /^[a-f0-9]{16}$/;

@@ -142,6 +142,23 @@ async function stok(req, res) {
   return res.json({ success: true, data: { available, threshold: cfg.threshold, low: available < cfg.threshold, empty: available < 1 } });
 }
 
+async function leaderboard(req, res) {
+  const lb = await require('../services/levelService').leaderboard(getDb(), null, 10);
+  return res.json({ success: true, data: { week: lb.week, endsAt: lb.endsAt, total: lb.total, top: lb.top.map((r) => ({ rank: r.rank, name: r.name, username: r.username, xp: r.xp, level: r.level })) } });
+}
+
+// Tambah email sistem dari bot (1addemail). Sama dengan tambah di panel: duplikat / tidak valid dilewati.
+// Kalau admin bot dipetakan ke akun website (body.by), jumlah email dihitung di Papan Kerja akun itu.
+async function addEmails(req, res) {
+  let actor = { uid: 'bot', role: 'owner' };
+  if (req.body && req.body.by) {
+    const f = await findUser(req.body.by);
+    if (!f.error) actor = { uid: f.uid, role: f.user.role || 'user' };
+  }
+  const body = { emails: req.body && req.body.emails, label: req.body && req.body.label, premiumOnly: !!(req.body && req.body.premiumOnly) };
+  return require('./adminController').addEmail({ body, user: actor }, res);
+}
+
 async function topAdmins(req, res) {
   const svc = require('../services/adminActivityService');
   const period = svc.PERIODS[req.query.period] === undefined ? 'week' : String(req.query.period);
@@ -296,7 +313,7 @@ async function audioPlaylists(req, res) {
   const list = readPlaylist((await getDb().ref('system/backsoundPlaylist').once('value')).val());
   const cats = {};
   list.forEach((s) => { if (s.cat) cats[s.cat] = (cats[s.cat] || 0) + 1; });
-  return res.json({ success: true, data: { total: list.length, max: MAX_SONGS, cats: Object.entries(cats).map(([name, count]) => ({ name, count })) } });
+  return res.json({ success: true, data: { total: list.length, max: null, cats: Object.entries(cats).map(([name, count]) => ({ name, count })) } });
 }
 
 // Daftar semua lagu playlist (urutan sama dengan di website)
@@ -364,4 +381,4 @@ async function audioFinish(req, res) {
 module.exports = { joinWatch, joinRecheck,
   audioList, audioDelete, userInfo, audioPlaylists, audioStart, audioChunk, audioFinish,
   twinsList, twinsSet,
-  rating, stok, joinClaim, topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };
+  rating, stok, addEmails, leaderboard, joinClaim, topAdmins, putWaAdmins, botAuth, menus, getAccess, putAccess, staff, askWa, _resetAi };

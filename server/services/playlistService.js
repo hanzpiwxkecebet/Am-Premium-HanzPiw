@@ -1,6 +1,6 @@
 // Playlist backsound: daftar lagu { title, url, cat } yang diatur owner.
 // "ALL" tidak disimpan — itu pilihan bawaan di klien yang berisi semua lagu.
-const MAX_SONGS = 60;
+const MAX_SONGS = Number.MAX_SAFE_INTEGER;   // tanpa batas jumlah lagu
 const MAX_CAT_LEN = 20;
 const MAX_TITLE_LEN = 60;
 const MAX_URL_LEN = 500;
