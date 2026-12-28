@@ -16,7 +16,13 @@
     if (c.type === 'limit') return '+' + v + ' limit generate';
     if (c.type === 'premium') return 'Premium ' + v + ' hari';
     if (c.type === 'text') return 'Hadiah kejutan \u{1F381}';
-    return 'Hadiah spesial \u{1F389}'; // special: nilainya access key (rahasia), tidak ikut ditulis
+    var p = v.split(':'), k = (p[0] || '').toLowerCase();
+    if (k === 'mystery') return 'Kotak misteri, hadiah diacak \u{1F381}';
+    if (k === 'chain') return 'Hadiah berantai: makin cepat makin besar \u{1F525}';
+    if (k === 'xp2') return 'Booster XP x2 selama ' + (p[1] || 24) + ' jam \u{26A1}';
+    if (k === 'glow') return 'Nama berkilau ' + (p[1] || 3) + ' hari \u{2728}';
+    if (k === 'title') return 'Gelar "' + (p[1] || '') + '" selama ' + (p[2] || 7) + ' hari \u{1F451}';
+    return 'Hadiah spesial \u{1F389}';
   }
 
   function build(c, origin) {

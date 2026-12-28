@@ -23,6 +23,27 @@
   apply();
 })();
 
+// ─── Mode ringan (kaca lebih enteng): Otomatis / Aktif / Nonaktif ───
+// Aktif: kartu biasa tanpa blur (kaca palsu), blur nav/modal dikecilkan, partikel & bayangan berat mati.
+(function () {
+  'use strict';
+  var KEY = 'am_lite';
+  function mode() { try { var m = localStorage.getItem(KEY); return m === 'on' || m === 'off' ? m : 'auto'; } catch (e) { return 'auto'; } }
+  function weak() {
+    try {
+      var mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
+      return (mem && mem <= 4) || (cores && cores <= 4);
+    } catch (e) { return false; }
+  }
+  function active() { var m = mode(); return m === 'on' || (m === 'auto' && weak()); }
+  function apply() { try { document.documentElement.classList.toggle('lite', active()); } catch (e) { /* abaikan */ } }
+  window.AMLite = {
+    mode: mode, active: active, apply: apply,
+    set: function (m) { try { localStorage.setItem(KEY, m === 'on' || m === 'off' ? m : 'auto'); } catch (e) { /* abaikan */ } apply(); }
+  };
+  apply();
+})();
+
 (function () {
   'use strict';
 

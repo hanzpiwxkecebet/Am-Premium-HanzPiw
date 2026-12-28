@@ -1,6 +1,6 @@
 // Service worker AM Premium — membuat website bisa di-install (PWA) dan tetap menampilkan halaman dasar saat offline.
 // Strategi: network-first (selalu ambil terbaru; cache hanya cadangan saat offline). /api/ dan domain luar TIDAK di-cache.
-const CACHE = 'am-premium-v89';
+const CACHE = 'am-premium-v94';
 const PRECACHE = ['/shell.html', '/404.html', '/assets/css/main.css', '/favicon.svg', '/assets/icons/icon-192.png', '/assets/img/logo-full.png', '/assets/img/logo-mark.png'];
 
 self.addEventListener('install', (event) => {
@@ -69,14 +69,25 @@ self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
   const title = String(d.title || 'AM Premium').substring(0, 80);
-  event.waitUntil(self.registration.showNotification(title, {
-    body: String(d.body || '').substring(0, 200),
-    icon: '/assets/icons/icon-192.png',
-    badge: '/assets/icons/icon-192.png',
-    tag: d.tag || 'am-push',
-    renotify: true,
-    data: { url: typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/chat' },
-  }));
+  const url = typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/chat';
+  event.waitUntil((async () => {
+    // Siaran chat biasa: tidak perlu muncul kalau halaman sedang terbuka dan terlihat
+    if (d.quiet) {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (all.some((c) => c.visibilityState === 'visible')) return;
+    }
+    await self.registration.showNotification(title, {
+      body: String(d.body || '').substring(0, 200),
+      icon: '/assets/icons/icon-192.png',
+      badge: '/assets/icons/badge-96.png',
+      tag: d.tag || 'am-push',
+      renotify: true,
+      timestamp: Date.now(),
+      vibrate: [80, 40, 80],
+      actions: [{ action: 'open', title: 'Buka' }],
+      data: { url },
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -382,21 +382,23 @@
 
     if (!mine) {
       var head = el('div', 'cm-head');
-      var nm = el('button', 'cm-name' + (CH[m.uid] === 1 ? ' nm-raja' : m.role === 'premium' ? ' nm-premium' : ''), m.name || 'User'); nm.type = 'button';
+      var nm = el('button', 'cm-name' + (CH[m.uid] === 1 ? ' nm-raja' : m.role === 'premium' ? ' nm-premium' : '') + (m.gw ? ' nm-glow' : ''), m.name || 'User'); nm.type = 'button';
       nm.title = m.username ? 'Sebut @' + m.username : '';
       nm.addEventListener('click', function () { if (m.username) insertMention(m.username); });
       head.appendChild(nm);
       var bd = badgeEl(m.role, m.badge); if (bd) head.appendChild(bd);
       if (m.lv && m.role !== 'ai') head.appendChild(lvChip(m.lv));
       if (CH[m.uid]) head.appendChild(chChip(CH[m.uid]));
+      if (m.tt) head.appendChild(el('span', 'cm-ttl', String(m.tt).slice(0, 20)));
       bub.appendChild(head);
     } else {
       // Pesan sendiri: tampilkan role-mu juga
       var mh = el('div', 'cm-head'); mh.style.justifyContent = 'flex-end';
-      mh.appendChild(el('span', 'cm-name', 'Kamu'));
+      mh.appendChild(el('span', 'cm-name' + (m.gw ? ' nm-glow' : ''), 'Kamu'));
       var mb = badgeEl(m.role || 'user'); if (mb) mh.appendChild(mb);
       if (m.lv) mh.appendChild(lvChip(m.lv));
       if (CH[S.uid]) mh.appendChild(chChip(CH[S.uid]));
+      if (m.tt) mh.appendChild(el('span', 'cm-ttl', String(m.tt).slice(0, 20)));
       bub.appendChild(mh);
     }
     if (m.reply) {
@@ -423,6 +425,7 @@
     if (m.st) bub.appendChild(stickerNode(m.st));
     if (m.text && !m.gv && !m.qz) bub.appendChild(richText(m.text));
     if (m.text && !m.poll && !m.gv && !m.qz) { var pvx = previewEl(m.text); if (pvx) bub.appendChild(pvx); }
+    try { if (window.AMEmoji) AMEmoji.render(bub); } catch (e) { /* abaikan */ }
 
     var rx = reactsEl(m); if (rx) bub.appendChild(rx);
 
@@ -451,6 +454,40 @@
     col.appendChild(bub);
     col.appendChild(acts);
     row.appendChild(col);
+
+    // Geser pesan ke kanan untuk membalas
+    (function () {
+      var hint = el('div', 'cm-swhint'); hint.appendChild(icon('reply')); row.appendChild(hint);
+      var sx = 0, sy = 0, dx = 0, on = false, dec = false, buzz = false, TH = 64;
+      row.addEventListener('touchstart', function (e) {
+        if (e.touches.length !== 1 || e.target.closest('input, textarea, video, audio, .cm-voice, .cm-song, .cm-poll')) { on = false; return; }
+        sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; on = true; dec = false; buzz = false;
+      }, { passive: true });
+      row.addEventListener('touchmove', function (e) {
+        if (!on) return;
+        var x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+        if (!dec) {
+          if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+          dec = true;
+          if (!(x > 0 && Math.abs(x) > Math.abs(y) * 1.4)) { on = false; return; }
+          row.classList.add('swiping');
+        }
+        dx = Math.max(0, Math.min(x, 100));
+        bub.style.transform = 'translateX(' + (dx * 0.75) + 'px)';
+        row.style.setProperty('--sw', Math.min(1, dx / TH).toFixed(2));
+        if (dx >= TH && !buzz) { buzz = true; try { navigator.vibrate && navigator.vibrate(12); } catch (er) { /* abaikan */ } }
+        if (dx < TH) buzz = false;
+      }, { passive: true });
+      function end() {
+        var was = row.classList.contains('swiping'), go = was && dx >= TH;
+        on = false; dx = 0;
+        if (!was) return;
+        row.classList.remove('swiping'); bub.style.transform = ''; row.style.removeProperty('--sw');
+        if (go) setReply(m);
+      }
+      row.addEventListener('touchend', end);
+      row.addEventListener('touchcancel', end);
+    })();
     return row;
   }
 

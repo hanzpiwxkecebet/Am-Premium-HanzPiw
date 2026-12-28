@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <title>Maintenance - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=20">
+  <link rel="stylesheet" href="/assets/css/main.css?v=21">
   <style>
     body { display: flex; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; }
     .maint-container { text-align: center; padding: 32px 24px; max-width: 400px; width: 100%; z-index: 1; position: relative; }
@@ -22,7 +22,10 @@
     @keyframes maintspin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .maint-title { font-size: 1.5rem; font-weight: 900; margin-bottom: 8px; }
     .maint-subtitle { font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.6; }
-    .maint-message { background: var(--bg-glass); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 24px; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.7; min-height: 48px; }
+    .maint-message { background: var(--bg-glass); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 24px; font-size: 0.88rem; color: var(--text-secondary); line-height: 1.7; min-height: 48px; white-space: pre-line; overflow-wrap: anywhere; }
+    .maint-links { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; white-space: normal; }
+    .maint-link { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--gradient-primary); color: #fff; font-weight: 800; font-size: .92rem; text-decoration: none; word-break: normal; }
+    .maint-link:active { transform: scale(.98); }
     .maint-dots { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
     .maint-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border-glass); animation: maintpulse 1.5s ease-in-out infinite; }
     .maint-dot:nth-child(2) { animation-delay: 0.2s; }
@@ -83,17 +86,52 @@
     let countdown = 30;
     let timer;
 
+    // Pesan maintenance: link yang valid (http/https) jadi tombol yang bisa ditekan
+    function linkLabel(u) {
+      const h = u.hostname.replace(/^www\./, '');
+      if (h === 'chat.whatsapp.com') return 'Gabung Grup WhatsApp';
+      if (h === 'whatsapp.com' && u.pathname.startsWith('/channel/')) return 'Buka Channel WhatsApp';
+      if (h === 'wa.me' || h === 'api.whatsapp.com') return 'Chat WhatsApp';
+      if (h === 't.me' || h === 'telegram.me') return 'Buka Telegram';
+      if (h === 'instagram.com') return 'Buka Instagram';
+      if (h === 'youtube.com' || h === 'youtu.be') return 'Buka YouTube';
+      return 'Buka ' + h;
+    }
+    function setMessage(text) {
+      const box = document.getElementById('maint-message');
+      box.textContent = '';
+      const links = [];
+      const plain = String(text).replace(/https?:\/\/[^\s<>"']+/gi, (raw) => {
+        const clean = raw.replace(/[.,;:!?)\]]+$/, '');
+        try {
+          const u = new URL(clean);
+          if (u.protocol !== 'http:' && u.protocol !== 'https:') return raw;
+          links.push({ href: u.href, label: linkLabel(u) });
+          return '';
+        } catch (e) { return raw; }
+      }).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+      if (plain) box.appendChild(document.createTextNode(plain));
+      if (links.length) {
+        const wrap = document.createElement('div'); wrap.className = 'maint-links';
+        links.slice(0, 5).forEach((l) => {
+          const a = document.createElement('a'); a.className = 'maint-link'; a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.label;
+          wrap.appendChild(a);
+        });
+        box.appendChild(wrap);
+      }
+    }
+
     // Set message from URL params
     const params = new URLSearchParams(window.location.search);
     const PREVIEW = params.get('preview') === '1';
     const msg = params.get('message');
     if (msg) {
-      document.getElementById('maint-message').textContent = msg; // URLSearchParams sudah men-decode
+      setMessage(msg); // URLSearchParams sudah men-decode
     } else {
       // Pesan yang diatur owner di Panel Owner
       fetch('/api/public/status').then((r) => r.json()).then((j) => {
         const m = j && j.data && j.data.maintenanceMessage;
-        if (m) document.getElementById('maint-message').textContent = m;
+        if (m) setMessage(m);
       }).catch(() => {});
     }
     if (PREVIEW) {

@@ -57,7 +57,7 @@ async function redeemCode(req, res) {
         codeData.active = false;
       }
       consumedUse = true;
-      result = { success: true, type: codeData.type, value: codeData.value };
+      result = { success: true, type: codeData.type, value: codeData.value, usedCount: codeData.usedCount };
       return codeData;
     });
   } catch (err) {
@@ -70,6 +70,7 @@ async function redeemCode(req, res) {
     return res.status(400).json(result.success ? { success: false, message: 'Kode tidak ditemukan' } : result);
   }
 
+  let special = null;
   // 3) Beri hadiah. Kalau gagal: kembalikan pemakaian kode & klaim supaya user tidak rugi.
   try {
     const userRef = db.ref(`users/${uid}`);
@@ -98,7 +99,7 @@ async function redeemCode(req, res) {
     } else if (result.type === 'text') {
       // hadiah teks (prank): tidak mengubah akun, hanya ditampilkan ke user
     } else if (result.type === 'special') {
-      updates[`users/${uid}/specialAccess`] = result.value;
+      special = await require('../services/specialRewardService').apply(db, uid, role, result.value, { usedCount: result.usedCount });
     }
 
     if (Object.keys(updates).length) await db.ref('/').update(updates);
@@ -115,18 +116,20 @@ async function redeemCode(req, res) {
   invalidateUser(uid);
 
   // Add to redeem history
+  const detail = special && special.detail ? special.detail : null;
   const historyId = `${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
   await db.ref(`users/${uid}/redeemHistory/${historyId}`).set({
     code: codeClean,
     type: result.type,
-    value: result.value,
+    value: result.type === 'special' && detail ? '' : result.value,
+    ...(detail ? { detail } : {}),
     redeemedAt: Date.now(),
   });
 
   return res.json({
     success: true,
-    message: result.type === 'text' ? 'Kode berhasil diredeem!' : `Kode berhasil diredeem! (${result.type})`,
-    data: { type: result.type, value: result.value },
+    message: special && special.message ? special.message : result.type === 'text' ? 'Kode berhasil diredeem!' : `Kode berhasil diredeem! (${result.type})`,
+    data: { type: result.type, value: result.type === 'special' && detail ? '' : result.value, ...(detail ? { detail } : {}) },
   });
 }
 

@@ -20,7 +20,7 @@
     } catch (e) { /* abaikan */ }
     try {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-        var n = new Notification(title, { body: msg, icon: '/assets/img/logo-mark.png', tag: 'am-chat-mention' });
+        var n = new Notification(title, { body: msg, icon: '/assets/icons/icon-192.png', badge: '/assets/icons/badge-96.png', tag: 'am-chat-mention' });
         n.onclick = function () { window.focus(); window.location.href = '/chat'; };
       }
     } catch (e) { /* abaikan */ }

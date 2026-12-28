@@ -31,7 +31,7 @@ test('manager: kode redeem dibatasi nilai, tipe, dan jumlah per hari', async () 
 
 test('manager: owner tidak dibatasi', async () => {
   seed();
-  const r = await call(ctrl.createRedeemCode, { user: { uid: 'o', role: 'owner' }, body: { type: 'special', value: 'x', maxUses: 0 } });
+  const r = await call(ctrl.createRedeemCode, { user: { uid: 'o', role: 'owner' }, body: { type: 'special', value: 'mystery', maxUses: 0 } });
   assert.equal(r.statusCode, 201);
 });
 

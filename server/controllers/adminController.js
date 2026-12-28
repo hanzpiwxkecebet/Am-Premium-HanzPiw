@@ -311,6 +311,10 @@ async function createRedeemCode(req, res) {
   const maxUsesNum = Number(maxUses);
   const maxUsesFinal = Number.isFinite(maxUsesNum) && maxUsesNum >= 0 ? Math.floor(maxUsesNum) : 1;
 
+  if (type === 'special' && ownerLike(actor.role) && !require('../services/specialRewardService').parse(value)) {
+    return res.status(400).json({ success: false, message: 'Nilai special tidak valid. Pakai: mystery, xp2:JAM, title:TEKS:HARI, glow:HARI, atau chain' });
+  }
+
   // Manager (bukan owner): kode dibatasi supaya akun yang bocor tidak bisa membuat kode bernilai besar
   if (!ownerLike(actor.role)) {
     const L = MANAGER_REDEEM;

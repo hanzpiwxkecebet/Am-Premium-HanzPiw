@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Redeem - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=20">
+  <link rel="stylesheet" href="/assets/css/main.css?v=21">
   <style>
     .redeem-card { padding: 24px; text-align: center; border-radius: var(--radius-xl); background: var(--gradient-card); border: 1px solid var(--border-neon-blue); margin-bottom: 20px; }
     .redeem-icon { font-size: 2.5rem; margin-bottom: 12px; }
@@ -127,7 +127,7 @@
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
             <span class="badge ${TYPE_BADGE_CLS[item.type] || 'badge-user'}">${Utils.escapeHtml(TYPE_LABELS[item.type] || item.type)}</span>
-            <span class="text-xs text-muted" style="max-width:180px;text-align:right;word-break:break-word">${item.type === 'text' ? Utils.escapeHtml(String(item.value)) : '+' + Utils.escapeHtml(String(item.value))}</span>
+            <span class="text-xs text-muted" style="max-width:180px;text-align:right;word-break:break-word">${item.detail ? Utils.escapeHtml(String(item.detail)) : item.type === 'text' ? Utils.escapeHtml(String(item.value)) : '+' + Utils.escapeHtml(String(item.value))}</span>
           </div>
         </div>
       `).join('');
@@ -172,6 +172,16 @@
             // Show reward modal
             const typeLabel = Utils.escapeHtml(TYPE_LABELS[res.data && res.data.type] || (res.data && res.data.type) || '');
             const val = res.data ? res.data.value : '';
+            if (res.data && res.data.detail) {
+              Utils.createModal('<i class="ic ic-sparkles"></i> Hadiah Kamu',
+                `<div style="text-align:center;padding:12px 0">
+                  <div style="font-size:1.25rem;font-weight:800;line-height:1.5;word-break:break-word;white-space:pre-wrap">${Utils.escapeHtml(String(res.data.detail))}</div>
+                </div>`,
+                [{ label: 'Yeay!', action: 'close', class: 'btn-primary' }]
+              );
+              await loadHistory(true);
+              return;
+            }
             if (res.data && res.data.type === 'text') {
               Utils.createModal('<i class="ic ic-sparkles"></i> Hadiah Kamu',
                 `<div style="text-align:center;padding:12px 0">

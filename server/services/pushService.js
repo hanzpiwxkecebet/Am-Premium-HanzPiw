@@ -75,14 +75,14 @@ async function sendToUser(uid, payloadObj) {
 }
 
 // Kirim ke semua pengguna yang berlangganan (untuk @semua dari owner). Dibatasi agar tidak melewati batas waktu fungsi.
-async function sendToAll(payloadObj, { exceptUid = null, max = 400 } = {}) {
+async function sendToAll(payloadObj, { exceptUid = null, exceptUids = null, max = 400 } = {}) {
   if (!configured()) return 0;
   try {
     const db = getDb();
     const snap = await db.ref('pushSubs').once('value');
     const jobs = [];
     snap.forEach((u) => {
-      if (u.key === exceptUid) return;
+      if (u.key === exceptUid || (exceptUids && exceptUids.has(u.key))) return;
       u.forEach((c) => {
         const sub = c.val();
         if (jobs.length >= max || !sub || !validEndpoint(sub.endpoint) || !sub.keys) return;

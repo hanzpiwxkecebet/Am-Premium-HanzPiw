@@ -1882,3 +1882,23 @@ html[data-ui="flat"] .skeleton::after { animation: none; }
 .hof-row small { color: var(--text-secondary); }
 @media (prefers-reduced-motion: reduce) { .fr-raja, .fr-pangeran, .fr-ksatria, .nm-raja, .cm-champ, .cm-champ .cm-bub, .king-card .k-crown, .pz-gold.on { animation: none; } }
 html.datasaver .fr-raja, html.datasaver .fr-pangeran, html.datasaver .fr-ksatria, html.datasaver .nm-raja, html.datasaver .cm-champ .cm-bub { animation: none; }
+
+/* ─── Mode ringan: kaca enteng (html.lite) ────────────────── */
+html.lite body .glass-card, html.lite body .welcome-card, html.lite body .limit-card, html.lite body .stat-card,
+html.lite body .stat-mini, html.lite body .quick-btn, html.lite body .community-btn, html.lite body .api-status-card,
+html.lite body .profile-hero, html.lite body .redeem-card, html.lite body .type-card, html.lite body .tab-switcher,
+html.lite body .login-card, html.lite body .auth-card, html.lite body .btn-secondary, html.lite body .form-input,
+html.lite body .form-select, html.lite body .form-textarea, html.lite body .input-sm, html.lite body .badge-user,
+html.lite body .terminal-box {
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  background-color: var(--bg-secondary, rgba(30,30,30,.85));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+}
+html.lite body #bottom-nav, html.lite body .modal, html.lite body .toast, html.lite body .modal-overlay {
+  backdrop-filter: blur(10px) !important; -webkit-backdrop-filter: blur(10px) !important;
+}
+html.lite body .modal-overlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(11,11,11,.62); }
+html.lite body::before, html.lite body::after { animation: none !important; }
+html.lite #particles-canvas { display: none !important; }
+html.lite body .modal { box-shadow: 0 10px 28px rgba(8,8,8,.45); }
+html.lite .cm-bub, html.lite .chat-pill, html.lite .chat-sheet, html.lite .chat-men, html.lite .chat-stk, html.lite .ticker { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

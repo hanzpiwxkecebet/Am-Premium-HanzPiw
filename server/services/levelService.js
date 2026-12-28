@@ -122,6 +122,9 @@ async function chatStamp(db, uid, role) {
   const c = validCosmetics(lv, rec, isPerk(role), ch);
   const v = { lv, fr: c.frame };
   if (ch) v.ch = ch;
+  const nowT = Date.now();
+  if (rec && rec.titleText && Number(rec.titleUntil) > nowT) v.tt = String(rec.titleText).slice(0, 20);
+  if (rec && Number(rec.glowUntil) > nowT) v.gw = 1;
   if (stampCache.size > 800) stampCache.clear();
   stampCache.set(uid, { t: Date.now(), role, v });
   return v;
@@ -155,6 +158,7 @@ async function award(db, uid, kind, opts = {}) {
       if (add <= 0) return undefined;
       s.dv = (s.dv || 0) + add;
     } else add = bonus;
+    if (kind !== 'bonus' && Number(s.boostUntil) > now) add *= 2;   // Booster XP dari kode redeem
     if (kind !== 'bonus' && goldenHour(now)) add = Math.round(add * GOLDEN_BOOST);   // Jam Emas
     s.xp = before + add; s.lv = levelOfXp(s.xp);
     gained = add; after = s.xp;

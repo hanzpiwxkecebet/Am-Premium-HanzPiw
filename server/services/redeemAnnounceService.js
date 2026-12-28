@@ -9,6 +9,7 @@ function payload(codeId, d) {
   const out = { code: codeId, type: d.type, maxUses: Number(d.maxUses) || 0, expiresAt: d.expiresAt || null, label: d.label || '' };
   // Hadiah teks / special bersifat rahasia: nilainya tidak dikirim ke grup
   if (d.type === 'limit' || d.type === 'premium') out.value = Number(d.value);
+  if (d.type === 'special') { const g = require('./specialRewardService').describe(d.value); if (g) out.gift = g; }
   return out;
 }
 

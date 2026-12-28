@@ -122,7 +122,7 @@ async function sendMessage(req, res) {
   require('../services/adminActivityService').bump(req.user.uid, req.user.role, 'chat');
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role || 'user', ts: Date.now() };
-  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none' && !(level.frameById(st.fr) || {}).champ) msg.fr = st.fr; } catch (e) { /* level opsional */ }
+  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none' && !(level.frameById(st.fr) || {}).champ) msg.fr = st.fr; if (st.tt) msg.tt = st.tt; if (st.gw) msg.gw = 1; } catch (e) { /* level opsional */ }
   if (text) msg.text = text;
 
   if (img) {
@@ -219,6 +219,17 @@ async function notifyMentions(db, user, ident, msg, msgId) {
   if (Object.keys(updates).length) await db.ref('/').update(updates);
   if (pushAll) await push.sendToAll({ title: ident.name + ' (owner) memanggil semua', body: note.text, url: '/chat', tag: 'mention-all' }, { exceptUid: user.uid });
   await Promise.all(pushTo.map((u) => push.sendToUser(u, { title: ident.name + ' menyebutmu', body: note.text, url: '/chat', tag: 'mention' })));
+  // Pesan biasa: notifikasi ke semua perangkat yang push-nya aktif. Dibatasi 1 siaran per 15 detik agar tidak spam / membebani server.
+  if (!pushAll && push.configured()) {
+    try {
+      const now = Date.now();
+      const gate = await db.ref('chat/pushAt').transaction((cur) => (typeof cur === 'number' && now - cur < 15000 ? undefined : now));
+      if (gate && gate.committed) {
+        const skip = new Set(pushTo);
+        await push.sendToAll({ title: 'Global Chat • ' + ident.name, body: note.text, url: '/chat', tag: 'chat-all', quiet: true }, { exceptUid: user.uid, exceptUids: skip });
+      }
+    } catch (e) { /* notifikasi tidak boleh menggagalkan pesan */ }
+  }
 }
 
 // ─── Daftar anggota (untuk popup @ dan cari user DM) ─────────
@@ -389,7 +400,7 @@ async function createPoll(req, res) {
   if (!target || target.dm) return fail(res, 400, 'Polling hanya untuk room');
   const ident = await getIdentity(db, req.user);
   const msg = { uid: req.user.uid, name: ident.name, username: ident.username, role: req.user.role, ts: Date.now(), poll };
-  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none' && !(level.frameById(st.fr) || {}).champ) msg.fr = st.fr; } catch (e) { /* level opsional */ }
+  try { const st = await level.chatStamp(db, req.user.uid, msg.role); msg.lv = st.lv; if (st.fr && st.fr !== 'none' && !(level.frameById(st.fr) || {}).champ) msg.fr = st.fr; if (st.tt) msg.tt = st.tt; if (st.gw) msg.gw = 1; } catch (e) { /* level opsional */ }
   const ref = db.ref(mpath(target)).push();
   await ref.set(msg);
   return res.json({ success: true, data: { id: ref.key } });

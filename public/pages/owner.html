@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
   <title>Owner Panel - AM Premium Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/main.css?v=20">
+  <link rel="stylesheet" href="/assets/css/main.css?v=21">
   <style>
     .owner-header { background: linear-gradient(135deg, rgba(156, 156, 156,0.15) 0%, rgba(89, 89, 89,0.15) 100%); border: 1px solid rgba(156, 156, 156,0.3); border-radius: var(--radius-xl); padding: 20px; margin-bottom: 16px; }
     .owner-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--gradient-primary); padding: 4px 12px; border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 8px; }
@@ -1094,8 +1094,16 @@
           <input type="text" class="form-input" id="new-code-val" placeholder="XXXXXXXX" maxlength="20" style="text-transform:uppercase"></div>
         <div class="form-group"><label class="form-label">Tipe</label>
           <select class="form-input" id="new-code-type"><option value="limit">Limit</option><option value="premium">Premium</option><option value="special">Special</option><option value="text">Hadiah Teks (prank)</option></select></div>
-        <div class="form-group"><label class="form-label">Nilai (limit: jumlah, premium: durasi hari, special: access key)</label>
+        <div class="form-group" id="new-code-value-box"><label class="form-label">Nilai (limit: jumlah, premium: durasi hari)</label>
           <input type="text" class="form-input" id="new-code-value" placeholder="10" maxlength="300"></div>
+        <div id="new-code-special" style="display:none">
+          <div class="form-group"><label class="form-label">Jenis special</label>
+            <select class="form-input" id="new-code-sub"><option value="mystery">Kotak misteri</option><option value="xp2">Booster XP x2</option><option value="title">Gelar chat</option><option value="glow">Nama berkilau</option><option value="chain">Kode berantai</option></select></div>
+          <div class="form-group" id="new-code-sp-title" style="display:none"><label class="form-label">Teks gelar (maks 20 huruf)</label>
+            <input type="text" class="form-input" id="new-code-sp-text" maxlength="20" placeholder="Sultan"></div>
+          <div class="form-group" id="new-code-sp-num" style="display:none"><label class="form-label" id="new-code-sp-numlabel">Durasi</label>
+            <input type="number" class="form-input" id="new-code-sp-n" min="1" step="1"></div>
+        </div>
         <div class="form-group"><label class="form-label">Maks. penggunaan (0 = tidak terbatas)</label>
           <input type="number" class="form-input" id="new-code-max" value="1" min="0"></div>
         <div class="form-group"><label class="form-label">Kedaluwarsa (opsional)</label>
@@ -1103,10 +1111,19 @@
       `, [
         { label: 'Batal', action: 'cancel', class: 'btn-secondary' },
         { label: 'Buat', action: 'save', class: 'btn-primary', close: false, onClick: async () => {
+          const spType = document.getElementById('new-code-type').value;
+          const spSub = document.getElementById('new-code-sub').value, spN = document.getElementById('new-code-sp-n').value.trim(), spT = document.getElementById('new-code-sp-text').value.trim();
+          let spValue = '';
+          if (spType === 'special') {
+            if (spSub === 'xp2') spValue = 'xp2:' + (spN || 24);
+            else if (spSub === 'glow') spValue = 'glow:' + (spN || 3);
+            else if (spSub === 'title') { if (!spT) { Toast.warning('Teks gelar wajib diisi'); return; } spValue = 'title:' + spT + ':' + (spN || 7); }
+            else spValue = spSub;
+          }
           const payload = {
             code: document.getElementById('new-code-val').value.toUpperCase().trim() || undefined,
-            type: document.getElementById('new-code-type').value,
-            value: document.getElementById('new-code-value').value.trim(),
+            type: spType,
+            value: spType === 'special' ? spValue : document.getElementById('new-code-value').value.trim(),
             maxUses: parseInt(document.getElementById('new-code-max').value) || 0,
             expiresAt: document.getElementById('new-code-expiry').value || null
           };
@@ -1120,6 +1137,20 @@
           } catch (e) { Toast.error(e.message || 'Gagal buat kode'); }
         }}
       ]);
+      const $c = (id) => document.getElementById(id);
+      const syncSpecial = () => {
+        const isSp = $c('new-code-type').value === 'special', sub = $c('new-code-sub').value;
+        $c('new-code-value-box').style.display = isSp ? 'none' : '';
+        $c('new-code-special').style.display = isSp ? '' : 'none';
+        $c('new-code-sp-title').style.display = isSp && sub === 'title' ? '' : 'none';
+        $c('new-code-sp-num').style.display = isSp && ['xp2', 'glow', 'title'].includes(sub) ? '' : 'none';
+        const n = $c('new-code-sp-n');
+        if (sub === 'xp2') { $c('new-code-sp-numlabel').textContent = 'Durasi (jam, kosong = 24)'; n.max = 168; }
+        else if (sub === 'glow') { $c('new-code-sp-numlabel').textContent = 'Durasi (hari, kosong = 3)'; n.max = 30; }
+        else { $c('new-code-sp-numlabel').textContent = 'Durasi (hari, kosong = 7)'; n.max = 365; }
+      };
+      $c('new-code-type').addEventListener('change', syncSpecial);
+      $c('new-code-sub').addEventListener('change', syncSpecial);
     });
 
     // ========== EMAIL SISTEM ==========

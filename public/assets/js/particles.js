@@ -3,6 +3,7 @@ function initParticles() {
   const canvas = document.getElementById('particles-canvas');
   if (!canvas) return;
   if (window.AMDataSaver && window.AMDataSaver.active()) return;
+  if (window.AMLite && window.AMLite.active()) return;
   const ctx = canvas.getContext('2d');
 
   let particles = [];

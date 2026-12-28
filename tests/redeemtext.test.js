@@ -33,3 +33,12 @@ test('expiresAt timestamp dari server ikut terbaca', () => {
   assert.match(R.build({ code: 'X', type: 'limit', value: 1, maxUses: 1, expiresAt: ms }, O), /Sabtu, 2 Januari 2027 \(10\.30 WIB\)/);
   assert.equal(R.expiryMs('bukan tanggal'), null);
 });
+
+test('teks kode special: jenis hadiah ditulis jelas', () => {
+  const t = (value) => R.build({ code: 'ABCD', type: 'special', value, maxUses: 1 }, 'https://x.test');
+  assert.match(t('mystery'), /Kotak misteri/);
+  assert.match(t('xp2:12'), /Booster XP x2 selama 12 jam/);
+  assert.match(t('title:Sultan:5'), /Gelar "Sultan" selama 5 hari/);
+  assert.match(t('glow'), /Nama berkilau 3 hari/);
+  assert.match(t('chain'), /berantai/);
+});
