@@ -259,6 +259,7 @@
         <div style="display:flex;gap:8px"><input class="form-input" id="lvl-q" placeholder="@username" style="flex:1"><button class="btn btn-secondary" id="lvl-find" type="button">Cari</button></div>
         <div id="lvl-res" class="text-xs" style="margin:10px 0"></div>
         <div id="lvl-set" style="display:none;gap:8px"><input class="form-input" id="lvl-n" type="number" min="1" max="100" placeholder="Level 1–100" style="flex:1"><button class="btn btn-primary" id="lvl-save" type="button">Atur Level</button></div>
+        <div id="xp-add" style="display:none;gap:8px;margin-top:8px"><input class="form-input" id="xp-n" type="number" min="1" max="1000000" placeholder="Jumlah XP" style="flex:1"><button class="btn btn-primary" id="xp-save" type="button">Tambah</button><button class="btn btn-secondary" id="xp-sub" type="button">Kurangi</button></div>
       </div>
       <div class="glass-card">
         <div class="section-title" style="margin-top:0">Kuis Harian AI</div>
@@ -2213,8 +2214,17 @@
         const d = (await AMApp.apiCall('GET', '/api/admin/level?q=' + encodeURIComponent(q))).data;
         lvlUser = d;
         res.textContent = `${d.name} (@${d.username}) · ${d.role} · Level ${d.stats.level} · ${d.stats.xp.toLocaleString('id-ID')} XP`;
-        const box = document.getElementById('lvl-set'); box.style.display = d.role === 'owner' ? 'none' : 'flex'; document.getElementById('lvl-n').value = d.stats.level;
-      } catch (e) { lvlUser = null; res.textContent = e.message || 'Tidak ditemukan'; document.getElementById('lvl-set').style.display = 'none'; }
+        const box = document.getElementById('lvl-set'); box.style.display = d.role === 'owner' ? 'none' : 'flex'; document.getElementById('lvl-n').value = d.stats.level; document.getElementById('xp-add').style.display = 'flex';
+      } catch (e) { lvlUser = null; res.textContent = e.message || 'Tidak ditemukan'; document.getElementById('lvl-set').style.display = 'none'; document.getElementById('xp-add').style.display = 'none'; }
+    });
+    document.getElementById('xp-save').addEventListener('click', async () => {
+      if (!lvlUser) return;
+      const b = document.getElementById('xp-save'); b.disabled = true;
+      try {
+        const r = (await AMApp.apiCall('POST', '/api/admin/level/xp', { username: lvlUser.username, amount: Number(document.getElementById('xp-n').value) })).data;
+        Toast.success(`+${r.gained.toLocaleString('id-ID')} XP untuk @${r.username}`); document.getElementById('xp-n').value = ''; document.getElementById('lvl-find').click();
+      } catch (e) { Toast.error(e.message || 'Gagal'); }
+      b.disabled = false;
     });
     document.getElementById('lvl-save').addEventListener('click', async () => {
       if (!lvlUser) return;
@@ -2222,6 +2232,15 @@
         const r = (await AMApp.apiCall('PUT', '/api/admin/level', { username: lvlUser.username, level: Number(document.getElementById('lvl-n').value) })).data;
         Toast.success(`Level @${r.username} diatur ke ${r.level}`); document.getElementById('lvl-find').click();
       } catch (e) { Toast.error(e.message); }
+    });
+    document.getElementById('xp-sub').addEventListener('click', async () => {
+      if (!lvlUser) return;
+      const b = document.getElementById('xp-sub'); b.disabled = true;
+      try {
+        const r = (await AMApp.apiCall('POST', '/api/admin/level/xp/sub', { username: lvlUser.username, amount: Number(document.getElementById('xp-n').value) })).data;
+        Toast.success(`-${r.removed.toLocaleString('id-ID')} XP dari @${r.username}`); document.getElementById('xp-n').value = ''; document.getElementById('lvl-find').click();
+      } catch (e) { Toast.error(e.message || 'Gagal'); }
+      b.disabled = false;
     });
     async function loadDupes() {
       const box = document.getElementById('ops-dupes'); box.textContent = 'Memuat…';

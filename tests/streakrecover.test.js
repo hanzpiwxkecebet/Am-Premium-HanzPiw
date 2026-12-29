@@ -69,9 +69,34 @@ test('owner ikut event: default tidak masuk papan XP, ikut = masuk, keluar = dih
   assert.equal((db.root.weeklyXp || {})[wk], undefined);                 // belum ikut
   assert.equal(await lv.setEventJoin(db, 'O', true), true);
   await lv.award(db, 'O', 'bonus', { role: 'owner', amount: 40 });
-  assert.equal(db.root.weeklyXp[wk].O, db.root.userXp.O.xp);              // ikut: sama dengan XP profil
+  assert.ok(db.root.weeklyXp[wk].O > 0);                                  // ikut: dihitung
   assert.equal(await lv.isEventJoined(db, 'O'), true);
   await lv.setEventJoin(db, 'O', false);
   assert.equal((((db.root.weeklyXp || {})[wk]) || {}).O, undefined);                // keluar: hilang
   assert.equal(await lv.isEventJoined(db, 'O'), false);
+});
+
+test('owner tambah XP ke user lain: masuk XP total & mingguan, batas jumlah', async () => {
+  const lv = require('../server/services/levelService');
+  const db = state.db = new FakeDb({ users: { U: { role: 'user', username: 'u' } } });
+  const r = await lv.addXp(db, 'U', 'user', 5000);
+  assert.equal(r.gained, 5000); assert.equal(db.root.userXp.U.xp, 5000);
+  assert.equal(db.root.weeklyXp[lv.weekInfo().key].U, 5000);
+  await assert.rejects(() => lv.addXp(db, 'U', 'user', 0));
+  await assert.rejects(() => lv.addXp(db, 'U', 'user', 2000000));
+});
+
+test('owner kurangi XP: total & mingguan turun, level mengikuti, minimal 0', async () => {
+  const lv = require('../server/services/levelService');
+  const db = state.db = new FakeDb({ users: { U: { role: 'user' } } });
+  await lv.addXp(db, 'U', 'user', 5000);
+  const lvBefore = db.root.userXp.U.lv;
+  const r = await lv.subXp(db, 'U', 'user', 3000);
+  assert.equal(r.removed, 3000); assert.equal(db.root.userXp.U.xp, 2000);
+  assert.equal(db.root.weeklyXp[lv.weekInfo().key].U, 2000);
+  assert.ok(db.root.userXp.U.lv <= lvBefore);
+  const r2 = await lv.subXp(db, 'U', 'user', 99999);
+  assert.equal(r2.removed, 2000); assert.equal(db.root.userXp.U.xp, 0);
+  assert.equal(((db.root.weeklyXp || {})[lv.weekInfo().key] || {}).U, undefined);
+  assert.equal((await lv.subXp(db, 'U', 'user', 10)).removed, 0);
 });

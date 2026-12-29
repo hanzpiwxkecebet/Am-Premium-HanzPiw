@@ -134,7 +134,7 @@ async function chatStamp(db, uid, role) {
 async function award(db, uid, kind, opts = {}) {
   const now = opts.now || Date.now(), day = dayKey(now);
   let gained = 0, before = 0, after = 0;
-  const bonus = kind === 'bonus' ? Math.max(0, Math.min(MAX_BONUS, Math.floor(Number(opts.amount) || 0))) : 0;
+  const bonus = kind === 'bonus' ? Math.max(0, Math.min(opts.maxBonus || MAX_BONUS, Math.floor(Number(opts.amount) || 0))) : 0;
   if (kind === 'bonus' && !bonus) return { gained: 0 };
   if (kind !== 'bonus' && !XP[kind]) return { gained: 0 };
   const mult = isPremium(opts.role) ? XP_MULT : 1;   // Premium: XP x2 (batas harian ikut x2)
@@ -170,14 +170,45 @@ async function award(db, uid, kind, opts = {}) {
   const inBoard = opts.role !== 'owner' || (await db.ref(`users/${uid}/joinEvent`).once('value').then((x) => x.val() === true).catch(() => false));
   if (inBoard) {
     const wk = weekInfo(now).key;
-    // Owner: angka di papan = total XP di profil
-    if (opts.role === 'owner') await db.ref(`weeklyXp/${wk}/${uid}`).set(after).catch(() => {});
-    else await db.ref(`weeklyXp/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
+    await db.ref(`weeklyXp/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
     if (isPremium(opts.role)) await db.ref(`weeklyXpP/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
     const wxp = await db.ref(`weeklyXp/${wk}/${uid}`).once('value').then((x) => Number(x.val()) || 0).catch(() => 0);
     notifyOvertaken(db, uid, wk, wxp, gained).catch(() => {});
   }
   return { gained, xp: after, level: levelOfXp(after), leveled: levelOfXp(after) > levelOfXp(before) };
+}
+
+// Owner menambah XP ke user mana pun (juga dihitung ke XP mingguan, kecuali owner yang tidak ikut event)
+const OWNER_XP_MAX = 1000000;
+async function addXp(db, uid, role, amount) {
+  amount = Math.floor(Number(amount));
+  if (!Number.isFinite(amount) || amount < 1 || amount > OWNER_XP_MAX) throw Object.assign(new Error(`Jumlah XP harus 1–${OWNER_XP_MAX.toLocaleString('id-ID')}`), { status: 400 });
+  return award(db, uid, 'bonus', { role, amount, maxBonus: OWNER_XP_MAX });
+}
+
+// Owner mengurangi XP user (total & mingguan, minimal 0). Level mengikuti XP.
+async function subXp(db, uid, role, amount) {
+  amount = Math.floor(Number(amount));
+  if (!Number.isFinite(amount) || amount < 1 || amount > OWNER_XP_MAX) throw Object.assign(new Error(`Jumlah XP harus 1–${OWNER_XP_MAX.toLocaleString('id-ID')}`), { status: 400 });
+  let removed = 0, after = 0;
+  const first = (await db.ref(`userXp/${uid}`).once('value')).val();
+  const r = await db.ref(`userXp/${uid}`).transaction((cur) => {
+    if (cur === null || cur === undefined) return first === null || first === undefined ? undefined : first;   // tebakan awal kosong
+    const s = cur && typeof cur === 'object' ? Object.assign({}, cur) : null;
+    if (!s || !(Number(s.xp) > 0)) { removed = 0; return undefined; }
+    const before = Math.max(0, Number(s.xp) || 0);
+    after = Math.max(0, before - amount); removed = before - after;
+    s.xp = after; s.lv = levelOfXp(after);
+    return s;
+  });
+  if (!r.committed || removed <= 0) return { removed: 0, xp: 0, level: 1 };
+  forget(uid);
+  const wk = weekInfo().key;
+  const dec = (n) => { const v = (Number(n) || 0) - amount; return v > 0 ? v : null; };
+  await db.ref(`weeklyXp/${wk}/${uid}`).transaction(dec).catch(() => {});
+  if (isPremium(role)) await db.ref(`weeklyXpP/${wk}/${uid}`).transaction(dec).catch(() => {});
+  lbCache = { t: 0, key: '', rows: [] };
+  return { removed, xp: after, level: levelOfXp(after) };
 }
 
 // Owner menetapkan level user (XP diset ke batas bawah level itu)
@@ -237,11 +268,7 @@ const LB_MAX = 5000;
 // Owner ikut / keluar event peringkat mingguan. Keluar = XP minggu ini dihapus dari papan.
 async function setEventJoin(db, uid, join) {
   const wk = weekInfo().key;
-  if (join) {
-    await db.ref(`users/${uid}/joinEvent`).set(true);
-    const xp = Number(((await db.ref(`userXp/${uid}`).once('value')).val() || {}).xp) || 0;
-    if (xp > 0) await db.ref(`weeklyXp/${wk}/${uid}`).set(xp);   // samakan dengan XP di profil
-  }
+  if (join) await db.ref(`users/${uid}/joinEvent`).set(true);
   else {
     await db.ref('/').update({ [`users/${uid}/joinEvent`]: null, [`weeklyXp/${wk}/${uid}`]: null, [`weeklyXpP/${wk}/${uid}`]: null });
   }
@@ -352,5 +379,5 @@ const _resetCache = () => { lbCache = { t: 0, key: '', rows: [] }; stampCache.cl
 
 module.exports = {
   LEVEL_MAX, XP, DAY_CAP, FRAMES, THEMES, frameById, themeById, xpFor, levelOfXp, progress, dayKey, weekInfo, effectiveLevel, validCosmetics,
-  chatStamp, award, setLevel, champFrame, champions, championRank, forgetChampions, winTier, goldenHour, goldenInfo, rankedWeek, getStats, setCosmetics, setEventJoin, isEventJoined, leaderboard, premiumLeaderboard, payPremiumWeek, PREMIUM_PRIZE_DAYS, forget, _resetCache,
+  chatStamp, award, addXp, subXp, OWNER_XP_MAX, setLevel, champFrame, champions, championRank, forgetChampions, winTier, goldenHour, goldenInfo, rankedWeek, getStats, setCosmetics, setEventJoin, isEventJoined, leaderboard, premiumLeaderboard, payPremiumWeek, PREMIUM_PRIZE_DAYS, forget, _resetCache,
 };

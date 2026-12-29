@@ -173,5 +173,29 @@ async function setUserLevel(req, res) {
     return ok(res, Object.assign({ username: u.username, name: u.name }, r));
   } catch (e) { return wrapErr(res, e); }
 }
+async function addUserXp(req, res) {
+  if (req.user.role !== 'owner') return fail(res, 403, 'Khusus owner');
+  const db = getDb();
+  const u = await findUser(db, req.body && (req.body.username || req.body.uid));
+  if (!u) return fail(res, 404, 'User tidak ditemukan');
+  try {
+    const r = await level.addXp(db, u.uid, u.role, req.body.amount);
+    if (!r.gained) return fail(res, 400, 'XP tidak bertambah');
+    audit(req, 'add_xp', `+${r.gained} XP untuk ${u.username}`, { targetUID: u.uid, targetUsername: u.username });
+    return ok(res, { username: u.username, name: u.name, gained: r.gained, xp: r.xp, level: r.level });
+  } catch (e) { return wrapErr(res, e); }
+}
+async function subUserXp(req, res) {
+  if (req.user.role !== 'owner') return fail(res, 403, 'Khusus owner');
+  const db = getDb();
+  const u = await findUser(db, req.body && (req.body.username || req.body.uid));
+  if (!u) return fail(res, 404, 'User tidak ditemukan');
+  try {
+    const r = await level.subXp(db, u.uid, u.role, req.body.amount);
+    if (!r.removed) return fail(res, 400, 'User ini belum punya XP');
+    audit(req, 'sub_xp', `-${r.removed} XP untuk ${u.username}`, { targetUID: u.uid, targetUsername: u.username });
+    return ok(res, { username: u.username, name: u.name, removed: r.removed, xp: r.xp, level: r.level });
+  } catch (e) { return wrapErr(res, e); }
+}
 
-module.exports = { getChampions, putChampion, getLevel, putCosmetics, getLeaderboard, setEventJoin, createGiveaway, joinGiveaway, finishGiveaway, answerQuiz, getMine, tick, runDaily, getCommunity, putQuiz, quizNow, lookupLevel, setUserLevel };
+module.exports = { subUserXp, addUserXp, getChampions, putChampion, getLevel, putCosmetics, getLeaderboard, setEventJoin, createGiveaway, joinGiveaway, finishGiveaway, answerQuiz, getMine, tick, runDaily, getCommunity, putQuiz, quizNow, lookupLevel, setUserLevel };

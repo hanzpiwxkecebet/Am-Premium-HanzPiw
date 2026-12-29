@@ -37,6 +37,8 @@ update('/community/quiz', ...menu('community'), community.putQuiz);
 router.post('/community/quiz/now', ...menu('community'), community.quizNow);
 router.get('/level', ...menu('community'), community.lookupLevel);
 update('/level', ...menu('community'), community.setUserLevel);
+router.post('/level/xp', ...menu('community'), community.addUserXp);
+router.post('/level/xp/sub', ...menu('community'), community.subUserXp);
 router.put('/users/:uid/photo', ...menu('staff'), ctrl.setUserPhoto);
 router.post('/users/:uid/anim/start', ...menu('staff'), ctrl.userAnimStart);
 router.post('/users/:uid/anim/chunk', ...menu('staff'), ctrl.userAnimChunk);
