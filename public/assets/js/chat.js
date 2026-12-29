@@ -881,7 +881,7 @@
       input.value = ''; grow(); closeMention(); clearReply(); setImage(null); toggleStickers(false); clearShare();
       S.stick = true;
       if (pr && pr.data && pr.data.xp && pr.data.xp.leveled) Toast.success('Naik ke Level ' + pr.data.xp.level + '!');
-      if (pr && pr.data && pr.data.streak && window.StreakFx) { var sm = StreakFx.message(pr.data.streak); if (sm) Toast[sm.kind](sm.text); if (isDm() && S.dms[S.target.to]) { S.dms[S.target.to].st = pr.data.streak.count; S.dms[S.target.to].sd = StreakFx.dayStr(Date.now()); paintDmHead(); } }
+      if (pr && pr.data && pr.data.streak && window.StreakFx) { var sm = StreakFx.message(pr.data.streak); if (sm) Toast[sm.kind](sm.text); if (isDm() && S.dms[S.target.to]) { S.streakPop = S.dms[S.target.to].sd !== StreakFx.dayStr(Date.now()); S.dms[S.target.to].st = pr.data.streak.count; S.dms[S.target.to].sd = StreakFx.dayStr(Date.now()); paintDmHead(); } }
       if (!hadImg && text) askAssistant(pr && pr.data && pr.data.id);
       if (S.mode === 'poll') pollOnce();
     } catch (e) { Toast.error(e.message || 'Gagal mengirim'); }
@@ -1162,8 +1162,10 @@
     n.textContent = S.target.name || 'User';
     if (!window.StreakFx) return;
     var c = StreakFx.alive(S.dms[S.target.to]);
-    var b = StreakFx.badge(c, true);
-    if (b) { n.appendChild(document.createTextNode(' ')); n.appendChild(b); if (StreakFx.atRisk(S.dms[S.target.to])) b.style.opacity = '.7'; }
+    var e = S.dms[S.target.to];
+    var b = StreakFx.badge(c, true, { off: !!e && e.sd !== StreakFx.dayStr(Date.now()), pop: !!S.streakPop });
+    S.streakPop = false;
+    if (b) { n.appendChild(document.createTextNode(' ')); n.appendChild(b); }
   }
   async function switchTarget(t) {
     if (!t.dm && !S.dmPanel && !isDm() && S.target.room === t.room) return;
@@ -1198,7 +1200,7 @@
     function row(uid, name, sub, unread) {
       var r = el('div', 'men-row'); r.appendChild(avatarEl(uid, name));
       var tx = el('div', 'men-tx'); var nm = el('div', 'men-n', name);
-      if (window.StreakFx && S.dms[uid]) { var sb = StreakFx.badge(StreakFx.alive(S.dms[uid])); if (sb) { nm.appendChild(document.createTextNode(' ')); nm.appendChild(sb); } }
+      if (window.StreakFx && S.dms[uid]) { var sb = StreakFx.badge(StreakFx.alive(S.dms[uid]), false, { off: S.dms[uid].sd !== StreakFx.dayStr(Date.now()) }); if (sb) { nm.appendChild(document.createTextNode(' ')); nm.appendChild(sb); } }
       tx.appendChild(nm); tx.appendChild(el('div', 'men-s', sub)); r.appendChild(tx);
       if (unread) r.appendChild(el('span', 'ctab-n', ''));
       r.addEventListener('click', function () { openDm(uid, name); });

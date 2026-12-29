@@ -55,7 +55,13 @@ async function getLeaderboard(req, res) {
     ? await level.premiumLeaderboard(getDb(), req.user.uid, req.query.limit)
     : await level.leaderboard(getDb(), req.user.uid, req.query.limit);
   res.set('Cache-Control', 'private, max-age=15');
+  if (req.user.role === 'owner') data.event = { joined: await level.isEventJoined(getDb(), req.user.uid) };
   return ok(res, data);
+}
+async function setEventJoin(req, res) {
+  if (req.user.role !== 'owner') return fail(res, 403, 'Khusus owner');
+  const joined = await level.setEventJoin(getDb(), req.user.uid, !!(req.body && req.body.join));
+  return ok(res, { joined });
 }
 
 // ─── Giveaway ───
@@ -168,4 +174,4 @@ async function setUserLevel(req, res) {
   } catch (e) { return wrapErr(res, e); }
 }
 
-module.exports = { getChampions, putChampion, getLevel, putCosmetics, getLeaderboard, createGiveaway, joinGiveaway, finishGiveaway, answerQuiz, getMine, tick, runDaily, getCommunity, putQuiz, quizNow, lookupLevel, setUserLevel };
+module.exports = { getChampions, putChampion, getLevel, putCosmetics, getLeaderboard, setEventJoin, createGiveaway, joinGiveaway, finishGiveaway, answerQuiz, getMine, tick, runDaily, getCommunity, putQuiz, quizNow, lookupLevel, setUserLevel };

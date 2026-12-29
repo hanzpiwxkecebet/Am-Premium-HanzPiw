@@ -166,7 +166,9 @@ async function award(db, uid, kind, opts = {}) {
   });
   if (!r.committed || gained <= 0) return { gained: 0 };
   forget(uid);
-  if (opts.role !== 'owner') {
+  // Owner hanya masuk peringkat mingguan kalau memilih ikut event (users/{uid}/joinEvent)
+  const inBoard = opts.role !== 'owner' || (await db.ref(`users/${uid}/joinEvent`).once('value').then((x) => x.val() === true).catch(() => false));
+  if (inBoard) {
     const wk = weekInfo(now).key;
     await db.ref(`weeklyXp/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
     if (isPremium(opts.role)) await db.ref(`weeklyXpP/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
@@ -229,6 +231,18 @@ async function setCosmetics(db, uid, role, input) {
 let lbCache = { t: 0, key: '', rows: [] };
 const LB_TTL = 30 * 1000;
 const LB_MAX = 5000;
+
+// Owner ikut / keluar event peringkat mingguan. Keluar = XP minggu ini dihapus dari papan.
+async function setEventJoin(db, uid, join) {
+  const wk = weekInfo().key;
+  if (join) await db.ref(`users/${uid}/joinEvent`).set(true);
+  else {
+    await db.ref('/').update({ [`users/${uid}/joinEvent`]: null, [`weeklyXp/${wk}/${uid}`]: null, [`weeklyXpP/${wk}/${uid}`]: null });
+  }
+  lbCache = { t: 0, key: '', rows: [] };
+  return !!join;
+}
+const isEventJoined = async (db, uid) => (await db.ref(`users/${uid}/joinEvent`).once('value')).val() === true;
 
 async function rankedWeek(db, key) {
   const raw = (await db.ref(`weeklyXp/${key}`).once('value')).val() || {};
@@ -332,5 +346,5 @@ const _resetCache = () => { lbCache = { t: 0, key: '', rows: [] }; stampCache.cl
 
 module.exports = {
   LEVEL_MAX, XP, DAY_CAP, FRAMES, THEMES, frameById, themeById, xpFor, levelOfXp, progress, dayKey, weekInfo, effectiveLevel, validCosmetics,
-  chatStamp, award, setLevel, champFrame, champions, championRank, forgetChampions, winTier, goldenHour, goldenInfo, rankedWeek, getStats, setCosmetics, leaderboard, premiumLeaderboard, payPremiumWeek, PREMIUM_PRIZE_DAYS, forget, _resetCache,
+  chatStamp, award, setLevel, champFrame, champions, championRank, forgetChampions, winTier, goldenHour, goldenInfo, rankedWeek, getStats, setCosmetics, setEventJoin, isEventJoined, leaderboard, premiumLeaderboard, payPremiumWeek, PREMIUM_PRIZE_DAYS, forget, _resetCache,
 };

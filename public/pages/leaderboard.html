@@ -39,6 +39,14 @@
     .lb-how { font-size: .76rem; color: var(--text-secondary); line-height: 1.6; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px dashed var(--border-glass); }
     .ta-tab.active { border-color: var(--neon-blue, #00d9ff); color: var(--neon-blue, #00d9ff); }
     .ta-sub { font-size: .68rem; color: var(--text-muted); margin-top: 2px; }
+    .sk-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 6px; font-size: .85rem; }
+    .sk-row .sk-nm { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sk-row .sk-nm small { display: block; font-weight: 500; font-size: .68rem; color: var(--text-muted); }
+    .sk-row .sk-rk { width: 26px; text-align: center; font-weight: 800; color: var(--text-secondary); }
+    .sk-row.me { border-color: var(--neon-blue, #00d9ff); }
+    .sk-perk { display: grid; grid-template-columns: 74px 1fr; gap: 4px 10px; align-items: center; }
+    .sk-perk .gift { font-size: .74rem; color: var(--text-secondary); }
+    .sk-perk .tn { font-size: .7rem; color: var(--text-muted); }
   </style>
 </head>
 <body>
@@ -51,6 +59,12 @@
         <div class="page-title gradient-text">Papan Peringkat <i class="ic ic-trophy"></i></div>
         <div class="page-subtitle">XP terbanyak minggu ini</div>
       </div>
+      <a href="/streak" class="btn btn-secondary" style="padding:6px 12px;font-size:.78rem">Papan Streak</a>
+    </div>
+    <div id="lb-event" hidden style="display:none;gap:6px;margin-bottom:10px;align-items:center">
+      <span style="font-size:.78rem;color:var(--text-secondary);flex:1">Ikut event peringkat mingguan</span>
+      <button type="button" class="btn btn-secondary ta-tab" data-ev="1" style="padding:6px 12px;font-size:.78rem">Ikut</button>
+      <button type="button" class="btn btn-secondary ta-tab" data-ev="0" style="padding:6px 12px;font-size:.78rem">Tidak</button>
     </div>
 
     <div id="lb-tabs" style="display:flex;gap:6px;margin-bottom:10px">
@@ -90,7 +104,7 @@
   <script src="/assets/js/notifications.js"></script>
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
-  <script src="/assets/js/nav.js"></script>
+    <script src="/assets/js/nav.js"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script>
     const esc = (s) => Utils.escapeHtml(String(s == null ? '' : s));
@@ -166,6 +180,7 @@
       try {
         const r = await AMApp.apiCall('GET', '/api/auth/leaderboard?limit=30' + (BOARD === 'premium' ? '&board=premium' : ''));
         DATA = r.data; DATA.lastWeek = DATA.lastWeek || [];
+        if (DATA.event) paintEvent(DATA.event.joined);
         paint();
         if (!HOF) AMApp.apiCall('GET', '/api/auth/champions').then((c) => { HOF = (c.data && c.data.hall) || []; HOF.jackpot = c.data && c.data.jackpot; paint(); }).catch(() => {});
         await loadAvatars(DATA.top.concat(DATA.lastWeek));
@@ -222,6 +237,21 @@
       TA_PERIOD = b.dataset.p;
       document.querySelectorAll('.ta-tab').forEach((x) => x.classList.toggle('active', x === b));
       loadTopAdmins();
+    });
+
+    function paintEvent(j) {
+      const box = document.getElementById('lb-event'); if (!box) return;
+      box.hidden = false; box.style.display = 'flex';
+      box.querySelectorAll('[data-ev]').forEach((x) => x.classList.toggle('active', (x.dataset.ev === '1') === !!j));
+    }
+    document.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-ev]'); if (!b) return;
+      try {
+        const r = await AMApp.apiCall('POST', '/api/auth/event-join', { join: b.dataset.ev === '1' });
+        paintEvent(r.data.joined);
+        Toast.success(r.data.joined ? 'Kamu ikut event. XP minggu ini mulai dihitung' : 'Kamu keluar dari event');
+        load();
+      } catch (e) { Toast.error(e.message || 'Gagal menyimpan'); }
     });
     document.addEventListener('DOMContentLoaded', async () => {
       try { initParticles(); } catch (e) { /* abaikan */ }

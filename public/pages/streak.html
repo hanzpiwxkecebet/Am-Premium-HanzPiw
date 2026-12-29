@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="/assets/js/background.js?v=6"></script>
+  <script src="/assets/js/dash-style.js?v=6"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js">
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js">
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <title>Papan Streak - AM Premium Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=21">
+  <style>
+    .lb-me { padding: 14px 16px; border-radius: var(--radius-lg); border: 1px solid var(--border-neon-blue); background: var(--bg-glass); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .lb-me b { font-size: 1.25rem; }
+    .lb-me small { color: var(--text-secondary); display: block; font-size: .75rem; margin-top: 2px; }
+    .lb-timer { font-size: .78rem; color: var(--text-secondary); text-align: right; }
+    .lb-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 8px; }
+    .lb-row.me { border-color: var(--neon-blue, #00d9ff); }
+    .lb-rank { width: 30px; flex: none; text-align: center; font-weight: 800; color: var(--text-secondary); }
+    .lb-row.r1 .lb-rank { color: #fbbf24; font-size: 1.15rem; } .lb-row.r2 .lb-rank { color: #cbd5e1; font-size: 1.1rem; } .lb-row.r3 .lb-rank { color: #d97706; font-size: 1.05rem; }
+    .lb-ava { width: 42px; height: 42px; flex: none; border-radius: 50%; background: var(--gradient-primary); display: flex; align-items: center; justify-content: center; font-weight: 800; overflow: hidden; }
+    .lb-ava img { width: 100%; height: 100%; object-fit: cover; }
+    .lb-info { flex: 1; min-width: 0; }
+    .lb-name { font-weight: 700; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+    .lb-user { font-size: .72rem; color: var(--text-muted); }
+    .lb-xp { text-align: right; font-weight: 800; font-size: .95rem; flex: none; }
+    .lb-xp small { display: block; font-weight: 600; font-size: .65rem; color: var(--text-muted); }
+    .lb-h { font-size: .82rem; font-weight: 800; margin: 18px 0 8px; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .lb-how { font-size: .76rem; color: var(--text-secondary); line-height: 1.6; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px dashed var(--border-glass); }
+    .ta-tab.active { border-color: var(--neon-blue, #00d9ff); color: var(--neon-blue, #00d9ff); }
+    .ta-sub { font-size: .68rem; color: var(--text-muted); margin-top: 2px; }
+    .sk-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); border: 1px solid var(--border-glass); background: var(--bg-glass); margin-bottom: 6px; font-size: .85rem; }
+    .sk-row .sk-nm { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sk-row .sk-nm small { display: block; font-weight: 500; font-size: .68rem; color: var(--text-muted); }
+    .sk-row .sk-rk { width: 26px; text-align: center; font-weight: 800; color: var(--text-secondary); }
+    .sk-row.me { border-color: var(--neon-blue, #00d9ff); }
+    .sk-perk { display: grid; grid-template-columns: 74px 1fr; gap: 4px 10px; align-items: center; }
+    .sk-perk .gift { font-size: .74rem; color: var(--text-secondary); }
+    .sk-perk .tn { font-size: .7rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <canvas id="particles-canvas"></canvas>
+  <div id="toast-container"></div>
+
+  <div class="page-content">
+    <div class="page-header">
+      <div>
+        <div class="page-title gradient-text">Papan Streak</div>
+        <div class="page-subtitle">Pasangan DM dengan api terpanjang</div>
+      </div>
+      <a href="/leaderboard" class="btn btn-secondary" style="padding:6px 12px;font-size:.78rem">Papan XP</a>
+    </div>
+    <div class="lb-h" style="margin-top:6px"><span id="sk-ico"></span> Streakmu <span id="sk-quota" class="ta-sub" style="margin-left:auto"></span></div>
+    <div id="sk-mine"></div>
+    <div class="lb-h">Papan Streak</div>
+    <div id="sk-board"></div>
+    <div class="lb-h">Keuntungan Streak</div>
+    <div id="sk-perks"></div>
+  </div>
+
+  <nav id="bottom-nav"></nav>
+
+  <script src="/assets/js/boot.js"></script>
+  <script src="/assets/js/theme.js"></script>
+  <script>Theme.init();</script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="/assets/js/particles.js"></script>
+  <script src="/assets/js/firebase-init.js"></script>
+  <script src="/assets/js/notifications.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/streak.js?v=2"></script>
+  <script src="/assets/js/nav.js"></script>
+  <script src="/assets/js/topbar.js?v=7"></script>
+  <script>
+    const esc = (s) => Utils.escapeHtml(String(s == null ? '' : s));
+    // ─── Streak ───
+    function giftText(r) { const p = []; if (r.xp) p.push('+' + r.xp + ' XP'); if (r.limit) p.push('+' + r.limit + ' limit permanen'); if (r.days) p.push('+' + r.days + ' hari Premium'); return p.join(', '); }
+    function flame(n, off) { const b = window.StreakFx && StreakFx.badge(n, false, { off }); return b ? b.outerHTML : ''; }
+    async function loadStreak() {
+      let d;
+      try { const r = await AMApp.apiCall('GET', '/api/chat/streak'); d = r.data; } catch (e) { return; }
+      if (!d) return;
+      try { const ic = document.getElementById('sk-ico'); ic.innerHTML = ''; const b = StreakFx.badge(3, false); b.querySelector('b').remove(); ic.appendChild(b); } catch (e) { /* abaikan */ }
+      document.getElementById('sk-quota').textContent = 'Jatah pulihkan bulan ini: ' + d.quota.left + '/' + d.quota.max;
+      const mine = document.getElementById('sk-mine');
+      mine.innerHTML = d.mine.length ? d.mine.map((m) => `<div class="sk-row">
+        <div class="sk-nm">${esc(m.name)}<small>${m.canRecover ? 'Putus \u00B7 bisa dipulihkan (' + m.lost + ' hari)' : m.todayDone ? 'Sudah menyala hari ini' : 'Chat hari ini untuk menyalakan'}</small></div>
+        ${m.n ? flame(m.n, !m.todayDone) : ''}
+        ${m.canRecover ? `<button type="button" class="btn btn-secondary" data-rec="${esc(m.uid)}" style="padding:6px 12px;font-size:.76rem">Pulihkan</button>` : ''}
+      </div>`).join('') : '<div class="empty-state" style="padding:14px">Belum ada streak. Saling kirim DM tiap hari untuk menyalakan api.</div>';
+      const bd = document.getElementById('sk-board');
+      bd.innerHTML = d.board.length ? d.board.map((r, i) => `<div class="sk-row${r.users.some((u) => u.uid === d.me) ? ' me' : ''}">
+        <div class="sk-rk">${i + 1}</div>
+        <div class="sk-nm">${esc(r.users.map((u) => u.name).join(' & '))}<small>Terbaik ${r.best} hari</small></div>
+        ${flame(r.n, !r.todayDone)}</div>`).join('') : '<div class="empty-state" style="padding:14px">Belum ada streak aktif.</div>';
+      document.getElementById('sk-perks').innerHTML = d.rewards.map((r) => `<div class="sk-row sk-perk">
+        <div>${flame(r.tier, false)}</div><div><b>${esc(r.name)}</b> <span class="tn">${r.tier} hari</span><div class="gift">${esc(giftText(r))}</div></div></div>`).join('');
+    }
+    document.addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-rec]'); if (!b) return;
+      b.disabled = true;
+      try {
+        const r = await AMApp.apiCall('POST', '/api/chat/streak/recover', { to: b.dataset.rec });
+        Toast.success('Streak ' + r.data.count + ' hari dipulihkan. Sisa jatah ' + r.data.quota.left + '/' + r.data.quota.max);
+      } catch (e) { Toast.error(e.message || 'Gagal memulihkan'); }
+      loadStreak();
+    });
+    document.addEventListener('DOMContentLoaded', async () => {
+      try { initParticles(); } catch (e) { /* abaikan */ }
+      Nav.init('home');
+      let user = null;
+      try { user = await Auth.init({ waitProfile: false }); } catch (err) { Toast.error(err.message || 'Gagal terhubung'); return; }
+      if (!user) { window.location.href = '/login'; return; }
+      loadStreak();
+      setInterval(() => { if (!document.hidden) loadStreak(); }, 120000);
+    });
+  </script>
+  <script src="/assets/js/backsound.js?v=10"></script>
+</body>
+</html>

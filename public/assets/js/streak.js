@@ -23,7 +23,13 @@
     '@keyframes skFlick{0%,100%{transform:scale(1) rotate(-2deg)}30%{transform:scale(1.12,1.2) rotate(2deg)}60%{transform:scale(.96,1.06) rotate(-1deg)}}' +
     '@keyframes skRainbow{to{filter:hue-rotate(360deg) saturate(2) drop-shadow(0 0 10px #fff)}}' +
     '@keyframes skSpark{0%,100%{opacity:1}50%{opacity:.78}}' +
-    '@media (prefers-reduced-motion:reduce){.sk i{animation:none!important}}' +
+    '.sk b{animation:skGlow 1.8s ease-in-out infinite}' +
+    '.sk-off{--skc:#8b8f98}.sk-off i{animation:none!important;filter:grayscale(1) brightness(.85) contrast(.9);opacity:.75}' +
+    '.sk-off b{animation:none;color:#9aa0aa;text-shadow:none}' +
+    '.sk-pop i{animation:skIgnite .9s cubic-bezier(.2,1.4,.4,1) 1,skFlick 1.1s ease-in-out .9s infinite!important}' +
+    '@keyframes skGlow{0%,100%{text-shadow:0 0 4px var(--skc,#ff7a00)}50%{text-shadow:0 0 10px var(--skc,#ff7a00),0 0 2px var(--skc,#ff7a00)}}' +
+    '@keyframes skIgnite{0%{transform:scale(.3);filter:grayscale(1) brightness(.8);opacity:.4}45%{transform:scale(1.6,1.8) rotate(-6deg);filter:none;opacity:1}70%{transform:scale(.92,1.05)}100%{transform:scale(1)}}' +
+    '@media (prefers-reduced-motion:reduce){.sk i,.sk b{animation:none!important}}' +
     'html.datasaver .sk i{animation:none!important}';
 
   function inject() {
@@ -45,14 +51,17 @@
     var n = alive(entry, now);
     return n >= 3 && entry.sd !== dayStr(now || Date.now());
   }
-  function badge(count, large) {
+  // opts.off: api abu-abu (belum menyala); opts.pop: animasi menyala
+  function badge(count, large, opts) {
     inject();
     count = Number(count) || 0;
+    if (count < 1) return null;
+    opts = opts || {};
     var t = tierOf(count);
-    if (!t) return null;
+    var off = !t || !!opts.off;
     var w = document.createElement('span');
-    w.className = 'sk sk-' + t + (large ? ' sk-lg' : '');
-    w.title = NAMES[t] + ' \u00B7 ' + count + ' hari';
+    w.className = 'sk sk-' + (t || 0) + (off ? ' sk-off' : '') + (large ? ' sk-lg' : '') + (opts.pop && !off ? ' sk-pop' : '');
+    w.title = off ? (t ? 'Streak ' + count + ' hari \u00B7 belum menyala hari ini' : 'Streak ' + count + ' hari \u00B7 api menyala di 3 hari') : NAMES[t] + ' \u00B7 ' + count + ' hari';
     var i = document.createElement('i'); i.textContent = FIRE;
     var b = document.createElement('b'); b.textContent = String(count);
     w.appendChild(i); w.appendChild(b);
