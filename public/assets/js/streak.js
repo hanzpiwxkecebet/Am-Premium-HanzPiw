@@ -20,7 +20,14 @@
     '.sk-500{--skc:#7ff6ff}.sk-500 i{filter:hue-rotate(165deg) brightness(1.5) saturate(1.3) drop-shadow(0 0 9px #7ff6ff) drop-shadow(0 0 3px #fff);animation:skFlick .65s ease-in-out infinite,skSpark 1.6s linear infinite}' +
     '.sk-1000{--skc:#fff}.sk-1000 i{animation:skFlick .6s ease-in-out infinite,skRainbow 2.4s linear infinite;filter:saturate(2) drop-shadow(0 0 10px #fff)}.sk-1000 b{background:linear-gradient(90deg,#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#d946ef);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}' +
     '.sk-lg{font-size:1.25rem}.sk-lg b{font-size:.7em}' +
-    '@keyframes skFlick{0%,100%{transform:scale(1) rotate(-2deg)}30%{transform:scale(1.12,1.2) rotate(2deg)}60%{transform:scale(.96,1.06) rotate(-1deg)}}' +
+    '@keyframes skFlick{0%{transform:scale(1,1) skewX(0) translateY(0)}9%{transform:scale(.94,1.1) skewX(-4deg) translateY(-.02em)}19%{transform:scale(1.05,.96) skewX(2deg)}31%{transform:scale(.97,1.14) skewX(-2deg) translateY(-.03em)}38%{transform:scale(1.03,1.0) skewX(4deg)}52%{transform:scale(.93,1.12) skewX(-3deg) translateY(-.02em)}61%{transform:scale(1.06,.97) skewX(1deg)}74%{transform:scale(.96,1.1) skewX(-4deg)}86%{transform:scale(1.02,1.03) skewX(3deg) translateY(-.01em)}100%{transform:scale(1,1) skewX(0)}}' +
+    '@keyframes skBurn{0%{opacity:.28;transform:scale(1)}13%{opacity:.5;transform:scale(1.12,1.2)}24%{opacity:.3;transform:scale(.95)}37%{opacity:.58;transform:scale(1.15,1.25)}51%{opacity:.34;transform:scale(1)}66%{opacity:.52;transform:scale(1.1,1.18)}80%{opacity:.26;transform:scale(.94)}100%{opacity:.28;transform:scale(1)}}' +
+    '@keyframes skEmber{0%{transform:translate(0,0) scale(1);opacity:0}12%{opacity:.95}60%{opacity:.7}100%{transform:translate(var(--ex,.18em),-1.25em) scale(.3);opacity:0}}' +
+    '.sk{position:relative}.sk i{position:relative;z-index:1}' +
+    '.sk:not(.sk-off)::before{content:"";position:absolute;left:-.12em;bottom:-.05em;width:1.25em;height:1.5em;border-radius:50%;background:radial-gradient(ellipse at 50% 78%,var(--skc,#ff7a00) 0%,transparent 66%);filter:blur(3px);transform-origin:50% 100%;animation:skBurn 1.7s ease-in-out infinite;pointer-events:none;z-index:0}' +
+    '.sk:not(.sk-off) i::after,.sk:not(.sk-off) i::before{content:"";position:absolute;left:.42em;bottom:.55em;width:.13em;height:.13em;border-radius:50%;background:var(--skc,#ff7a00);box-shadow:0 0 .3em var(--skc,#ff7a00);opacity:0;pointer-events:none;animation:skEmber 1.9s ease-out infinite}' +
+    '.sk:not(.sk-off) i::before{left:.3em;--ex:-.2em;animation-duration:2.4s;animation-delay:.8s}' +
+    '.sk-lg:not(.sk-off) i::after,.sk-lg:not(.sk-off) i::before{width:.11em;height:.11em}' +
     '@keyframes skRainbow{to{filter:hue-rotate(360deg) saturate(2) drop-shadow(0 0 10px #fff)}}' +
     '@keyframes skSpark{0%,100%{opacity:1}50%{opacity:.78}}' +
     '.sk b{animation:skGlow 1.8s ease-in-out infinite}' +
@@ -29,8 +36,8 @@
     '.sk-pop i{animation:skIgnite .9s cubic-bezier(.2,1.4,.4,1) 1,skFlick 1.1s ease-in-out .9s infinite!important}' +
     '@keyframes skGlow{0%,100%{text-shadow:0 0 4px var(--skc,#ff7a00)}50%{text-shadow:0 0 10px var(--skc,#ff7a00),0 0 2px var(--skc,#ff7a00)}}' +
     '@keyframes skIgnite{0%{transform:scale(.3);filter:grayscale(1) brightness(.8);opacity:.4}45%{transform:scale(1.6,1.8) rotate(-6deg);filter:none;opacity:1}70%{transform:scale(.92,1.05)}100%{transform:scale(1)}}' +
-    '@media (prefers-reduced-motion:reduce){.sk i,.sk b{animation:none!important}}' +
-    'html.datasaver .sk i{animation:none!important}';
+    '@media (prefers-reduced-motion:reduce){.sk i,.sk b,.sk::before,.sk i::before,.sk i::after{animation:none!important}.sk::before,.sk i::before,.sk i::after{display:none}}' +
+    'html.datasaver .sk i{animation:none!important}html.datasaver .sk::before,html.datasaver .sk i::before,html.datasaver .sk i::after,html.lite .sk::before{display:none!important}html.lite .sk i::before{display:none}';
 
   function inject() {
     if (typeof document === 'undefined' || document.getElementById('sk-css')) return;
