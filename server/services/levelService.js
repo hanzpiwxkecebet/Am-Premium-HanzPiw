@@ -170,7 +170,9 @@ async function award(db, uid, kind, opts = {}) {
   const inBoard = opts.role !== 'owner' || (await db.ref(`users/${uid}/joinEvent`).once('value').then((x) => x.val() === true).catch(() => false));
   if (inBoard) {
     const wk = weekInfo(now).key;
-    await db.ref(`weeklyXp/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
+    // Owner: angka di papan = total XP di profil
+    if (opts.role === 'owner') await db.ref(`weeklyXp/${wk}/${uid}`).set(after).catch(() => {});
+    else await db.ref(`weeklyXp/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
     if (isPremium(opts.role)) await db.ref(`weeklyXpP/${wk}/${uid}`).transaction((n) => (Number(n) || 0) + gained).catch(() => {});
     const wxp = await db.ref(`weeklyXp/${wk}/${uid}`).once('value').then((x) => Number(x.val()) || 0).catch(() => 0);
     notifyOvertaken(db, uid, wk, wxp, gained).catch(() => {});
@@ -235,7 +237,11 @@ const LB_MAX = 5000;
 // Owner ikut / keluar event peringkat mingguan. Keluar = XP minggu ini dihapus dari papan.
 async function setEventJoin(db, uid, join) {
   const wk = weekInfo().key;
-  if (join) await db.ref(`users/${uid}/joinEvent`).set(true);
+  if (join) {
+    await db.ref(`users/${uid}/joinEvent`).set(true);
+    const xp = Number(((await db.ref(`userXp/${uid}`).once('value')).val() || {}).xp) || 0;
+    if (xp > 0) await db.ref(`weeklyXp/${wk}/${uid}`).set(xp);   // samakan dengan XP di profil
+  }
   else {
     await db.ref('/').update({ [`users/${uid}/joinEvent`]: null, [`weeklyXp/${wk}/${uid}`]: null, [`weeklyXpP/${wk}/${uid}`]: null });
   }

@@ -69,7 +69,7 @@ test('owner ikut event: default tidak masuk papan XP, ikut = masuk, keluar = dih
   assert.equal((db.root.weeklyXp || {})[wk], undefined);                 // belum ikut
   assert.equal(await lv.setEventJoin(db, 'O', true), true);
   await lv.award(db, 'O', 'bonus', { role: 'owner', amount: 40 });
-  assert.ok(db.root.weeklyXp[wk].O > 0);                                  // ikut: dihitung
+  assert.equal(db.root.weeklyXp[wk].O, db.root.userXp.O.xp);              // ikut: sama dengan XP profil
   assert.equal(await lv.isEventJoined(db, 'O'), true);
   await lv.setEventJoin(db, 'O', false);
   assert.equal((((db.root.weeklyXp || {})[wk]) || {}).O, undefined);                // keluar: hilang
