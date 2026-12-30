@@ -3,6 +3,7 @@ const { getDb } = require('../config/firebase');
 const { logAction } = require('../services/auditService');
 const S = require('../services/songService');
 const { readPlaylist, MAX_SONGS } = require('../services/playlistService');
+const r2 = require('../services/r2Service');
 
 // ─── Upload (owner) ──────────────────────────────────────────────────────────
 // Alur dari browser: start -> chunk (berulang) -> finish. Lagu baru benar-benar dipakai
@@ -77,6 +78,37 @@ async function finishUpload(req, res) {
   });
   await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'upload_song', summary: `Upload lagu "${meta.name}" (${Math.round(meta.size / 1024)} KB)` });
   return res.json({ success: true, data: { id, url: S.songPath(id), title: S.titleFromFilename(meta.name), type: kind.type } });
+}
+
+// ─── Upload langsung ke Cloudflare R2 (tidak lewat Vercel) ─────────────────────
+async function r2Start(req, res) {
+  if (!r2.configured()) return res.status(501).json({ success: false, code: 'r2_off', message: 'R2 belum diatur' });
+  const size = Number(req.body && req.body.size);
+  const name = String((req.body && req.body.name) || '').substring(0, 120);
+  const t = r2.typeOfName(name);
+  if (!t) return res.status(400).json({ success: false, message: 'Format harus MP3, M4A, AAC, OGG, WAV, FLAC, atau WebM' });
+  if (!Number.isInteger(size) || size < 1024) return res.status(400).json({ success: false, message: 'File audio tidak valid' });
+  if (size > S.MAX_SONG_BYTES) return res.status(400).json({ success: false, message: `File terlalu besar (maks ${Math.round(S.MAX_SONG_BYTES / 1024 / 1024)}MB per lagu)` });
+  const key = r2.newKey(t.ext);
+  return res.json({ success: true, data: { key, uploadUrl: r2.uploadUrl(key, t.type), contentType: t.type } });
+}
+
+async function r2Finish(req, res) {
+  if (!r2.configured()) return res.status(501).json({ success: false, code: 'r2_off', message: 'R2 belum diatur' });
+  const key = String((req.body && req.body.key) || '');
+  const name = String((req.body && req.body.name) || '').substring(0, 120);
+  if (!r2.KEY_RE.test(key)) return res.status(400).json({ success: false, message: 'Kunci file tidak valid' });
+  let h;
+  try { h = await r2.head(key); } catch (e) { return res.status(502).json({ success: false, message: 'Tidak bisa menghubungi R2' }); }
+  if (!h || h.size < 1024) return res.status(400).json({ success: false, message: 'File belum sampai di R2, ulangi upload' });
+  if (h.size > S.MAX_SONG_BYTES) { await r2.remove(key); return res.status(400).json({ success: false, message: 'File terlalu besar' }); }
+  const first = await r2.firstBytes(key).catch(() => null);
+  if (!first || !S.sniffAudioType(first)) {
+    await r2.remove(key);
+    return res.status(400).json({ success: false, message: 'Isi file bukan audio yang didukung (MP3, M4A/AAC, OGG, WAV, FLAC, WebM)' });
+  }
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'upload_song', summary: `Upload lagu ke R2 "${name}" (${Math.round(h.size / 1024)} KB)` });
+  return res.json({ success: true, data: { url: r2.publicUrl(key), title: S.titleFromFilename(name || key), size: h.size } });
 }
 
 async function removeSong(db, id) {
@@ -155,6 +187,8 @@ async function purgeTrash(req, res) {
   const up = { [`audioTrash/${key}`]: null };
   const id = S.songIdFromUrl(t.url);
   if (id) { up[`songMeta/${id}`] = null; up[`songData/${id}`] = null; }
+  const rk = r2.keyFromUrl(t.url);
+  if (rk) await r2.remove(rk);
   await db.ref('/').update(up);
   await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'purge_song', summary: `Hapus permanen lagu "${t.title}"` });
   return res.json({ success: true, message: 'Dihapus permanen' });
@@ -202,4 +236,4 @@ async function streamSong(req, res) {
   return res.send(body);
 }
 
-module.exports = { startUpload, uploadChunk, finishUpload, orphanCleanupUpdates, streamSong, trashUpdates, listTrash, restoreTrash, purgeTrash };
+module.exports = { r2Start, r2Finish, startUpload, uploadChunk, finishUpload, orphanCleanupUpdates, streamSong, trashUpdates, listTrash, restoreTrash, purgeTrash };

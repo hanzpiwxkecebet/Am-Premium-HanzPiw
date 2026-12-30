@@ -1819,7 +1819,26 @@
         r.readAsDataURL(blob);
       });
     }
+    // Unggah langsung ke R2 (tidak lewat Vercel). Mengembalikan null kalau R2 belum diatur di server.
+    async function uploadToR2(file, onProgress) {
+      let st;
+      try { st = (await AMApp.apiCall('POST', '/api/admin/songs/r2/start', { name: file.name, size: file.size })).data; }
+      catch (e) { if (e && (e.status === 501 || e.code === 'r2_off')) return null; throw e; }
+      await new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open('PUT', st.uploadUrl);
+        x.setRequestHeader('Content-Type', st.contentType);
+        x.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
+        x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('R2 menolak upload (' + x.status + '). Cek CORS bucket')));
+        x.onerror = () => reject(new Error('Upload ke R2 gagal. Cek CORS bucket dan koneksi'));
+        x.send(file);
+      });
+      const fin = await AMApp.apiCall('POST', '/api/admin/songs/r2/finish', { key: st.key, name: file.name }, {}, 60000);
+      return fin.data;
+    }
     async function uploadSongFile(file, onProgress) {
+      const viaR2 = await uploadToR2(file, onProgress);
+      if (viaR2) return viaR2;
       const start = await AMApp.apiCall('POST', '/api/admin/songs/start', { name: file.name, size: file.size });
       const { id, chunkSize, chunks } = start.data;
       for (let i = 0; i < chunks; i++) {
