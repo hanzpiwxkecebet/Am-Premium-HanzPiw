@@ -1,7 +1,8 @@
 // Runtime bersama semua game: sesi ke server, HUD, jeda/ulang/keluar, layar selesai, suara, orientasi, layar penuh.
 (function () {
   const registry = {};
-  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' } };
+  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p' } };
+  const KEEP = { watersort: 1, caring: 1 };   // game yang simpanannya (level/hewan) tidak dihapus saat selesai
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* abaikan */ } } };
@@ -74,15 +75,15 @@
     };
     async function mount(useSaved) {
       if (inst) { inst.destroy(); inst = null; }
-      if (!useSaved) saved = (id === 'watersort' && wsLevel) ? { level: wsLevel } : null;
+      if (!useSaved) saved = (id === 'watersort' && wsLevel) ? { level: wsLevel } : (id === 'caring' ? saved : null);
       over = false; paused = false; $('#gk-oov').hidden = true; $('#gk-pov').hidden = true;
       await newSession();
       inst = registry[id].create(ctx);
     }
     async function finish(res) {
       if (over) return; over = true;
-      ls.set(saveKey, '');
-      if (id !== 'watersort') api('DELETE', '/api/games/save?g=' + id).catch(() => {});
+      if (!KEEP[id]) ls.set(saveKey, '');
+      if (!KEEP[id]) api('DELETE', '/api/games/save?g=' + id).catch(() => {});
       const ov = $('#gk-oov'); ov.hidden = false;
       ov.innerHTML = '<div class="gk-card"><h2>' + (res.won ? 'Menang!' : 'Selesai') + '</h2><div class="gk-sc">' + Number(res.score).toLocaleString('id-ID') + '</div><div class="gk-sub" id="gk-res">Menyimpan skor...</div></div>';
       sfx(res.won ? 'win' : 'over');
@@ -109,7 +110,7 @@
     $('#gk-exit').onclick = () => { if (over) leave(); else setPause(true); };
     $('#gk-pause').onclick = () => setPause(!paused);
     $('#gk-resume').onclick = () => setPause(false);
-    $('#gk-restart').onclick = () => { if (id !== 'watersort') { ls.set(saveKey, ''); api('DELETE', '/api/games/save?g=' + id).catch(() => {}); } mount(false); };
+    $('#gk-restart').onclick = () => { if (!KEEP[id]) { ls.set(saveKey, ''); api('DELETE', '/api/games/save?g=' + id).catch(() => {}); } mount(false); };
     $('#gk-leave').onclick = leave;
     $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); sfx('tap'); };
     $('#gk-fs').onclick = async () => {

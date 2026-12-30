@@ -131,3 +131,37 @@ test('simpan progres dibatasi', async () => {
   await assert.rejects(gs.saveProgress(db, 'u1', 'blockblast', 'x'.repeat(7000)), /besar/);
   await assert.rejects(gs.saveProgress(db, 'u1', 'nope', {}), /tidak valid/);
 });
+
+const BP = require('../public/assets/js/games/g-bubblepop.js');
+const CA = require('../public/assets/js/games/g-caring.js');
+test('Bubble Pop: kelompok 3 pecah, bola menggantung jatuh', () => {
+  const g = BP.empty();
+  g[0][0] = 1; g[0][1] = 2; g[1][0] = 2; g[2][0] = 2; g[5][5] = 3;   // g[5][5] menggantung
+  g[0][2] = 2;
+  const r = BP.resolve(g, 1, 0);
+  assert.equal(r.popped, 4);
+  assert.equal(r.dropped >= 1, true);
+  assert.equal(g[5][5], 0);
+  assert.equal(BP.gain(3, 1), 50);
+  const h = BP.empty(); h[0][0] = 1; h[0][1] = 1; h[1][0] = 2;
+  assert.equal(BP.resolve(h, 0, 1).popped, 0);
+  const l = BP.empty(); l[BP.LOSE_ROW][2] = 1; assert.equal(BP.lost(l), true);
+  const s = BP.snap(BP.empty(), 10, 10, 10); assert.equal(s.r, 0);
+});
+test('Bubble Pop: tambah baris menggeser grid', () => {
+  const g = BP.empty(); g[0][0] = 4;
+  BP.addRows(g, 2, () => 0.1); assert.equal(g[2][0], 4); assert.equal(g.length, BP.ROWS);
+});
+test('Caring Animals: aturan', () => {
+  assert.equal(CA.resolve('eat', 'eat'), 'ok'); assert.equal(CA.resolve('eat', 'play'), 'miss');
+  assert.ok(CA.timeLimit(0) > CA.timeLimit(200)); assert.ok(CA.timeLimit(9999) >= 1400);
+  assert.equal(CA.stageOf(0), 'Anak'); assert.equal(CA.stageOf(1500), 'Dewasa');
+  assert.ok(CA.NEEDS.includes(CA.nextNeed(() => 0.5, null)));
+});
+test('game tahap 2 terdaftar & dihargai', async () => {
+  const db = await setup();
+  const o = await gs.overview(db, 'u1', 'user', T0);
+  assert.ok(o.games.find((g) => g.id === 'bubblepop') && o.games.find((g) => g.id === 'caring'));
+  const r = await playOnce(db, 'caring', 60, 40); assert.ok(r.xp > 0);
+  const r2 = await playOnce(db, 'bubblepop', 600, 60, {}, T0 + 90000); assert.ok(r2.xp > 0);
+});

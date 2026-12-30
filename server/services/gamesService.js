@@ -20,6 +20,8 @@ const GAMES = {
   'snake':     { name: 'Snake',      orient: 'l', xp: 10, coins: 15, target: 25,   rate: 6,   slack: 3,    winScore: 20 },
   'watersort': { name: 'Water Sort', orient: 'p', xp: 12, coins: 20, target: 200,  rate: 100, slack: 100,  winScore: 0 },
   'blockblast':{ name: 'Block Blast',orient: 'p', xp: 12, coins: 20, target: 2000, rate: 300, slack: 300,  winScore: 1500 },
+  'bubblepop': { name: 'Bubble Pop', orient: 'p', xp: 12, coins: 20, target: 1500, rate: 400, slack: 300,  winScore: 800 },
+  'caring':    { name: 'Caring Animals', orient: 'p', xp: 10, coins: 15, target: 150, rate: 25, slack: 20, winScore: 120 },
 };
 const MIN_SECONDS = 10;          // di bawah ini tidak ada hadiah
 const DAY_XP_CAP = 150;          // XP dari game per hari
@@ -52,6 +54,8 @@ const ACH = [
   { id: 'all4',    name: 'Serba Bisa',      desc: 'Mainkan semua game',            coins: 100, ok: (s) => Object.keys(GAMES).every((g) => s.byGame[g] && s.byGame[g].p > 0) },
   { id: 'rich',    name: 'Kaya Coins',      desc: 'Kumpulkan 500 Coins',           coins: 0,   ok: (s) => s.coins >= 500 },
   { id: 'snake20', name: 'Ular Panjang',    desc: 'Snake skor 20',                 coins: 60,  ok: (s) => (s.byGame.snake || {}).best >= 20 },
+  { id: 'bubble1000', name: 'Pemecah Gelembung', desc: 'Bubble Pop skor 1.000', coins: 80, ok: (s) => (s.byGame.bubblepop || {}).best >= 1000 },
+  { id: 'care100', name: 'Pawang Hebat', desc: 'Caring Animals skor 100', coins: 80, ok: (s) => (s.byGame.caring || {}).best >= 100 },
   { id: 'bb2000',  name: 'Ahli Blast',      desc: 'Block Blast skor 2.000',        coins: 80,  ok: (s) => (s.byGame.blockblast || {}).best >= 2000 },
 ];
 
