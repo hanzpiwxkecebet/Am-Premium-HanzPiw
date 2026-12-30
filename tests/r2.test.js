@@ -53,3 +53,14 @@ test('cek link: tolak http, IP, localhost; link kosong aman', async () => {
     const r = await peekAudio(u); assert.equal(r.ok, false, u);
   }
 });
+
+test('endpoint S3 umum (Backblaze/Supabase): host, awalan, region dipakai', () => {
+  Object.assign(process.env, { S3_ENDPOINT: 'https://abc.storage.supabase.co/storage/v1/s3', S3_REGION: 'ap-southeast-1', S3_ACCESS_KEY_ID: 'ak', S3_SECRET_ACCESS_KEY: 'sk', S3_BUCKET: 'lagu', S3_PUBLIC_URL: 'https://abc.supabase.co/storage/v1/object/public/lagu' });
+  assert.equal(r2.configured(), true);
+  const u = r2.uploadUrl('songs/0123456789abcdef.mp3', 'audio/mpeg');
+  assert.ok(u.startsWith('https://abc.storage.supabase.co/storage/v1/s3/lagu/songs/0123456789abcdef.mp3?'));
+  assert.match(u, /%2Fap-southeast-1%2Fs3%2Faws4_request/);
+  assert.equal(r2.keyFromUrl('https://abc.supabase.co/storage/v1/object/public/lagu/songs/0123456789abcdef.mp3'), 'songs/0123456789abcdef.mp3');
+  for (const k of ['S3_ENDPOINT', 'S3_REGION', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_BUCKET', 'S3_PUBLIC_URL']) delete process.env[k];
+  assert.equal(r2.configured(), false);
+});

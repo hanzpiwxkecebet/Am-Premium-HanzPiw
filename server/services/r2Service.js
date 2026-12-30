@@ -6,11 +6,19 @@ const crypto = require('crypto');
 const EXT_TYPE = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', webm: 'audio/webm' };
 const KEY_RE = /^songs\/[a-f0-9]{16}\.(mp3|m4a|aac|ogg|wav|flac|webm)$/;
 
-const env = () => ({
-  account: process.env.R2_ACCOUNT_ID, ak: process.env.R2_ACCESS_KEY_ID, sk: process.env.R2_SECRET_ACCESS_KEY,
-  bucket: process.env.R2_BUCKET, pub: String(process.env.R2_PUBLIC_URL || '').replace(/\/+$/, ''),
-});
-const configured = () => { const e = env(); return !!(e.account && e.ak && e.sk && e.bucket && /^https:\/\//.test(e.pub)); };
+// Penyimpanan yang kompatibel S3. Pilih salah satu:
+//   Cloudflare R2 : R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PUBLIC_URL
+//   Selain R2 (Backblaze B2, Supabase, dll): S3_ENDPOINT (https://host[/awalan]), S3_REGION, S3_ACCESS_KEY_ID,
+//   S3_SECRET_ACCESS_KEY, S3_BUCKET, S3_PUBLIC_URL (alamat dasar file publik, tanpa garis miring akhir)
+const env = () => {
+  const e = process.env;
+  const ep = e.S3_ENDPOINT ? (() => { try { const u = new URL(e.S3_ENDPOINT); return u.protocol === 'https:' ? { host: u.host, prefix: u.pathname.replace(/\/+$/, '') } : null; } catch (x) { return null; } })() : null;
+  if (e.S3_ENDPOINT) {
+    return { host: ep && ep.host, prefix: (ep && ep.prefix) || '', region: e.S3_REGION || 'auto', ak: e.S3_ACCESS_KEY_ID, sk: e.S3_SECRET_ACCESS_KEY, bucket: e.S3_BUCKET, pub: String(e.S3_PUBLIC_URL || '').replace(/\/+$/, '') };
+  }
+  return { host: e.R2_ACCOUNT_ID ? `${e.R2_ACCOUNT_ID}.r2.cloudflarestorage.com` : null, prefix: '', region: 'auto', ak: e.R2_ACCESS_KEY_ID, sk: e.R2_SECRET_ACCESS_KEY, bucket: e.R2_BUCKET, pub: String(e.R2_PUBLIC_URL || '').replace(/\/+$/, '') };
+};
+const configured = () => { const e = env(); return !!(e.host && e.ak && e.sk && e.bucket && /^https:\/\//.test(e.pub)); };
 
 const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
 const sha = (d) => crypto.createHash('sha256').update(d).digest('hex');
@@ -37,7 +45,7 @@ function presign({ method, host, path, region = 'auto', service = 's3', ak, sk, 
 
 function signed(method, key, extra = {}) {
   const e = env();
-  return presign({ method, host: `${e.account}.r2.cloudflarestorage.com`, path: `/${e.bucket}/${key}`, ak: e.ak, sk: e.sk, ...extra });
+  return presign({ method, host: e.host, path: `${e.prefix}/${e.bucket}/${key}`, region: e.region, ak: e.ak, sk: e.sk, ...extra });
 }
 
 const typeOfName = (name) => { const m = /\.([a-z0-9]+)$/i.exec(String(name || '')); const ext = m ? m[1].toLowerCase() : ''; return EXT_TYPE[ext] ? { ext, type: EXT_TYPE[ext] } : null; };
