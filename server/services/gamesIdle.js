@@ -1,127 +1,153 @@
-// Game idle (Mining Tycoon, Idle Factory): server yang menghitung produksi, pemain hanya membeli/menukar.
-//   gameIdle/{uid}/{game} { res, total, t, items:{id:n}, mult, boostUntil, boostAt, day, ic, ix }
+// Tycoon idle (Mining Tycoon, Idle Factory): stasiun produksi bertingkat, manajer otomatis, boost. Server yang menghitung.
+//   gameTycoon/{uid}/{game} { res, total, t, st:{k:{l,m,s}}, boostUntil, boostAt, day, ic, ix }
+//   st[k] = { l: level (0 = terkunci), m: 1 bila ada manajer, s: produksi tersimpan (stasiun tanpa manajer) }
 const gs = require('./gamesService');
 const level = require('./levelService');
 
 const OFFLINE_CAP = 8 * 3600 * 1000;
-const GROWTH = 1.15, MAX_COUNT = 500;
-const PER_COIN = 200;           // 200 produksi = 1 Coin
-const MIN_CASH = 200;
-const XP_CASHOUTS = 4;          // cashout berhadiah XP per hari
+const MAX_LEVEL = 500, GROWTH = 1.15, STORE_SEC = 20;
+const MILESTONES = [10, 25, 50, 100, 200, 300, 400];   // tiap tercapai: produksi stasiun x2
+const PER_COIN = 200, MIN_CASH = 200, XP_CASHOUTS = 4;
 const BOOST_MS = 60 * 1000, BOOST_CD = 3600 * 1000;
-const TAP_MAX = 30, TAP_RATE = 8;   // ketukan manual: maks 8/detik (tabungan 30)
-const tapGain = (cfg, s) => 1 + baseRate(cfg, s) * 0.05;
-const EFF_MAX = 10, EFF_BASE = 500, EFF_GROW = 3, EFF_MULT = 1.25;
 
+// base: produksi per level per detik, up: biaya naik level dasar, unlock: biaya buka, hire: biaya manajer
+const SHAPE = [
+  { base: 1,     up: 8,       unlock: 0,     hire: 60 },
+  { base: 9,     up: 90,      unlock: 300,   hire: 800 },
+  { base: 75,    up: 1100,    unlock: 4000,  hire: 10000 },
+  { base: 600,   up: 14000,   unlock: 55000, hire: 130000 },
+  { base: 5000,  up: 180000,  unlock: 7e5,   hire: 1.6e6 },
+  { base: 42000, up: 2.4e6,   unlock: 9e6,   hire: 2e7 },
+];
 const IDLE = {
-  miner: { name: 'Mining Tycoon', res: 'Bijih', special: 'boost', items: [
-    { id: 'm1', name: 'Penambang', base: 15, rate: 0.5 }, { id: 'm2', name: 'Bor Listrik', base: 150, rate: 4 },
-    { id: 'm3', name: 'Ekskavator', base: 1500, rate: 30 }, { id: 'm4', name: 'Laser Tambang', base: 15000, rate: 250 } ] },
-  factory: { name: 'Idle Factory', res: 'Produk', special: 'eff', items: [
-    { id: 'f1', name: 'Ban Berjalan', base: 12, rate: 0.4 }, { id: 'f2', name: 'Perakit', base: 120, rate: 3.5 },
-    { id: 'f3', name: 'Robot Pabrik', base: 1300, rate: 28 }, { id: 'f4', name: 'Reaktor Produksi', base: 14000, rate: 230 } ] },
+  miner: { name: 'Mining Tycoon', res: 'Bijih', names: ['Tambang Batu', 'Tambang Tembaga', 'Tambang Besi', 'Tambang Emas', 'Tambang Berlian', 'Tambang Kristal'] },
+  factory: { name: 'Idle Factory', res: 'Produk', names: ['Bengkel Kayu', 'Pabrik Logam', 'Pabrik Kaca', 'Pabrik Mesin', 'Pabrik Elektronik', 'Pabrik Roket'] },
 };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-const cost = (it, n) => Math.floor(it.base * Math.pow(GROWTH, n));
-const effCost = (lv) => EFF_BASE * Math.pow(EFF_GROW, lv);
+const mileMult = (l) => Math.pow(2, MILESTONES.filter((m) => l >= m).length);
+const income = (k, l) => (l > 0 ? SHAPE[k].base * l * mileMult(l) : 0);
+const upCost = (k, l) => Math.floor(SHAPE[k].up * Math.pow(GROWTH, l));
+const nextMile = (l) => MILESTONES.find((m) => m > l) || null;
 
 function norm(raw, now) {
   const s = raw && typeof raw === 'object' ? raw : {};
-  return { res: Math.max(0, num(s.res)), total: Math.max(0, num(s.total)), t: num(s.t, now), items: s.items || {}, mult: num(s.mult), boostUntil: num(s.boostUntil), boostAt: num(s.boostAt), day: s.day || '', ic: num(s.ic), ix: num(s.ix), tapBank: s.tapBank == null ? TAP_MAX : num(s.tapBank), tapAt: num(s.tapAt, now) };
+  const st = {};
+  for (let k = 0; k < SHAPE.length; k++) { const o = (s.st && s.st[k]) || {}; st[k] = { l: Math.min(MAX_LEVEL, Math.max(0, Math.floor(num(o.l)))), m: o.m ? 1 : 0, s: Math.max(0, num(o.s)) }; }
+  if (s.st == null || !(s.st[0] && s.st[0].l)) st[0].l = Math.max(1, st[0].l);   // stasiun pertama gratis
+  return { res: Math.max(0, num(s.res)), total: Math.max(0, num(s.total)), t: num(s.t, now), st, boostUntil: num(s.boostUntil), boostAt: num(s.boostAt), day: s.day || '', ic: num(s.ic), ix: num(s.ix) };
 }
-function baseRate(cfg, s) {
-  let r = 0; cfg.items.forEach((it) => { r += num(s.items[it.id]) * it.rate; });
-  return r * Math.pow(EFF_MULT, s.mult);
-}
-// Hitung produksi sejak s.t (maks 8 jam). Boost menggandakan selama masih aktif.
-function accrue(cfg, s, now) {
+const managedRate = (s) => { let r = 0; for (let k = 0; k < SHAPE.length; k++) if (s.st[k].m) r += income(k, s.st[k].l); return r; };
+// Produksi sejak s.t (maks 8 jam); boost menggandakan selama aktif.
+function accrue(s, now) {
   const dt = Math.max(0, Math.min(now - s.t, OFFLINE_CAP));
   const over = Math.max(0, Math.min(Math.min(now, s.boostUntil) - s.t, dt));
-  const gain = baseRate(cfg, s) * (dt + over) / 1000;
-  s.res += gain; s.total += gain; s.t = now;
+  const f = (dt + over) / 1000;
+  for (let k = 0; k < SHAPE.length; k++) {
+    const o = s.st[k], inc = income(k, o.l); if (!inc) continue;
+    if (o.m) { s.res += inc * f; s.total += inc * f; } else o.s = Math.min(inc * STORE_SEC, o.s + inc * f);
+  }
+  s.t = now;
 }
-function view(cfg, s, now, ccfg) {
-  const boosting = s.boostUntil > now;
-  const day = gs.dayOf(now);
+function view(game, s, now, conf) {
+  const cfg = IDLE[game], boosting = s.boostUntil > now, day = gs.dayOf(now);
   const ic = s.day === day ? s.ic : 0, ix = s.day === day ? s.ix : 0;
+  const stations = [];
+  for (let k = 0; k < SHAPE.length; k++) {
+    const o = s.st[k];
+    if (o.l === 0 && !(k === 0 || s.st[k - 1].l > 0)) break;   // hanya tampilkan satu stasiun terkunci berikutnya
+    stations.push({
+      k, name: cfg.names[k], level: o.l, locked: o.l === 0, unlock: SHAPE[k].unlock,
+      income: income(k, o.l), manager: !!o.m, hire: SHAPE[k].hire, stored: o.m ? 0 : o.s, cap: income(k, o.l) * STORE_SEC,
+      up: o.l >= MAX_LEVEL ? null : upCost(k, o.l), next: nextMile(o.l), maxed: o.l >= MAX_LEVEL,
+    });
+  }
   return {
     name: cfg.name, resName: cfg.res, res: s.res, total: s.total, now,
-    rate: baseRate(cfg, s) * (boosting ? 2 : 1),
-    items: cfg.items.map((it) => ({ id: it.id, name: it.name, rate: it.rate, count: num(s.items[it.id]), cost: cost(it, num(s.items[it.id])) })),
-    eff: cfg.special === 'eff' ? { lv: s.mult, max: EFF_MAX, cost: s.mult >= EFF_MAX ? null : effCost(s.mult), mult: Math.pow(EFF_MULT, s.mult) } : null,
-    boost: cfg.special === 'boost' ? { until: s.boostUntil, readyAt: s.boostAt + BOOST_CD, ready: now >= s.boostAt + BOOST_CD, ms: BOOST_MS } : null,
-    tap: { gain: tapGain(cfg, s), max: TAP_MAX },
-    cash: { per: PER_COIN, min: MIN_CASH, coinsLeft: Math.max(0, ccfg.coins - ic), xpLeft: Math.max(0, XP_CASHOUTS - ix) },
+    rate: managedRate(s) * (boosting ? 2 : 1), stations,
+    boost: { until: s.boostUntil, readyAt: s.boostAt + BOOST_CD, ms: BOOST_MS },
+    cash: { per: PER_COIN, min: MIN_CASH, coinsLeft: Math.max(0, conf.coins - ic), xpLeft: Math.max(0, XP_CASHOUTS - ix) },
   };
 }
 async function mutate(db, uid, game, now, fn) {
-  const cfg = IDLE[game];
-  if (!cfg) throw fail(400, 'Game tidak ditemukan');
+  if (!IDLE[game]) throw fail(400, 'Game tidak ditemukan');
   const conf = (await gs.config(db))[game];
   if (!conf.enabled) throw fail(403, 'Game sedang dinonaktifkan');
   let out = null, abort = false;
-  const path = `gameIdle/${uid}/${game}`;
+  const path = `gameTycoon/${uid}/${game}`;
   const first = (await db.ref(path).once('value')).val();
   const r = await db.ref(path).transaction((cur) => {
     if (cur == null) cur = first;
     const s = norm(cur, now);
     if (cur == null) s.t = now;
-    accrue(cfg, s, now);
-    out = fn(s, cfg, conf);
+    accrue(s, now);
+    out = fn(s, conf);
     if (out && out.abort) { abort = true; return undefined; }
     return s;
   });
   if (abort) throw fail(400, out.why);
   if (!r.committed) throw fail(409, 'Coba lagi sebentar');
-  const st = out.state;
-  await db.ref(`gameBoard/${game}/${uid}/s`).set(Math.floor(st.total)).catch(() => {});
-  return { st, conf, extra: out.extra };
+  await db.ref(`gameBoard/${game}/${uid}/s`).set(Math.floor(out.total)).catch(() => {});
+  return { st: out.state, conf };
 }
-const finish = (cfg, s, now, conf, extra) => ({ state: view(cfg, s, now, conf), extra });
+const done = (game, s, now, conf, extra) => ({ state: view(game, s, now, conf), total: s.total, extra });
+const stOf = (s, k) => { k = Math.floor(num(k, -1)); return k >= 0 && k < SHAPE.length ? s.st[k] : null; };
 
 async function get(db, uid, game, now = Date.now(), name = 'User') {
-  const r = await mutate(db, uid, game, now, (s, cfg, conf) => finish(cfg, s, now, conf));
+  const r = await mutate(db, uid, game, now, (s, conf) => done(game, s, now, conf));
   await db.ref(`gameBoard/${game}/${uid}/n`).set(String(name).substring(0, 30)).catch(() => {});
   return r.st;
 }
-async function upgrade(db, uid, game, item, now = Date.now()) {
-  return (await mutate(db, uid, game, now, (s, cfg, conf) => {
-    if (item === 'eff') {
-      if (cfg.special !== 'eff' || s.mult >= EFF_MAX) return { abort: true, why: 'Tidak bisa ditingkatkan' };
-      const c = effCost(s.mult); if (s.res < c) return { abort: true, why: 'Produksi belum cukup' };
-      s.res -= c; s.mult++;
-    } else {
-      const it = cfg.items.find((x) => x.id === item); if (!it) return { abort: true, why: 'Item tidak ditemukan' };
-      const n = num(s.items[it.id]); if (n >= MAX_COUNT) return { abort: true, why: 'Sudah maksimal' };
-      const c = cost(it, n); if (s.res < c) return { abort: true, why: 'Produksi belum cukup' };
-      s.res -= c; s.items[it.id] = n + 1;
-    }
-    return finish(cfg, s, now, conf);
+async function collect(db, uid, game, k, now = Date.now()) {
+  return (await mutate(db, uid, game, now, (s, conf) => {
+    const o = stOf(s, k); if (!o || !o.l) return { abort: true, why: 'Stasiun tidak tersedia' };
+    if (o.m) return { abort: true, why: 'Stasiun ini sudah otomatis' };
+    s.res += o.s; s.total += o.s; o.s = 0;
+    return done(game, s, now, conf);
   })).st;
 }
-async function tap(db, uid, game, n, now = Date.now()) {
-  n = Math.max(0, Math.min(TAP_MAX, Math.floor(num(n))));
-  if (!n) throw fail(400, 'Data tidak valid');
-  return (await mutate(db, uid, game, now, (s, cfg, conf) => {
-    const bank = Math.min(TAP_MAX, s.tapBank + Math.max(0, now - s.tapAt) / 1000 * TAP_RATE);
-    const used = Math.min(n, Math.floor(bank));
-    s.tapBank = bank - used; s.tapAt = now;
-    const g = used * tapGain(cfg, s); s.res += g; s.total += g;
-    return finish(cfg, s, now, conf);
+async function unlock(db, uid, game, k, now = Date.now()) {
+  return (await mutate(db, uid, game, now, (s, conf) => {
+    const o = stOf(s, k); k = Math.floor(Number(k));
+    if (!o || o.l > 0) return { abort: true, why: 'Tidak bisa dibuka' };
+    if (k > 0 && !s.st[k - 1].l) return { abort: true, why: 'Buka stasiun sebelumnya dulu' };
+    if (s.res < SHAPE[k].unlock) return { abort: true, why: 'Produksi belum cukup' };
+    s.res -= SHAPE[k].unlock; o.l = 1;
+    return done(game, s, now, conf);
+  })).st;
+}
+async function hire(db, uid, game, k, now = Date.now()) {
+  return (await mutate(db, uid, game, now, (s, conf) => {
+    const o = stOf(s, k); k = Math.floor(Number(k));
+    if (!o || !o.l) return { abort: true, why: 'Stasiun belum dibuka' };
+    if (o.m) return { abort: true, why: 'Manajer sudah ada' };
+    if (s.res < SHAPE[k].hire) return { abort: true, why: 'Produksi belum cukup' };
+    s.res -= SHAPE[k].hire; o.m = 1; s.res += o.s; s.total += o.s; o.s = 0;
+    return done(game, s, now, conf);
+  })).st;
+}
+// n: jumlah level (1, 10, 100) atau 'max'
+async function upgrade(db, uid, game, k, n, now = Date.now()) {
+  return (await mutate(db, uid, game, now, (s, conf) => {
+    const o = stOf(s, k); k = Math.floor(Number(k));
+    if (!o || !o.l) return { abort: true, why: 'Stasiun belum dibuka' };
+    const want = n === 'max' ? MAX_LEVEL : Math.max(1, Math.min(100, Math.floor(num(n, 1))));
+    let bought = 0;
+    while (bought < want && o.l < MAX_LEVEL) { const c = upCost(k, o.l); if (s.res < c) break; s.res -= c; o.l++; bought++; }
+    if (!bought) return { abort: true, why: o.l >= MAX_LEVEL ? 'Sudah level maksimal' : 'Produksi belum cukup' };
+    return done(game, s, now, conf);
   })).st;
 }
 async function boost(db, uid, game, now = Date.now()) {
-  return (await mutate(db, uid, game, now, (s, cfg, conf) => {
-    if (cfg.special !== 'boost') return { abort: true, why: 'Tidak tersedia' };
+  return (await mutate(db, uid, game, now, (s, conf) => {
     if (now < s.boostAt + BOOST_CD) return { abort: true, why: 'Boost belum siap' };
     s.boostAt = now; s.boostUntil = now + BOOST_MS;
-    return finish(cfg, s, now, conf);
+    return done(game, s, now, conf);
   })).st;
 }
 async function cashout(db, uid, role, game, now = Date.now()) {
   const day = gs.dayOf(now); let paid = 0, gotXp = false;
-  const r = await mutate(db, uid, game, now, (s, cfg, conf) => {
+  const r = await mutate(db, uid, game, now, (s, conf) => {
     if (s.day !== day) { s.day = day; s.ic = 0; s.ix = 0; }
     const left = Math.max(0, conf.coins - s.ic);
     if (s.res < MIN_CASH) return { abort: true, why: 'Produksi belum cukup untuk ditukar' };
@@ -129,11 +155,11 @@ async function cashout(db, uid, role, game, now = Date.now()) {
     paid = Math.min(left, Math.floor(s.res / PER_COIN));
     s.res -= paid * PER_COIN; s.ic += paid;
     gotXp = conf.xp > 0 && s.ix < XP_CASHOUTS; if (gotXp) s.ix++;
-    return finish(cfg, s, now, conf, { coins: paid });
+    return done(game, s, now, conf);
   });
   await gs.addCoins(db, uid, paid, now);
   let xp = 0;
   if (gotXp) { const lv = await level.award(db, uid, 'bonus', { role, amount: r.conf.xp, maxBonus: 100, now }); xp = lv.gained || 0; }
   return Object.assign({}, r.st, { paid: { coins: paid, xp } });
 }
-module.exports = { tap, IDLE, OFFLINE_CAP, PER_COIN, MIN_CASH, get, upgrade, boost, cashout, accrue, baseRate, cost };
+module.exports = { IDLE, SHAPE, OFFLINE_CAP, PER_COIN, MIN_CASH, MAX_LEVEL, income, upCost, get, collect, unlock, hire, upgrade, boost, cashout };

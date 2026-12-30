@@ -1,79 +1,112 @@
-// Mining Tycoon & Idle Factory: tampilan. Angka dihitung server; di sini hanya ditampilkan berjalan.
+// Mining Tycoon & Idle Factory: tampilan tycoon (stasiun, pekerja, manajer). Angka dihitung server.
 (function () {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ICONS = { m1: '\u26CF\uFE0F', m2: '\u{1F529}', m3: '\u{1F69C}', m4: '\u{1F52B}', f1: '\u{1F4E6}', f2: '\u{1F527}', f3: '\u{1F916}', f4: '\u269B\uFE0F' };
+  const THEME = {
+    miner: { ic: ['\u{1FAA8}', '\u{1F7E4}', '\u26D3\uFE0F', '\u{1F7E1}', '\u{1F48E}', '\u{1F52E}'], worker: '\u{1F477}', crate: '\u{1F9F1}', sign: ['Tambang', 'Pasar'] },
+    factory: { ic: ['\u{1FAB5}', '\u{1F529}', '\u{1FA9F}', '\u2699\uFE0F', '\u{1F50C}', '\u{1F680}'], worker: '\u{1F9D1}\u200D\u{1F527}', crate: '\u{1F4E6}', sign: ['Gudang', 'Pasar'] },
+  };
   function fmt(n) {
     n = Number(n) || 0;
-    const u = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-    for (const [v, s] of u) if (n >= v) return (n / v).toFixed(n / v >= 100 ? 0 : 2).replace(/\.?0+$/, '') + s;
-    return n >= 100 ? String(Math.floor(n)) : n.toFixed(n < 10 ? 1 : 0).replace(/\.0$/, '');
+    const u = [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+    for (const [v, s] of u) if (n >= v) return (n / v).toFixed(n / v >= 100 ? 0 : n / v >= 10 ? 1 : 2).replace(/\.?0+$/, '') + s;
+    return n >= 100 ? String(Math.floor(n)) : n >= 10 ? n.toFixed(1).replace(/\.0$/, '') : n.toFixed(2).replace(/\.?0+$/, '') || '0';
   }
   const mmss = (ms) => { const s = Math.ceil(ms / 1000), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
 
   function create(ctx) {
-    const el = document.createElement('div'); el.className = 'gid';
+    const th = THEME[ctx.id] || THEME.miner;
+    const el = document.createElement('div'); el.className = 'gt';
     ctx.stage.appendChild(el);
-    el.innerHTML = '<div class="gid-top"><div class="gid-res"><b id="gid-n">0</b><span id="gid-u"></span></div><div class="gid-rate" id="gid-r"></div></div>' +
-      '<div class="gid-act" id="gid-a"></div><div class="gid-list" id="gid-l"></div>';
-    let st = null, base = 0, timer = 0, busy = false, pend = 0, flushT = 0;
+    let st = null, base = 0, timer = 0, busy = false, mult = 1, hidAt = 0;
     const $ = (s) => el.querySelector(s);
-    const cur = () => (st ? st.res + st.rate * (Date.now() - base) / 1000 + pend * st.tap.gain : 0);
-    function apply(s) { st = s; base = Date.now(); paint(); }
-    function paint() {
-      $('#gid-u').textContent = st.resName;
-      let a = '<button class="gid-tap" data-act="tap"></button>';
-      if (st.boost) a += '<button class="gid-btn" data-act="boost"></button>';
-      if (st.eff) a += '<button class="gid-btn" data-act="eff"></button>';
-      a += '<button class="gid-btn coin" data-act="cash"></button>';
-      $('#gid-a').innerHTML = a;
-      $('#gid-l').innerHTML = st.items.map((it) => '<div class="gid-row"><div class="gid-ic">' + (ICONS[it.id] || '') + '</div><div class="gid-info"><b>' + esc(it.name) + ' <em>x' + it.count + '</em></b><span>+' + fmt(it.rate) + '/dtk</span></div><button class="gid-buy" data-item="' + it.id + '"></button></div>').join('');
-      tick();
+    const nowS = () => st.now + (Date.now() - base);
+    const boosting = () => st.boost.until > nowS();
+    const factor = () => (boosting() ? 2 : 1);
+    const curRes = () => st.res + st.rate * (Date.now() - base) / 1000;
+    const storedOf = (s) => (s.manager ? 0 : Math.min(s.cap, s.stored + s.income * factor() * (Date.now() - base) / 1000));
+
+    // biaya & jumlah level untuk pilihan x1/x10/x100/Max
+    function plan(s, res) {
+      if (s.maxed || s.up == null) return { n: 0, cost: 0 };
+      const want = mult === 'max' ? 500 : mult;
+      let n = 0, cost = 0, c = s.up;
+      while (n < want && s.level + n < 500) { if (mult === 'max' && cost + c > res) break; cost += c; c = Math.floor(c * 1.15); n++; if (mult !== 'max' && n >= want) break; }
+      return { n: n || (mult === 'max' ? 0 : 1), cost: n ? cost : s.up };
+    }
+    function render() {
+      const sign = th.sign;
+      let h = '<div class="gt-top"><div class="gt-cash"><b id="gt-n"></b><span>' + esc(st.resName) + '</span></div><div class="gt-rate" id="gt-r"></div>' +
+        '<div class="gt-bar"><button class="gt-btn" data-act="boost"></button><button class="gt-btn coin" data-act="cash"></button></div>' +
+        '<div class="gt-mult">' + [1, 10, 100, 'max'].map((m) => '<button data-m="' + m + '" class="' + (m === mult ? 'on' : '') + '">' + (m === 'max' ? 'Max' : 'x' + m) + '</button>').join('') + '</div></div>' +
+        '<div class="gt-sign"><span>' + sign[0] + '</span><span>' + sign[1] + '</span></div>';
+      st.stations.forEach((s) => {
+        h += '<div class="gt-room r' + s.k + (s.locked ? ' locked' : '') + '" data-k="' + s.k + '">';
+        if (s.locked) {
+          h += '<div class="gt-name">' + esc(s.name) + '</div><button class="gt-unlock" data-unlock="' + s.k + '">Buka \u00b7 <i>' + fmt(s.unlock) + '</i></button>';
+        } else {
+          h += '<div class="gt-scene"><div class="gt-lvl">Level ' + s.level + '</div><div class="gt-ic">' + th.ic[s.k] + '</div>' +
+            '<div class="gt-mgr' + (s.manager ? ' on' : '') + '">\u{1F474}</div><div class="gt-w" data-w="' + s.k + '">' + th.worker + '<em>' + th.crate + '</em></div>' +
+            '<div class="gt-stored" data-st="' + s.k + '"></div></div>' +
+            '<div class="gt-info"><div class="gt-name">' + esc(s.name) + '</div><div class="gt-inc" data-inc="' + s.k + '"></div>' +
+            (s.next ? '<div class="gt-mile">Level ' + s.next + ' \u2192 x2</div>' : '') + '</div>' +
+            '<div class="gt-btns">' + (s.manager ? '' : '<button class="gt-hire" data-hire="' + s.k + '">Manajer \u00b7 ' + fmt(s.hire) + '</button>') +
+            '<button class="gt-up" data-up="' + s.k + '"></button></div>';
+        }
+        h += '</div>';
+      });
+      el.innerHTML = h; tick();
     }
     function tick() {
       if (!st) return;
-      const r = cur(), now = Date.now() + (st.now - base > 0 ? 0 : 0);
-      $('#gid-n').textContent = fmt(r);
-      $('#gid-r').textContent = '+' + fmt(st.rate) + '/dtk' + (st.boost && st.boost.until > st.now + (Date.now() - base) ? ' \u00b7 Boost x2' : '');
-      el.querySelectorAll('.gid-buy').forEach((b) => { const it = st.items.find((x) => x.id === b.dataset.item); b.textContent = fmt(it.cost); b.disabled = r < it.cost; });
-      const tp = $('[data-act=tap]'); if (tp) tp.textContent = 'Produksi Manual +' + fmt(st.tap.gain);
-      const bt = $('[data-act=boost]');
-      if (bt) {
-        const serverNow = st.now + (Date.now() - base);
-        if (st.boost.until > serverNow) { bt.textContent = 'Boost ' + mmss(st.boost.until - serverNow); bt.disabled = true; }
-        else if (serverNow >= st.boost.readyAt) { bt.textContent = 'Boost x2 (1 menit)'; bt.disabled = false; }
-        else { bt.textContent = 'Boost siap ' + mmss(st.boost.readyAt - serverNow); bt.disabled = true; }
-      }
-      const ef = $('[data-act=eff]');
-      if (ef) { ef.textContent = st.eff.cost == null ? 'Efisiensi MAX' : 'Efisiensi ' + st.eff.lv + '/' + st.eff.max + ' \u00b7 ' + fmt(st.eff.cost); ef.disabled = st.eff.cost == null || r < st.eff.cost; }
-      const c = $('[data-act=cash]');
-      const coins = Math.min(Math.floor(r / st.cash.per), st.cash.coinsLeft);
-      c.textContent = 'Tukar ' + (coins > 0 ? '+' + coins + ' Coins' : 'Coins'); c.disabled = r < st.cash.min || st.cash.coinsLeft <= 0;
+      const res = curRes();
+      $('#gt-n').textContent = fmt(res);
+      $('#gt-r').textContent = '+' + fmt(st.rate * 60) + '/menit' + (boosting() ? ' \u00b7 Boost x2' : '');
+      const bt = $('[data-act=boost]'), ns = nowS();
+      if (boosting()) { bt.textContent = 'Boost ' + mmss(st.boost.until - ns); bt.disabled = true; }
+      else if (ns >= st.boost.readyAt) { bt.textContent = 'Boost x2'; bt.disabled = false; }
+      else { bt.textContent = 'Boost ' + mmss(st.boost.readyAt - ns); bt.disabled = true; }
+      const ct = $('[data-act=cash]'), coins = Math.min(Math.floor(res / st.cash.per), st.cash.coinsLeft);
+      ct.textContent = 'Tukar ' + (coins > 0 ? '+' + coins + ' Coins' : 'Coins'); ct.disabled = res < st.cash.min || st.cash.coinsLeft <= 0;
+      st.stations.forEach((s) => {
+        const room = el.querySelector('.gt-room[data-k="' + s.k + '"]'); if (!room) return;
+        if (s.locked) { room.querySelector('.gt-unlock').disabled = res < s.unlock; return; }
+        const sv = storedOf(s), inc = s.income * factor();
+        room.querySelector('[data-inc="' + s.k + '"]').textContent = '+' + fmt(inc) + '/dtk';
+        const sb = room.querySelector('[data-st="' + s.k + '"]');
+        sb.textContent = s.manager ? '' : (sv >= 1 ? '+' + fmt(sv) : ''); sb.classList.toggle('full', !s.manager && sv >= s.cap - 0.01);
+        room.classList.toggle('ready', !s.manager && sv >= 1);
+        const w = room.querySelector('[data-w="' + s.k + '"]'); w.classList.toggle('run', s.manager || sv < s.cap - 0.01);
+        const hb = room.querySelector('[data-hire="' + s.k + '"]'); if (hb) hb.disabled = res < s.hire;
+        const p = plan(s, res), ub = room.querySelector('[data-up="' + s.k + '"]');
+        ub.textContent = s.maxed ? 'MAX' : '\u2B06 ' + (p.n > 1 ? '+' + p.n + ' \u00b7 ' : '') + fmt(p.cost);
+        ub.disabled = s.maxed || p.n < 1 || res < p.cost;
+      });
     }
-    async function flush() {
-      if (!pend) return;
-      const n = pend; pend = 0;
-      try { const r = await ctx.api('POST', '/api/games/idle/tap', { g: ctx.id, n }); const keep = pend; apply(r.data); pend = keep; }
-      catch (e) { ctx.toast(e.message || 'Gagal'); try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (x) { /* abaikan */ } }
-    }
+    function apply(s) { st = s; base = Date.now(); render(); }
     async function call(path, body) {
-      if (busy) return; busy = true; await flush();
-      try { const r = await ctx.api('POST', '/api/games/idle/' + path, Object.assign({ g: ctx.id }, body || {})); apply(r.data); return r.data; }
-      catch (e) { ctx.toast(e.message || 'Gagal'); try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (x) { /* abaikan */ } }
+      if (busy) return null; busy = true;
+      try { const r = await ctx.api('POST', '/api/games/idle/' + path, Object.assign({ g: ctx.id }, body)); apply(r.data); return r.data; }
+      catch (e) { ctx.toast(e.message || 'Gagal'); try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (x) { /* abaikan */ } return null; }
       finally { busy = false; }
     }
     el.addEventListener('click', async (e) => {
-      const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.act === 'tap') { pend++; ctx.sfx('tap'); tick(); clearTimeout(flushT); flushT = setTimeout(flush, pend >= 20 ? 0 : 450); return; }
-      if (b.dataset.item) { await call('upgrade', { item: b.dataset.item }); ctx.sfx('place'); }
-      else if (b.dataset.act === 'eff') { await call('upgrade', { item: 'eff' }); ctx.sfx('merge'); }
-      else if (b.dataset.act === 'boost') { await call('boost'); ctx.sfx('clear'); }
-      else if (b.dataset.act === 'cash') { const r = await call('cashout'); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('win'); } }
+      const b = e.target.closest('button');
+      if (b && b.dataset.m) { mult = b.dataset.m === 'max' ? 'max' : Number(b.dataset.m); el.querySelectorAll('.gt-mult button').forEach((x) => x.classList.toggle('on', x === b)); tick(); return; }
+      if (b && !b.disabled) {
+        if (b.dataset.up) { await call('upgrade', { k: Number(b.dataset.up), n: mult }); ctx.sfx('place'); }
+        else if (b.dataset.hire) { await call('hire', { k: Number(b.dataset.hire) }); ctx.sfx('merge'); }
+        else if (b.dataset.unlock) { await call('unlock', { k: Number(b.dataset.unlock) }); ctx.sfx('clear'); }
+        else if (b.dataset.act === 'boost') { await call('boost', {}); ctx.sfx('clear'); }
+        else if (b.dataset.act === 'cash') { const r = await call('cashout', {}); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('win'); } }
+        return;
+      }
+      const room = e.target.closest('.gt-room.ready');   // ketuk stasiun tanpa manajer: ambil hasil
+      if (room && !b) { await call('collect', { k: Number(room.dataset.k) }); ctx.sfx('eat'); }
     });
     (async () => {
       try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); }
       catch (e) { el.innerHTML = '<div class="gk-msg">' + esc(e.message || 'Gagal memuat') + '</div>'; return; }
-      timer = setInterval(tick, 150);
-      let hidAt = 0;
+      timer = setInterval(tick, 200);
       document.addEventListener('visibilitychange', async () => {
         if (document.hidden) { hidAt = Date.now(); return; }
         if (hidAt && Date.now() - hidAt > 20000) { try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (e) { /* abaikan */ } }
@@ -81,6 +114,5 @@
     })();
     return { destroy() { clearInterval(timer); el.remove(); } };
   }
-  const reg = () => { if (window.GameKit) { window.GameKit.register('miner', { create }); window.GameKit.register('factory', { create }); } };
-  reg();
+  if (window.GameKit) { window.GameKit.register('miner', { create }); window.GameKit.register('factory', { create }); }
 })();

@@ -27,8 +27,10 @@ const saveDel = wrap((req, db) => gs.clearProgress(db, req.user.uid, String(req.
 const myCosmetics = wrap(async (req, db) => { const s = await gs.getStats(db, req.user.uid); return { eq: Object.assign({ snake: 'snk_classic', bb: 'bb_classic' }, s.eq) }; });
 
 const idleGet = wrap((req, db) => idle.get(db, req.user.uid, String(req.query.g || ''), Date.now(), req.user.name));
-const idleUp = wrap((req, db) => idle.upgrade(db, req.user.uid, String(b(req).g || ''), String(b(req).item || '')));
-const idleTap = wrap((req, db) => idle.tap(db, req.user.uid, String(b(req).g || ''), b(req).n));
+const idleUp = wrap((req, db) => idle.upgrade(db, req.user.uid, String(b(req).g || ''), b(req).k, b(req).n));
+const idleCollect = wrap((req, db) => idle.collect(db, req.user.uid, String(b(req).g || ''), b(req).k));
+const idleUnlock = wrap((req, db) => idle.unlock(db, req.user.uid, String(b(req).g || ''), b(req).k));
+const idleHire = wrap((req, db) => idle.hire(db, req.user.uid, String(b(req).g || ''), b(req).k));
 const idleBoost = wrap((req, db) => idle.boost(db, req.user.uid, String(b(req).g || '')));
 const idleCash = wrap((req, db) => idle.cashout(db, req.user.uid, req.user.role, String(b(req).g || '')));
 
@@ -63,4 +65,4 @@ const adminReset = wrap(async (req, db) => {
   return { ok: true };
 });
 
-module.exports = { idleTap, idleGet, idleUp, idleBoost, idleCash, overview, start, submit, daily, claim, buy, equip, board, saveGet, savePut, saveDel, myCosmetics, adminGet, adminPut, adminReset };
+module.exports = { idleCollect, idleUnlock, idleHire, idleGet, idleUp, idleBoost, idleCash, overview, start, submit, daily, claim, buy, equip, board, saveGet, savePut, saveDel, myCosmetics, adminGet, adminPut, adminReset };

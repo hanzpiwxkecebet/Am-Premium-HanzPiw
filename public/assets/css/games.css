@@ -128,24 +128,46 @@ body.gk-body { margin: 0; overflow: hidden; touch-action: none; overscroll-behav
 
 html.lite .gm-card, html.lite .gk-ov { backdrop-filter: none; }
 
-/* Idle (Mining Tycoon / Idle Factory) */
-.gid { width: 100%; height: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px; padding: 8px 14px 14px; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; }
-.gid-top { text-align: center; padding: 14px 8px 6px; }
-.gid-res b { font-size: 2.6rem; font-weight: 900; }
-.gid-res span { margin-left: 8px; color: rgba(255,255,255,.6); font-weight: 700; }
-.gid-rate { color: #6ee08a; font-weight: 800; margin-top: 2px; }
-.gid-act { display: flex; flex-wrap: wrap; gap: 8px; }
-.gid-btn { flex: 1 1 140px; padding: 11px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08); color: #fff; font-weight: 800; font-size: .82rem; cursor: pointer; }
-.gid-btn.coin { background: linear-gradient(135deg, #f5b82e, #ff8a3d); border: 0; color: #1b1200; }
-.gid-btn:disabled, .gid-buy:disabled { opacity: .4; cursor: default; }
-.gid-list { display: flex; flex-direction: column; gap: 8px; }
-.gid-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
-.gid-ic { font-size: 1.8rem; width: 40px; text-align: center; }
-.gid-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.gid-info b { font-size: .92rem; } .gid-info em { color: rgba(255,255,255,.55); font-style: normal; }
-.gid-info span { font-size: .75rem; color: rgba(255,255,255,.6); }
-.gid-buy { min-width: 74px; padding: 9px 12px; border-radius: 10px; border: 0; background: linear-gradient(135deg, #4a7dff, #a45cff); color: #fff; font-weight: 800; cursor: pointer; }
 .gk-hud[hidden], .gk-ic[hidden] { display: none; }
 
-.gid-tap { flex: 1 1 100%; padding: 16px 8px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #1fbf75, #2bc4e0); color: #04210f; font-weight: 900; font-size: 1.05rem; cursor: pointer; user-select: none; }
-.gid-tap:active { transform: scale(.97); }
+
+/* Tycoon (Mining Tycoon / Idle Factory) */
+.gt { width: 100%; height: 100%; max-width: 480px; overflow-y: auto; padding: 0 10px 20px; box-sizing: border-box; touch-action: pan-y; align-self: stretch; }
+.gt-top { text-align: center; padding: 8px 4px 6px; }
+.gt-cash b { font-size: 2.3rem; font-weight: 900; } .gt-cash span { margin-left: 8px; color: rgba(255,255,255,.6); font-weight: 700; }
+.gt-rate { color: #6ee08a; font-weight: 800; font-size: .9rem; }
+.gt-bar { display: flex; gap: 8px; margin-top: 8px; }
+.gt-btn { flex: 1; padding: 11px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08); color: #fff; font-weight: 800; font-size: .82rem; cursor: pointer; }
+.gt-btn.coin { background: linear-gradient(135deg, #f5b82e, #ff8a3d); border: 0; color: #1b1200; }
+.gt-btn:disabled, .gt-up:disabled, .gt-hire:disabled, .gt-unlock:disabled { opacity: .45; cursor: default; }
+.gt-mult { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+.gt-mult button { padding: 5px 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: rgba(255,255,255,.7); font-weight: 800; font-size: .75rem; cursor: pointer; }
+.gt-mult button.on { background: #ffa62b; border-color: #ffa62b; color: #231400; }
+.gt-sign { display: flex; justify-content: space-around; margin: 6px 0; }
+.gt-sign span { padding: 3px 14px; border-radius: 6px; background: #1a2440; border: 1px solid rgba(255,255,255,.18); font-size: .7rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+.gt-room { position: relative; margin-bottom: 10px; border-radius: 16px; overflow: hidden; border: 2px solid rgba(255,255,255,.14); background: #2a1d17; }
+.gt-room.ready { border-color: #6ee08a; box-shadow: 0 0 14px rgba(110,224,138,.35); cursor: pointer; }
+.gt-room.r0 { background: linear-gradient(#5a2d22, #3a1f19); } .gt-room.r1 { background: linear-gradient(#244a2f, #1a3322); } .gt-room.r2 { background: linear-gradient(#3b2a5a, #271c3d); }
+.gt-room.r3 { background: linear-gradient(#5a4a1f, #3a3015); } .gt-room.r4 { background: linear-gradient(#1f4a5a, #153340); } .gt-room.r5 { background: linear-gradient(#5a1f45, #3a1530); }
+.gt-room.locked { background: rgba(255,255,255,.05); border-style: dashed; padding: 16px; text-align: center; }
+.gt-scene { position: relative; height: 92px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 34px, transparent 34px 68px), linear-gradient(transparent 58%, rgba(255,255,255,.12) 58%); overflow: hidden; }
+.gt-lvl { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 3px 9px; border-radius: 6px; background: #f5a623; color: #2a1700; font-weight: 900; font-size: .72rem; }
+.gt-ic { position: absolute; right: 12px; top: 10px; font-size: 2rem; }
+.gt-mgr { position: absolute; left: 14px; bottom: 8px; font-size: 2rem; filter: grayscale(1) brightness(.6); }
+.gt-mgr.on { filter: none; }
+.gt-w { position: absolute; bottom: 8px; left: 70px; font-size: 1.9rem; white-space: nowrap; }
+.gt-w em { font-style: normal; font-size: 1.2rem; margin-left: 2px; }
+.gt-w.run { animation: gtwalk 3.4s ease-in-out infinite alternate; }
+@keyframes gtwalk { from { transform: translateX(0); } to { transform: translateX(150px); } }
+.gt-stored { position: absolute; right: 12px; bottom: 8px; padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,.55); font-weight: 900; font-size: .85rem; }
+.gt-stored:empty { display: none; } .gt-stored.full { background: #2fbf5a; color: #04210f; }
+.gt-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; padding: 6px 12px 0; }
+.gt-name { font-weight: 800; } .gt-inc { color: #6ee08a; font-weight: 800; font-size: .85rem; }
+.gt-mile { flex-basis: 100%; font-size: .68rem; color: rgba(255,255,255,.55); }
+.gt-btns { display: flex; gap: 8px; padding: 8px 10px 10px; }
+.gt-up, .gt-hire, .gt-unlock { flex: 1; padding: 11px 6px; border-radius: 12px; border: 0; font-weight: 900; font-size: .85rem; cursor: pointer; }
+.gt-up { background: linear-gradient(135deg, #ffb52e, #ff8a3d); color: #2a1700; }
+.gt-hire { background: linear-gradient(135deg, #4a7dff, #a45cff); color: #fff; }
+.gt-unlock { background: linear-gradient(135deg, #1fbf75, #2bc4e0); color: #04210f; width: 100%; margin-top: 8px; } .gt-unlock i { font-style: normal; }
+html.lite .gt-w.run { animation: none; }
+@media (prefers-reduced-motion: reduce) { .gt-w.run { animation: none; } }
