@@ -114,6 +114,7 @@ router.put('/ai', ...menu('system'), require('../controllers/aiController').admi
 router.get('/audio-trash', ...menu('audio'), songs.listTrash);
 router.post('/audio-trash/:key/restore', ...menu('audio'), songs.restoreTrash);
 router.delete('/audio-trash/:key', ...menu('audio'), songs.purgeTrash);
+router.post('/songs/check-links', ...menu('audio'), songs.checkLinks);
 router.post('/songs/r2/start', ...menu('audio'), songs.r2Start);
 router.post('/songs/r2/finish', ...menu('audio'), songs.r2Finish);
 router.post('/songs/start', ...menu('audio'), songs.startUpload);

@@ -4,6 +4,44 @@ const { logAction } = require('../services/auditService');
 const S = require('../services/songService');
 const { readPlaylist, MAX_SONGS } = require('../services/playlistService');
 const r2 = require('../services/r2Service');
+const dns = require('dns').promises;
+const net = require('net');
+
+// ─── Cek link lagu dari host luar (tanpa menyimpan file) ───────────────────────
+function privateIp(ip) {
+  if (net.isIPv6(ip)) return /^(::1?$|f[cd]|fe80|::ffff:(10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168)\.)/i.test(ip);
+  const [a, b] = ip.split('.').map(Number);
+  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+}
+async function safeUrl(u) {
+  let x; try { x = new URL(u); } catch (e) { return null; }
+  if (x.protocol !== 'https:' || x.username || x.password || net.isIP(x.hostname) || !x.hostname.includes('.')) return null;
+  try { const a = await dns.lookup(x.hostname, { all: true }); if (!a.length || a.some((r) => privateIp(r.address))) return null; } catch (e) { return null; }
+  return x;
+}
+async function peekAudio(url) {
+  let cur = url;
+  for (let hop = 0; hop < 4; hop++) {
+    const x = await safeUrl(cur);
+    if (!x) return { ok: false, message: 'Link tidak valid atau tidak aman (harus https dan domain publik)' };
+    let r;
+    try { r = await fetch(x, { headers: { Range: 'bytes=0-63' }, redirect: 'manual', signal: AbortSignal.timeout(8000) }); }
+    catch (e) { return { ok: false, message: 'Host tidak merespons (mati atau terlalu lambat)' }; }
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { cur = new URL(r.headers.get('location'), x).toString(); continue; }
+    if (r.status !== 200 && r.status !== 206) return { ok: false, message: `Host membalas ${r.status}` };
+    const buf = Buffer.from(await r.arrayBuffer()).subarray(0, 64);
+    const kind = S.sniffAudioType(buf);
+    if (!kind) return { ok: false, message: 'Isi link bukan file audio (MP3, M4A/AAC, OGG, WAV, FLAC, WebM)' };
+    const cr = /\/(\d+)$/.exec(r.headers.get('content-range') || '');
+    return { ok: true, type: kind.type, size: cr ? Number(cr[1]) : Number(r.headers.get('content-length')) || 0 };
+  }
+  return { ok: false, message: 'Terlalu banyak pengalihan link' };
+}
+async function checkLinks(req, res) {
+  const urls = Array.isArray(req.body && req.body.urls) ? req.body.urls.slice(0, 40).map((u) => String(u || '').trim()) : [];
+  const out = await Promise.all(urls.map((u) => (/^\/api\/public\/song\/[a-f0-9]{16}$/.test(u) ? { url: u, ok: true, type: 'internal' } : peekAudio(u).then((r) => ({ url: u, ...r })))));
+  return res.json({ success: true, data: out });
+}
 
 // ─── Upload (owner) ──────────────────────────────────────────────────────────
 // Alur dari browser: start -> chunk (berulang) -> finish. Lagu baru benar-benar dipakai
@@ -236,4 +274,4 @@ async function streamSong(req, res) {
   return res.send(body);
 }
 
-module.exports = { r2Start, r2Finish, startUpload, uploadChunk, finishUpload, orphanCleanupUpdates, streamSong, trashUpdates, listTrash, restoreTrash, purgeTrash };
+module.exports = { checkLinks, peekAudio, r2Start, r2Finish, startUpload, uploadChunk, finishUpload, orphanCleanupUpdates, streamSong, trashUpdates, listTrash, restoreTrash, purgeTrash };

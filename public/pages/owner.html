@@ -428,7 +428,10 @@
           <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
             <button type="button" class="btn btn-primary" id="owner-pl-upload" style="flex:1 1 180px">Upload Lagu (MP3 dll)</button>
             <button type="button" class="btn btn-secondary" id="owner-pl-add" style="flex:1 1 140px">+ Tambah via Link</button>
+            <button type="button" class="btn btn-secondary" id="owner-pl-host" style="flex:1 1 180px">Upload ke Host Gratis</button>
+            <button type="button" class="btn btn-secondary" id="owner-pl-check" style="flex:1 1 140px">Cek Semua Link</button>
           </div>
+          <input type="file" id="owner-pl-hostfile" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple style="display:none">
           <input type="file" id="owner-pl-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple style="display:none">
           <div class="text-muted text-xs" id="owner-pl-upload-info" style="margin-top:6px"></div>
           <datalist id="owner-pl-cats"><option value="OLD"><option value="SAD"><option value="HAPPY"><option value="CHILL"><option value="PARTY"></datalist>
@@ -1879,6 +1882,59 @@
         info.textContent = ok ? ok + ' lagu terupload. Isi judul/kategori, lalu tekan "Simpan Pengaturan Audio" supaya masuk playlist.' : '';
       }
       if (ok) Toast.success(ok + ' lagu terupload. Jangan lupa tekan Simpan.');
+    });
+
+    // ─── Host gratis (tanpa kartu): file ke Catbox, tersimpan sebagai link. Vercel tidak ikut mengirim data lagu ───
+    async function uploadToHost(file, onProgress) {
+      if (file.size > 190 * 1024 * 1024) throw new Error('Maks 190MB');
+      const fd = new FormData(); fd.append('reqtype', 'fileupload'); fd.append('fileToUpload', file, file.name);
+      const link = await new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open('POST', 'https://catbox.moe/user/api.php');
+        x.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
+        x.onload = () => { const t = String(x.responseText || '').trim(); (x.status === 200 && /^https:\/\//.test(t)) ? resolve(t) : reject(new Error('Host menolak: ' + (t.slice(0, 60) || x.status))); };
+        x.onerror = () => reject(new Error('Host tidak bisa dihubungi dari browser (diblokir CORS). Unggah manual lalu tempel linknya'));
+        x.send(fd);
+      });
+      return { url: link, title: (file.name || 'Lagu').replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ').slice(0, 60) };
+    }
+    document.getElementById('owner-pl-host').addEventListener('click', () => document.getElementById('owner-pl-hostfile').click());
+    document.getElementById('owner-pl-hostfile').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []); e.target.value = '';
+      if (!files.length) return;
+      const info = document.getElementById('owner-pl-upload-info'), btn = document.getElementById('owner-pl-host');
+      Utils.setButtonLoading(btn); let ok = 0;
+      try {
+        for (const file of files) {
+          if (!/^audio\//i.test(file.type) && !/\.(mp3|m4a|aac|ogg|wav|flac|webm)$/i.test(file.name)) { Toast.error(file.name + ': bukan file audio'); continue; }
+          try {
+            info.textContent = 'Mengupload ' + file.name + ' (0%)...';
+            const song = await uploadToHost(file, (p) => { info.textContent = 'Mengupload ' + file.name + ' (' + p + '%)...'; });
+            addPlaylistRow({ title: song.title, cat: '', url: song.url }); ok++;
+          } catch (err) { Toast.error(file.name + ': ' + (err.message || 'gagal')); }
+        }
+      } finally { Utils.setButtonLoading(btn, false); info.textContent = ok ? ok + ' lagu terupload ke host. Isi judul/kategori, lalu tekan Simpan.' : ''; }
+      if (ok) Toast.success(ok + ' lagu terupload. Jangan lupa tekan Simpan.');
+    });
+    document.getElementById('owner-pl-check').addEventListener('click', async () => {
+      const rows = Array.from(document.querySelectorAll('#owner-pl-list .owner-pl-row'));
+      const urls = rows.map((r) => r.querySelector('.pl-url').value.trim());
+      if (!urls.some(Boolean)) return Toast.error('Belum ada lagu');
+      const btn = document.getElementById('owner-pl-check'); Utils.setButtonLoading(btn);
+      let bad = 0;
+      try {
+        for (let i = 0; i < urls.length; i += 40) {
+          const part = urls.slice(i, i + 40);
+          const res = (await AMApp.apiCall('POST', '/api/admin/songs/check-links', { urls: part }, {}, 60000)).data;
+          res.forEach((r, k) => {
+            const row = rows[i + k]; if (!row || !part[k]) return;
+            row.style.borderColor = r.ok ? '' : '#ef4444'; row.title = r.ok ? '' : (r.message || 'Link bermasalah');
+            if (!r.ok) bad++;
+          });
+        }
+        bad ? Toast.error(bad + ' link bermasalah (bingkai merah, tahan untuk lihat alasan)') : Toast.success('Semua link bisa diputar');
+      } catch (e) { Toast.error(e.message || 'Gagal mengecek'); }
+      Utils.setButtonLoading(btn, false);
     });
 
     document.getElementById('owner-pl-add').addEventListener('click', () => {

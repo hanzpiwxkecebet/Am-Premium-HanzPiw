@@ -46,3 +46,10 @@ test('endpoint r2/start: 501 kalau belum diatur, URL unggah kalau sudah', async 
   assert.equal(res.statusCode, 400);
   for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'R2_PUBLIC_URL']) delete process.env[k];
 });
+
+test('cek link: tolak http, IP, localhost; link kosong aman', async () => {
+  const { peekAudio } = require('../server/controllers/songController');
+  for (const u of ['http://a.com/x.mp3', 'https://127.0.0.1/x.mp3', 'https://localhost/x.mp3', 'https://10.0.0.5/x.mp3', 'javascript:alert(1)', 'ftp://a.com/x']) {
+    const r = await peekAudio(u); assert.equal(r.ok, false, u);
+  }
+});
