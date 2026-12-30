@@ -65,6 +65,7 @@ app.use('/api/admin/lyrics', express.json({ limit: '60kb' }));
 app.use('/api/bot/audio/chunk', express.json({ limit: '1mb' }));   // potongan lagu dari bot WA
 app.use('/api/bot/audio/finish', express.json({ limit: '60kb' }));
 app.use('/api/admin/ops/restore', express.json({ limit: '4mb' }));
+app.use('/api/games/save', express.json({ limit: '12kb' }));
 app.use('/api/chat/upload', express.json({ limit: '400kb' }));
 app.use('/api/chat/voice', express.json({ limit: '400kb' }));
 app.use('/api/chat/stickers/import', express.json({ limit: '60kb' }));
@@ -113,7 +114,7 @@ app.use('/api/', generalLimiter);
 
 // URL bersih: /dashboard (bukan /pages/dashboard.html). Di Vercel ini ditangani vercel.json;
 // blok ini untuk menjalankan lokal / hosting lain (mis. Pterodactyl).
-const CLEAN_PAGES = ['login', 'register', 'dashboard', 'generator', 'history', 'leaderboard', 'streak', 'redeem', 'updates', 'chat', 'profile', 'admin', 'owner', 'work', 'maintenance'];
+const CLEAN_PAGES = ['login', 'register', 'dashboard', 'generator', 'history', 'leaderboard', 'streak', 'redeem', 'games', 'play', 'updates', 'chat', 'profile', 'admin', 'owner', 'work', 'maintenance'];
 const NOT_FOUND_PAGE = path.join(__dirname, '../public/404.html');
 const sendNotFound = (req, res) => res.status(404).sendFile(NOT_FOUND_PAGE);
 
@@ -152,6 +153,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/generator', require('./routes/generator'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/redeem', require('./routes/redeem'));
+app.use('/api/games', require('./routes/games'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/cron', require('./routes/cron'));
 app.use('/api/chat', require('./routes/chat'));

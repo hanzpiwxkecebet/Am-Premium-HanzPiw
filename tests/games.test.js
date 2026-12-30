@@ -1,0 +1,133 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { FakeDb, install } = require('./helpers');
+const state = install({});
+const gs = require('../server/services/gamesService');
+const G2048 = require('../public/assets/js/games/g-2048.js');
+const Snake = require('../public/assets/js/games/g-snake.js');
+const WS = require('../public/assets/js/games/g-watersort.js');
+const BB = require('../public/assets/js/games/g-blockblast.js');
+const T0 = Date.UTC(2026, 5, 10, 5, 0, 0);
+const seq = (arr) => { let i = 0; return () => arr[i++ % arr.length]; };
+
+test('2048: geser & gabung', () => {
+  assert.deepEqual(G2048.slideRow([2, 2, 2, 2]).row, [4, 4, 0, 0]);
+  assert.deepEqual(G2048.slideRow([2, 2, 4, 0]).row, [4, 4, 0, 0]);
+  assert.equal(G2048.slideRow([2, 2, 2, 0]).score, 4);
+  const b = [[2, 0, 0, 2], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+  const r = G2048.move(b, 2);
+  assert.deepEqual(r.board[0], [0, 0, 0, 4]); assert.equal(r.moved, true);
+  assert.equal(G2048.move(r.board, 2).moved, false);
+  const full = [[2, 4, 2, 4], [4, 2, 4, 2], [2, 4, 2, 4], [4, 2, 4, 2]];
+  assert.equal(G2048.canMove(full), false);
+});
+
+test('Snake: gerak, makan, tabrak', () => {
+  const s = Snake.newState(() => 0);
+  const f = [s.snake[0][0] + 1, s.snake[0][1]]; s.food = f;
+  Snake.step(s, () => 0);
+  assert.equal(s.score, 1); assert.equal(s.snake.length, 4);
+  Snake.turn(s, 3); assert.equal(s.next, 1);   // tidak boleh putar balik
+  const w = Snake.newState(() => 0); w.snake = [[Snake.COLS - 1, 0], [Snake.COLS - 2, 0]]; w.dir = w.next = 1;
+  Snake.step(w, () => 0); assert.equal(w.dead, true);
+});
+
+test('Water Sort: generator bisa diselesaikan & aturan tuang', () => {
+  for (const lv of [1, 3, 6, 12]) {
+    const t = WS.gen(lv, Math.random);
+    assert.equal(t.length, WS.colorsFor(lv) + 2);
+    const sol = WS.solve(t, 60000); assert.ok(sol, 'level ' + lv);
+    let cur = t; for (const [a, b] of sol) cur = WS.pour(cur, a, b).tubes;
+    assert.equal(WS.isDone(cur), true);
+  }
+  assert.equal(WS.canPour([[1, 2], [3]], 0, 1), false);
+  assert.equal(WS.pour([[1, 2, 2], [2]], 0, 1).tubes[1].length, 3);
+});
+
+test('Block Blast: tempat, hapus baris, kalah', () => {
+  let g = BB.emptyGrid();
+  for (let c = 0; c < 7; c++) g[0][c] = 1;
+  assert.equal(BB.canPlace(g, [[0, 0]], 0, 7), true);
+  const r = BB.place(g, [[0, 0]], 0, 7, 2);
+  assert.equal(r.lines, 1); assert.ok(r.grid[0].every((v) => v === 0));
+  assert.equal(BB.canPlace(g, [[0, 0]], 0, 0), false);
+  const full = BB.emptyGrid().map((row, y) => row.map((_, x) => ((x + y) % 2 ? 1 : 0) || 1));
+  full[3][3] = 0; assert.equal(BB.anyFit(full, [[[0, 0], [0, 1]]]), false);
+  assert.equal(BB.anyFit(full, [[[0, 0]]]), true);
+});
+
+async function setup() {
+  const db = state.db = new FakeDb({ users: { u1: { role: 'user' } } });
+  return db;
+}
+const playOnce = async (db, game, score, secs, extra = {}, t = T0) => {
+  const { sid } = await gs.start(db, 'u1', game, t);
+  return gs.submit(db, 'u1', 'user', 'Tester', Object.assign({ sid, score }, extra), t + secs * 1000);
+};
+
+test('submit: hadiah XP/Coins, sesi hanya sekali, papan skor', async () => {
+  const db = await setup();
+  const { sid } = await gs.start(db, 'u1', 'snake', T0);
+  const r = await gs.submit(db, 'u1', 'user', 'Tester', { sid, score: 10 }, T0 + 60000);
+  assert.ok(r.xp > 0 && r.coins > 0); assert.equal(r.newBest, true);
+  await assert.rejects(gs.submit(db, 'u1', 'user', 'Tester', { sid, score: 10 }, T0 + 61000), /Sesi/);
+  const b = await gs.board(db, 'snake', 'u1');
+  assert.equal(b.rows[0].score, 10); assert.equal(b.me.rank, 1);
+  assert.ok(db._get('userXp/u1').xp >= r.xp);
+});
+
+test('submit: terlalu cepat tidak dapat hadiah, skor tak wajar dipangkas', async () => {
+  const db = await setup();
+  let r = await playOnce(db, 'snake', 5, 3);
+  assert.equal(r.xp, 0); assert.equal(r.coins, 0);
+  r = await playOnce(db, 'snake', 99999, 30);
+  assert.equal(r.clipped, true); assert.ok(r.score <= 6 * 30 + 3);
+  await assert.rejects(gs.submit(db, 'u1', 'user', 'T', { sid: 'salah', score: 1 }, T0), /Sesi/);
+});
+
+test('batas harian: permainan berhadiah & XP', async () => {
+  const db = await setup();
+  let xp = 0;
+  for (let i = 0; i < gs.REWARDED_PLAYS + 3; i++) { const r = await playOnce(db, '2048', 3000, 60, {}, T0 + i * 100000); xp += r.xp; }
+  assert.ok(xp <= gs.DAY_XP_CAP);
+  const s = await gs.getStats(db, 'u1', T0);
+  assert.equal(s.daily.plays['2048'], gs.REWARDED_PLAYS);
+  // hari berikutnya reset
+  const r = await playOnce(db, '2048', 3000, 60, {}, T0 + 86400000);
+  assert.ok(r.xp > 0);
+});
+
+test('admin menonaktifkan game & atur hadiah', async () => {
+  const db = await setup();
+  db.ref('system/games/snake').set({ enabled: false });
+  await assert.rejects(gs.start(db, 'u1', 'snake', T0), /dinonaktifkan/);
+  db.ref('system/games/snake').set({ enabled: true, xp: 1, coins: 2 });
+  const r = await playOnce(db, 'snake', 25, 60);
+  assert.ok(r.xp <= 1 && r.coins <= 2);
+});
+
+test('misi, login harian, toko', async () => {
+  const db = await setup();
+  const l = await gs.claimLogin(db, 'u1', 'user', T0); assert.equal(l.coins, gs.LOGIN_REWARD.coins);
+  await assert.rejects(gs.claimLogin(db, 'u1', 'user', T0), /sudah/);
+  await assert.rejects(gs.claimMission(db, 'u1', 'user', 'play3', T0), /belum/);
+  for (let i = 0; i < 3; i++) await playOnce(db, i ? 'snake' : '2048', 5, 20, {}, T0 + i * 50000);
+  const m = await gs.claimMission(db, 'u1', 'user', 'play3', T0 + 200000); assert.ok(m.coins > 0);
+  await assert.rejects(gs.claimMission(db, 'u1', 'user', 'play3', T0 + 200000), /sudah/);
+  await assert.rejects(gs.buy(db, 'u1', 'snk_gold', T0), /Coins/);
+  db.ref('gameStats/u1/coins').set(1000);
+  const b = await gs.buy(db, 'u1', 'snk_neon', T0); assert.equal(b.coins, 800);
+  await assert.rejects(gs.buy(db, 'u1', 'snk_neon', T0), /dimiliki/);
+  await gs.equip(db, 'u1', 'snk_classic', T0);
+  await assert.rejects(gs.equip(db, 'u1', 'snk_gold', T0), /belum/);
+  const o = await gs.overview(db, 'u1', 'user', T0);
+  assert.equal(o.eq.snake, 'snk_classic'); assert.ok(o.history.length >= 3);
+});
+
+test('simpan progres dibatasi', async () => {
+  const db = await setup();
+  await gs.saveProgress(db, 'u1', 'blockblast', { a: 1 });
+  assert.equal(JSON.parse(await gs.loadProgress(db, 'u1', 'blockblast')).a, 1);
+  await assert.rejects(gs.saveProgress(db, 'u1', 'blockblast', 'x'.repeat(7000)), /besar/);
+  await assert.rejects(gs.saveProgress(db, 'u1', 'nope', {}), /tidak valid/);
+});

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/assets/js/background.js?v=6"></script>
+  <script src="/assets/js/dash-style.js?v=6"></script>
+  <title>Main - AM Premium Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=21">
+  <link rel="stylesheet" href="/assets/css/games.css?v=1">
+</head>
+<body class="gk-body">
+  <div id="toast-container"></div>
+  <div id="gk"><div class="gk-msg">Memuat...</div></div>
+
+  <script src="/assets/js/boot.js"></script>
+  <script src="/assets/js/theme.js"></script>
+  <script>Theme.init();</script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="/assets/js/firebase-init.js"></script>
+  <script src="/assets/js/notifications.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/games/gamekit.js?v=1"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      let user = null;
+      try { user = await Auth.init({ waitProfile: false }); } catch (e) { Toast.error(e.message || 'Gagal terhubung'); return; }
+      if (!user) { window.location.href = '/login'; return; }
+      const id = new URLSearchParams(location.search).get('g') || '';
+      GameKit.boot(id, user.uid);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script src="/assets/js/background.js?v=6"></script>
+  <script src="/assets/js/dash-style.js?v=6"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js">
+  <link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js">
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin>
+  <title>Games Center - AM Premium Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/main.css?v=21">
+  <link rel="stylesheet" href="/assets/css/games.css?v=1">
+  </head>
+<body>
+  <canvas id="particles-canvas"></canvas>
+  <div id="toast-container"></div>
+
+  <div class="page-content">
+    <div class="page-header">
+      <div>
+        <div class="page-title gradient-text">Games Center</div>
+        <div class="page-subtitle">Main, kumpulkan XP & Coins</div>
+      </div>
+    </div>
+
+    <div class="glass-card gm-sum" id="gm-sum"><div class="skeleton" style="height:90px;border-radius:var(--radius-md)"></div></div>
+
+    <div class="gm-tabs" id="gm-tabs">
+      <button class="gm-tab on" data-p="play">Main</button>
+      <button class="gm-tab" data-p="board">Papan Skor</button>
+      <button class="gm-tab" data-p="shop">Toko</button>
+      <button class="gm-tab" data-p="me">Profil Gaming</button>
+      <button class="gm-tab" data-p="admin" id="tab-admin" hidden>Admin</button>
+    </div>
+
+    <div class="gm-pane" id="p-play">
+      <div class="section-title">Misi Harian</div>
+      <div id="gm-daily"></div>
+      <div class="section-title">Game</div>
+      <div class="gm-grid" id="gm-games"></div>
+    </div>
+    <div class="gm-pane" id="p-board" hidden>
+      <div class="gm-sub" id="gm-cats"></div>
+      <div id="gm-board"></div>
+    </div>
+    <div class="gm-pane" id="p-shop" hidden><div id="gm-shop"></div></div>
+    <div class="gm-pane" id="p-me" hidden>
+      <div class="section-title">Achievement</div><div id="gm-ach"></div>
+      <div class="section-title">Riwayat Permainan</div><div id="gm-hist"></div>
+    </div>
+    <div class="gm-pane" id="p-admin" hidden><div id="gm-admin"></div></div>
+  </div>
+
+  <nav id="bottom-nav"></nav>
+
+  <script src="/assets/js/boot.js"></script>
+  <script src="/assets/js/theme.js"></script>
+  <script>Theme.init();</script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="/assets/js/particles.js"></script>
+  <script src="/assets/js/firebase-init.js"></script>
+  <script src="/assets/js/notifications.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/utils.js"></script>
+  <script src="/assets/js/nav.js"></script>
+  <script src="/assets/js/topbar.js?v=7"></script>
+  <script>
+    const ICON = { '2048': '\u{1F522}', snake: '\u{1F40D}', watersort: '\u{1F9EA}', blockblast: '\u{1F9F1}' };
+    const SLOT = { snake: 'Skin Snake', bb: 'Tema Block Blast' };
+    const DEFAULT_SKIN = { snake: [{ id: 'snk_classic', name: 'Klasik' }], bb: [{ id: 'bb_classic', name: 'Klasik' }] };
+    const E = (s) => Utils.escapeHtml(String(s));
+    const fmt = (n) => Number(n || 0).toLocaleString('id-ID');
+    let D = null, cat = 'xp', admin = false;
+    const api = (m, u, b) => AMApp.apiCall(m, u, b);
+
+    function paintSum() {
+      const L = D.level || {}, pct = L.max ? 100 : Math.min(100, Math.round(((L.cur || 0) / Math.max(1, L.need || 1)) * 100));
+      document.getElementById('gm-sum').innerHTML = `
+        <div class="gm-sum-top"><div class="gm-lv">Level ${L.max ? 'MAX' : E(L.level || 1)}</div><div class="gm-coin">${fmt(D.coins)} Coins</div></div>
+        <div class="gm-bar"><i style="width:${pct}%"></i></div>
+        <div class="gm-xs">${L.max ? 'Level tertinggi' : fmt(L.cur) + ' / ' + fmt(L.need) + ' XP'} \u00b7 XP game hari ini ${fmt(D.daily.xp)}/${fmt(D.daily.xpCap)}</div>
+        <div class="gm-stats"><div class="gm-stat"><b>${fmt(D.played)}</b><span>Dimainkan</span></div><div class="gm-stat"><b>${fmt(D.wins)}</b><span>Menang</span></div><div class="gm-stat"><b>${fmt(D.totalScore)}</b><span>Total Skor</span></div></div>`;
+    }
+    function paintDaily() {
+      const el = document.getElementById('gm-daily');
+      let h = `<div class="gm-row"><div class="l"><div class="t">Hadiah Login Harian</div><div class="s">+${D.daily.loginReward.xp} XP \u00b7 +${D.daily.loginReward.coins} Coins</div></div><button class="gm-mini" data-login ${D.daily.login ? 'disabled' : ''}>${D.daily.login ? 'Diambil' : 'Ambil'}</button></div>`;
+      h += D.missions.map((m) => `<div class="gm-row"><div class="l"><div class="t">${E(m.name)}</div><div class="s">${fmt(m.progress)}/${fmt(m.need)} \u00b7 +${m.xp} XP \u00b7 +${m.coins} Coins</div></div><button class="gm-mini" data-mission="${m.id}" ${m.done && !m.claimed ? '' : 'disabled'}>${m.claimed ? 'Diambil' : m.done ? 'Ambil' : 'Belum'}</button></div>`).join('');
+      el.innerHTML = h;
+    }
+    function paintGames() {
+      document.getElementById('gm-games').innerHTML = D.games.map((g) => `
+        <div class="gm-card${g.enabled ? '' : ' off'}" data-g="${g.id}">
+          <span class="gm-tag">${g.orient === 'l' ? 'Mendatar' : 'Tegak'}</span>
+          <div class="gm-ico">${ICON[g.id] || '\u{1F3AE}'}</div>
+          <div class="gm-name">${E(g.name)}</div>
+          <div class="gm-meta">Terbaik ${fmt(g.best)}</div>
+          <div class="gm-meta">Hadiah ${g.left}x lagi</div>
+          <button class="gm-mini gm-play">${g.enabled ? 'Main' : 'Nonaktif'}</button>
+        </div>`).join('');
+    }
+    function paintShop() {
+      const groups = {};
+      D.shop.forEach((i) => { (groups[i.slot] = groups[i.slot] || []).push(i); });
+      let h = '';
+      Object.keys(SLOT).forEach((slot) => {
+        h += `<div class="section-title">${SLOT[slot]}</div>`;
+        const items = DEFAULT_SKIN[slot].map((d) => ({ id: d.id, name: d.name, owned: true, price: 0 })).concat(groups[slot] || []);
+        h += items.map((i) => {
+          const on = D.eq[slot] === i.id;
+          return `<div class="gm-row"><div class="l"><div class="t">${E(i.name)}</div><div class="s">${i.price ? fmt(i.price) + ' Coins' : 'Bawaan'}</div></div>` +
+            (on ? '<button class="gm-mini alt" disabled>Dipakai</button>' : i.owned ? `<button class="gm-mini" data-equip="${i.id}">Pakai</button>` : `<button class="gm-mini" data-buy="${i.id}" ${D.coins < i.price ? 'disabled' : ''}>Beli</button>`) + '</div>';
+        }).join('');
+      });
+      document.getElementById('gm-shop').innerHTML = h;
+    }
+    function paintMe() {
+      document.getElementById('gm-ach').innerHTML = D.achievements.map((a) => `<div class="gm-row gm-ach${a.done ? ' done' : ''}"><div class="l"><div class="t">${E(a.name)}</div><div class="s">${E(a.desc)}</div></div><div class="s">${a.coins ? '+' + a.coins + ' Coins' : ''}</div></div>`).join('');
+      const nm = {}; D.games.forEach((g) => { nm[g.id] = g.name; });
+      document.getElementById('gm-hist').innerHTML = D.history.length ? D.history.map((h) => `<div class="gm-row"><div class="l"><div class="t">${E(nm[h.g] || h.g)} \u00b7 ${fmt(h.s)}</div><div class="s">${new Date(h.t).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</div></div><div class="s">${h.w ? 'Menang \u00b7 ' : ''}+${h.xp} XP \u00b7 +${h.c}</div></div>`).join('') : '<div class="text-muted text-sm text-center" style="padding:20px">Belum ada permainan</div>';
+    }
+    async function loadBoard() {
+      const cats = [['xp', 'XP Game']].concat(D.games.map((g) => [g.id, g.name]));
+      document.getElementById('gm-cats').innerHTML = cats.map((c) => `<button class="gm-chip${c[0] === cat ? ' on' : ''}" data-cat="${c[0]}">${E(c[1])}</button>`).join('');
+      const el = document.getElementById('gm-board');
+      try {
+        const r = (await api('GET', '/api/games/board?cat=' + cat)).data;
+        el.innerHTML = r.rows.length ? r.rows.map((x) => `<div class="gm-row${x.me ? ' me' : ''}"><div class="gm-rank">${x.rank}</div><div class="l" style="flex:1"><div class="t">${E(x.name)}</div></div><b>${fmt(x.score)}</b></div>`).join('') +
+          (r.me && r.me.rank > 20 ? `<div class="gm-row me"><div class="gm-rank">${r.me.rank}</div><div class="l" style="flex:1"><div class="t">Kamu</div></div><b>${fmt(r.me.score)}</b></div>` : '') : '<div class="text-muted text-sm text-center" style="padding:20px">Belum ada skor</div>';
+      } catch (e) { el.innerHTML = '<div class="text-muted text-sm text-center" style="padding:20px">Gagal memuat</div>'; }
+    }
+    async function loadAdmin() {
+      const el = document.getElementById('gm-admin');
+      const r = (await api('GET', '/api/admin/games')).data;
+      el.innerHTML = `<div class="gm-xs" style="margin-bottom:8px">${fmt(r.players)} pemain</div>` + r.games.map((g) => `
+        <div class="gm-row gm-adm" style="flex-direction:column;align-items:stretch" data-id="${g.id}">
+          <div style="display:flex;justify-content:space-between"><div class="t">${E(g.name)}</div><div class="s">${fmt(g.plays)}x main \u00b7 ${fmt(g.players)} pemain</div></div>
+          <div class="gm-adm-grid">
+            <label><input type="checkbox" data-f="enabled" ${g.enabled ? 'checked' : ''}> Aktif</label>
+            <label>XP maks <input class="form-input" type="number" min="0" max="50" data-f="xp" value="${g.xp}"></label>
+            <label>Coins maks <input class="form-input" type="number" min="0" max="200" data-f="coins" value="${g.coins}"></label>
+            <button class="gm-mini" data-save>Simpan</button>
+            <button class="gm-mini alt" data-reset="${g.id}">Reset Papan</button>
+          </div>
+        </div>`).join('') + '<div style="margin-top:6px"><button class="gm-mini alt" data-reset="all">Reset Semua Papan</button></div>';
+    }
+    async function refresh() {
+      D = (await api('GET', '/api/games/overview')).data;
+      paintSum(); paintDaily(); paintGames(); paintShop(); paintMe();
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      try { initParticles(); } catch (e) { /* abaikan */ }
+      Nav.init('games');
+      let user = null;
+      try { user = await Auth.init({ waitProfile: false }); } catch (err) { Toast.error(err.message || 'Gagal terhubung. Coba refresh halaman.'); return; }
+      if (!user) { window.location.href = '/login'; return; }
+      try { await refresh(); } catch (e) { Toast.error(e.message || 'Gagal memuat'); return; }
+      api('GET', '/api/admin/games').then(() => { admin = true; document.getElementById('tab-admin').hidden = false; }).catch(() => {});
+
+      document.getElementById('gm-tabs').addEventListener('click', async (e) => {
+        const b = e.target.closest('.gm-tab'); if (!b) return;
+        document.querySelectorAll('.gm-tab').forEach((x) => x.classList.toggle('on', x === b));
+        document.querySelectorAll('.gm-pane').forEach((p) => { p.hidden = p.id !== 'p-' + b.dataset.p; });
+        if (b.dataset.p === 'board') loadBoard();
+        if (b.dataset.p === 'admin') loadAdmin().catch((er) => Toast.error(er.message));
+      });
+      document.addEventListener('click', async (e) => {
+        const t = e.target;
+        try {
+          const card = t.closest('[data-g]');
+          if (card && card.classList.contains('gm-card')) { location.href = '/play?g=' + card.dataset.g; return; }
+          if (t.dataset.login !== undefined) { const r = (await api('POST', '/api/games/daily')).data; Toast.success('+' + r.xp + ' XP, +' + r.coins + ' Coins'); await refresh(); }
+          else if (t.dataset.mission) { const r = (await api('POST', '/api/games/mission/claim', { id: t.dataset.mission })).data; Toast.success('+' + r.xp + ' XP, +' + r.coins + ' Coins'); await refresh(); }
+          else if (t.dataset.buy) { await api('POST', '/api/games/shop/buy', { item: t.dataset.buy }); Toast.success('Berhasil dibeli'); await refresh(); }
+          else if (t.dataset.equip) { await api('POST', '/api/games/shop/equip', { item: t.dataset.equip }); await refresh(); }
+          else if (t.dataset.cat) { cat = t.dataset.cat; loadBoard(); }
+          else if (t.dataset.save !== undefined) {
+            const row = t.closest('[data-id]');
+            const v = (f) => row.querySelector('[data-f=' + f + ']');
+            await api('PUT', '/api/admin/games', { id: row.dataset.id, enabled: v('enabled').checked, xp: Number(v('xp').value), coins: Number(v('coins').value) });
+            Toast.success('Tersimpan'); await refresh();
+          } else if (t.dataset.reset) {
+            const id = t.dataset.reset;
+            if (!confirm('Reset papan skor ' + (id === 'all' ? 'SEMUA game' : id) + '? Tidak bisa dibatalkan.')) return;
+            if (prompt('Ketik RESET untuk konfirmasi') !== 'RESET') return;
+            await api('POST', '/api/admin/games/reset-board', { game: id, confirm: 'RESET' }); Toast.success('Papan direset'); loadAdmin();
+          }
+        } catch (err) { Toast.error(err.message || 'Gagal'); }
+      });
+    });
+  </script>
+  <script src="/assets/js/backsound.js?v=10"></script>
+</body>
+</html>
