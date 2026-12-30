@@ -39,8 +39,16 @@
         '<div class="gt-bar"><button class="gt-btn" data-act="boost"></button><button class="gt-btn coin" data-act="cash"></button></div>' +
         '<div class="gt-mult">' + [1, 10, 100, 'max'].map((m) => '<button data-m="' + m + '" class="' + (m === mult ? 'on' : '') + '">' + (m === 'max' ? 'Max' : 'x' + m) + '</button>').join('') + '</div></div>' +
         '<div class="gt-sign"><span>' + sign[0] + '</span><span>' + sign[1] + '</span></div>';
+      if (st.mine) {
+        const m = st.mine, part = (key, p, name, icon) => '<div class="gt-part' + (m.limit === key ? ' warn' : '') + '" data-part="' + key + '"><div class="gt-pic">' + icon + '</div>' +
+          '<div class="gt-mgr2' + (p.manager ? ' on' : '') + '">\u{1F474}</div><b>' + name + '</b><span class="gt-plv">Level ' + p.level + '</span><span class="gt-pcap" data-pc="' + key + '"></span>' +
+          (m.limit === key ? '<em class="gt-lim">Penghambat</em>' : '') + (p.next ? '<small>Level ' + p.next + ' \u2192 x2</small>' : '') +
+          '<div class="gt-pbtn">' + (p.manager ? '' : '<button class="gt-hire" data-hire="' + (key === 'el' ? 'e' : 'w') + '">Manajer \u00b7 ' + fmt(p.hire) + '</button>') +
+          '<button class="gt-up" data-up="' + (key === 'el' ? 'e' : 'w') + '"></button></div></div>';
+        h += '<div class="gt-surf"><div class="gt-flow" id="gt-flow"></div><div class="gt-parts">' + part('el', m.elev, 'Elevator', '\u{1F3D7}\uFE0F') + part('wa', m.ware, 'Gudang', '\u{1F3E0}') + '</div></div>';
+      }
       st.stations.forEach((s) => {
-        h += '<div class="gt-room r' + s.k + (s.locked ? ' locked' : '') + '" data-k="' + s.k + '">';
+        h += '<div class="gt-room' + (st.mine ? ' gt-mine' : '') + ' r' + s.k + (s.locked ? ' locked' : '') + '" data-k="' + s.k + '">';
         if (s.locked) {
           h += '<div class="gt-name">' + esc(s.name) + '</div><button class="gt-unlock" data-unlock="' + s.k + '">Buka \u00b7 <i>' + fmt(s.unlock) + '</i></button>';
         } else {
@@ -67,6 +75,16 @@
       else { bt.textContent = 'Boost ' + mmss(st.boost.readyAt - ns); bt.disabled = true; }
       const ct = $('[data-act=cash]'), coins = Math.min(Math.floor(res / st.cash.per), st.cash.coinsLeft);
       ct.textContent = 'Tukar ' + (coins > 0 ? '+' + coins + ' Coins' : 'Coins'); ct.disabled = res < st.cash.min || st.cash.coinsLeft <= 0;
+      if (st.mine) {
+        const m = st.mine, mx = factor() / (boosting() ? 1 : 1);
+        $('#gt-flow').textContent = 'Tambang ' + fmt(m.P) + '/dtk  \u2192  Elevator ' + fmt(m.E) + '  \u2192  Gudang ' + fmt(m.W);
+        [['el', m.elev, 'e'], ['wa', m.ware, 'w']].forEach(([key, p, ch]) => {
+          const c = el.querySelector('[data-pc="' + key + '"]'); if (c) c.textContent = fmt(p.cap) + '/dtk';
+          const hb = el.querySelector('[data-hire="' + ch + '"]'); if (hb) hb.disabled = res < p.hire;
+          const pl = plan(p, res), ub = el.querySelector('[data-up="' + ch + '"]');
+          ub.textContent = p.maxed ? 'MAX' : '\u2B06 ' + (pl.n > 1 ? '+' + pl.n + ' \u00b7 ' : '') + fmt(pl.cost); ub.disabled = p.maxed || pl.n < 1 || res < pl.cost;
+        });
+      }
       st.stations.forEach((s) => {
         const room = el.querySelector('.gt-room[data-k="' + s.k + '"]'); if (!room) return;
         if (s.locked) { room.querySelector('.gt-unlock').disabled = res < s.unlock; return; }
@@ -93,8 +111,9 @@
       const b = e.target.closest('button');
       if (b && b.dataset.m) { mult = b.dataset.m === 'max' ? 'max' : Number(b.dataset.m); el.querySelectorAll('.gt-mult button').forEach((x) => x.classList.toggle('on', x === b)); tick(); return; }
       if (b && !b.disabled) {
-        if (b.dataset.up) { await call('upgrade', { k: Number(b.dataset.up), n: mult }); ctx.sfx('place'); }
-        else if (b.dataset.hire) { await call('hire', { k: Number(b.dataset.hire) }); ctx.sfx('merge'); }
+        const kid = (v) => (v === 'e' || v === 'w' ? v : Number(v));
+        if (b.dataset.up) { await call('upgrade', { k: kid(b.dataset.up), n: mult }); ctx.sfx('place'); }
+        else if (b.dataset.hire) { await call('hire', { k: kid(b.dataset.hire) }); ctx.sfx('merge'); }
         else if (b.dataset.unlock) { await call('unlock', { k: Number(b.dataset.unlock) }); ctx.sfx('clear'); }
         else if (b.dataset.act === 'boost') { await call('boost', {}); ctx.sfx('clear'); }
         else if (b.dataset.act === 'cash') { const r = await call('cashout', {}); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('win'); } }

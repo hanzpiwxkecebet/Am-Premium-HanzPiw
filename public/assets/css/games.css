@@ -171,3 +171,20 @@ html.lite .gm-card, html.lite .gk-ov { backdrop-filter: none; }
 .gt-unlock { background: linear-gradient(135deg, #1fbf75, #2bc4e0); color: #04210f; width: 100%; margin-top: 8px; } .gt-unlock i { font-style: normal; }
 html.lite .gt-w.run { animation: none; }
 @media (prefers-reduced-motion: reduce) { .gt-w.run { animation: none; } }
+
+/* Mining: permukaan (elevator & gudang) + lapisan tanah */
+.gt-surf { border-radius: 16px 16px 0 0; padding: 8px 8px 10px; background: linear-gradient(#5fb4ff, #bfe6ff 60%, #6ccf5a 60%, #4aa83c); border: 2px solid rgba(255,255,255,.18); border-bottom: 0; margin-bottom: 0; color: #10202e; }
+.gt-flow { text-align: center; font-size: .72rem; font-weight: 800; margin-bottom: 6px; color: #10202e; }
+.gt-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gt-part { position: relative; padding: 8px; border-radius: 12px; background: rgba(16,32,46,.88); color: #fff; display: flex; flex-direction: column; gap: 2px; }
+.gt-part.warn { box-shadow: 0 0 0 2px #ff5b6e; }
+.gt-pic { font-size: 1.8rem; } .gt-mgr2 { position: absolute; right: 8px; top: 8px; font-size: 1.5rem; filter: grayscale(1) brightness(.6); } .gt-mgr2.on { filter: none; }
+.gt-plv { font-size: .7rem; color: #ffb52e; font-weight: 900; } .gt-pcap { font-size: .8rem; color: #6ee08a; font-weight: 800; }
+.gt-lim { font-style: normal; font-size: .65rem; color: #ff8c9a; font-weight: 900; } .gt-part small { font-size: .62rem; color: rgba(255,255,255,.55); }
+.gt-pbtn { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.gt-pbtn .gt-up, .gt-pbtn .gt-hire { padding: 9px 4px; font-size: .78rem; }
+.gt-mine { border-radius: 0; margin-bottom: 0; border-top: 2px solid #3a2417; }
+.gt-mine:last-child { border-radius: 0 0 16px 16px; margin-bottom: 10px; }
+.gt-mine.r0 { background: linear-gradient(#6b4630, #4a2f20); } .gt-mine.r1 { background: linear-gradient(#5e3d2b, #432a1c); } .gt-mine.r2 { background: linear-gradient(#4f4a52, #34303a); }
+.gt-mine.r3 { background: linear-gradient(#6a5524, #473817); } .gt-mine.r4 { background: linear-gradient(#274e64, #19394a); } .gt-mine.r5 { background: linear-gradient(#5a2a6a, #3c1a48); }
+.gt-mine .gt-scene { background: repeating-linear-gradient(90deg, rgba(0,0,0,.12) 0 22px, transparent 22px 44px); }

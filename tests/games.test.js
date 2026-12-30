@@ -208,3 +208,23 @@ test('Tycoon: tukar Coins & batas harian dari admin', async () => {
   await assert.rejects(idle.cashout(db, 'u1', 'user', 'miner', T0), /Batas tukar/);
   await assert.rejects(gs.start(db, 'u1', 'miner', T0), /tidak ditemukan/);
 });
+
+test('Mining: hasil dibatasi elevator & gudang, manajer x2, bisa ditingkatkan', async () => {
+  const db = await setup();
+  // 1 tambang level 50 (+milestone x8 = 400/s) dengan manajer; elevator & gudang level 1 -> hasil dibatasi
+  db.ref('gameTycoon/u1/miner').set({ res: 1e9, total: 0, t: T0, st: { 0: { l: 50, m: 1, s: 0 } } });
+  let st = await idle.get(db, 'u1', 'miner', T0);
+  assert.equal(st.mine.P, 400); assert.equal(st.mine.E, 6); assert.ok(Math.abs(st.mine.W - 5.1) < 1e-9);
+  assert.equal(st.mine.limit, 'wa'); assert.ok(Math.abs(st.rate - 5.1) < 1e-9);
+  st = await idle.hire(db, 'u1', 'miner', 'w', T0);
+  assert.ok(Math.abs(st.mine.W - 10.2) < 1e-9); assert.equal(st.mine.ware.manager, true);
+  st = await idle.upgrade(db, 'u1', 'miner', 'w', 10, T0);
+  assert.equal(st.mine.ware.level, 11);
+  st = await idle.upgrade(db, 'u1', 'miner', 'e', 'max', T0);
+  assert.ok(st.mine.elev.level > 1);
+  await assert.rejects(idle.upgrade(db, 'u1', 'factory', 'e', 1, T0), /Tidak tersedia/);
+  // offline mengikuti throughput terbatas
+  const t2 = T0 + 1000;
+  const a = await idle.get(db, 'u1', 'miner', T0 + 1000 * 3600);
+  assert.ok(a.res > st.res); assert.ok(a.res - st.res <= Math.min(a.mine.P, a.mine.E, a.mine.W) * 3600 + 1);
+});
