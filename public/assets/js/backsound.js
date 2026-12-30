@@ -55,7 +55,7 @@ if (!window.amStatus) {
   function cleanList(arr) {
     var out = [];
     if (!Array.isArray(arr)) return out;
-    for (var i = 0; i < arr.length && out.length < 60; i++) {
+    for (var i = 0; i < arr.length; i++) {
       var s = arr[i];
       if (s && validUrl(s.url)) out.push({ title: String(s.title || '').substring(0, 60) || ('Lagu ' + (out.length + 1)), url: s.url, cat: String(s.cat || '').toUpperCase().substring(0, 20) });
     }
