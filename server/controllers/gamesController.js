@@ -28,6 +28,7 @@ const myCosmetics = wrap(async (req, db) => { const s = await gs.getStats(db, re
 
 const idleGet = wrap((req, db) => idle.get(db, req.user.uid, String(req.query.g || ''), Date.now(), req.user.name));
 const idleUp = wrap((req, db) => idle.upgrade(db, req.user.uid, String(b(req).g || ''), String(b(req).item || '')));
+const idleTap = wrap((req, db) => idle.tap(db, req.user.uid, String(b(req).g || ''), b(req).n));
 const idleBoost = wrap((req, db) => idle.boost(db, req.user.uid, String(b(req).g || '')));
 const idleCash = wrap((req, db) => idle.cashout(db, req.user.uid, req.user.role, String(b(req).g || '')));
 
@@ -62,4 +63,4 @@ const adminReset = wrap(async (req, db) => {
   return { ok: true };
 });
 
-module.exports = { idleGet, idleUp, idleBoost, idleCash, overview, start, submit, daily, claim, buy, equip, board, saveGet, savePut, saveDel, myCosmetics, adminGet, adminPut, adminReset };
+module.exports = { idleTap, idleGet, idleUp, idleBoost, idleCash, overview, start, submit, daily, claim, buy, equip, board, saveGet, savePut, saveDel, myCosmetics, adminGet, adminPut, adminReset };

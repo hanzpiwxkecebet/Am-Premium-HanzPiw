@@ -8,6 +8,7 @@ const uid = (req) => req.user.uid;
 const startLimit = dbRateLimit({ name: 'game-start', windowMs: 60 * 1000, max: 20, key: uid, message: 'Terlalu cepat memulai permainan.' });
 const submitLimit = dbRateLimit({ name: 'game-submit', windowMs: 60 * 1000, max: 20, key: uid, message: 'Terlalu cepat mengirim skor.' });
 const saveLimit = dbRateLimit({ name: 'game-save', windowMs: 60 * 1000, max: 30, key: uid, message: 'Terlalu sering menyimpan.' });
+const tapLimit = dbRateLimit({ name: 'game-tap', windowMs: 60 * 1000, max: 90, key: uid, message: 'Terlalu cepat.' });
 const shopLimit = dbRateLimit({ name: 'game-shop', windowMs: 60 * 1000, max: 20, key: uid, message: 'Terlalu cepat.' });
 
 router.get('/overview', verifyToken, c.overview);
@@ -21,6 +22,7 @@ router.post('/shop/buy', verifyToken, shopLimit, c.buy);
 router.post('/shop/equip', verifyToken, shopLimit, c.equip);
 router.get('/idle', verifyToken, c.idleGet);
 router.post('/idle/upgrade', verifyToken, shopLimit, c.idleUp);
+router.post('/idle/tap', verifyToken, tapLimit, c.idleTap);
 router.post('/idle/boost', verifyToken, shopLimit, c.idleBoost);
 router.post('/idle/cashout', verifyToken, shopLimit, c.idleCash);
 router.get('/save', verifyToken, c.saveGet);

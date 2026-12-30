@@ -9,6 +9,8 @@ const PER_COIN = 200;           // 200 produksi = 1 Coin
 const MIN_CASH = 200;
 const XP_CASHOUTS = 4;          // cashout berhadiah XP per hari
 const BOOST_MS = 60 * 1000, BOOST_CD = 3600 * 1000;
+const TAP_MAX = 30, TAP_RATE = 8;   // ketukan manual: maks 8/detik (tabungan 30)
+const tapGain = (cfg, s) => 1 + baseRate(cfg, s) * 0.05;
 const EFF_MAX = 10, EFF_BASE = 500, EFF_GROW = 3, EFF_MULT = 1.25;
 
 const IDLE = {
@@ -26,7 +28,7 @@ const effCost = (lv) => EFF_BASE * Math.pow(EFF_GROW, lv);
 
 function norm(raw, now) {
   const s = raw && typeof raw === 'object' ? raw : {};
-  return { res: Math.max(0, num(s.res)), total: Math.max(0, num(s.total)), t: num(s.t, now), items: s.items || {}, mult: num(s.mult), boostUntil: num(s.boostUntil), boostAt: num(s.boostAt), day: s.day || '', ic: num(s.ic), ix: num(s.ix) };
+  return { res: Math.max(0, num(s.res)), total: Math.max(0, num(s.total)), t: num(s.t, now), items: s.items || {}, mult: num(s.mult), boostUntil: num(s.boostUntil), boostAt: num(s.boostAt), day: s.day || '', ic: num(s.ic), ix: num(s.ix), tapBank: s.tapBank == null ? TAP_MAX : num(s.tapBank), tapAt: num(s.tapAt, now) };
 }
 function baseRate(cfg, s) {
   let r = 0; cfg.items.forEach((it) => { r += num(s.items[it.id]) * it.rate; });
@@ -49,6 +51,7 @@ function view(cfg, s, now, ccfg) {
     items: cfg.items.map((it) => ({ id: it.id, name: it.name, rate: it.rate, count: num(s.items[it.id]), cost: cost(it, num(s.items[it.id])) })),
     eff: cfg.special === 'eff' ? { lv: s.mult, max: EFF_MAX, cost: s.mult >= EFF_MAX ? null : effCost(s.mult), mult: Math.pow(EFF_MULT, s.mult) } : null,
     boost: cfg.special === 'boost' ? { until: s.boostUntil, readyAt: s.boostAt + BOOST_CD, ready: now >= s.boostAt + BOOST_CD, ms: BOOST_MS } : null,
+    tap: { gain: tapGain(cfg, s), max: TAP_MAX },
     cash: { per: PER_COIN, min: MIN_CASH, coinsLeft: Math.max(0, ccfg.coins - ic), xpLeft: Math.max(0, XP_CASHOUTS - ix) },
   };
 }
@@ -97,6 +100,17 @@ async function upgrade(db, uid, game, item, now = Date.now()) {
     return finish(cfg, s, now, conf);
   })).st;
 }
+async function tap(db, uid, game, n, now = Date.now()) {
+  n = Math.max(0, Math.min(TAP_MAX, Math.floor(num(n))));
+  if (!n) throw fail(400, 'Data tidak valid');
+  return (await mutate(db, uid, game, now, (s, cfg, conf) => {
+    const bank = Math.min(TAP_MAX, s.tapBank + Math.max(0, now - s.tapAt) / 1000 * TAP_RATE);
+    const used = Math.min(n, Math.floor(bank));
+    s.tapBank = bank - used; s.tapAt = now;
+    const g = used * tapGain(cfg, s); s.res += g; s.total += g;
+    return finish(cfg, s, now, conf);
+  })).st;
+}
 async function boost(db, uid, game, now = Date.now()) {
   return (await mutate(db, uid, game, now, (s, cfg, conf) => {
     if (cfg.special !== 'boost') return { abort: true, why: 'Tidak tersedia' };
@@ -122,4 +136,4 @@ async function cashout(db, uid, role, game, now = Date.now()) {
   if (gotXp) { const lv = await level.award(db, uid, 'bonus', { role, amount: r.conf.xp, maxBonus: 100, now }); xp = lv.gained || 0; }
   return Object.assign({}, r.st, { paid: { coins: paid, xp } });
 }
-module.exports = { IDLE, OFFLINE_CAP, PER_COIN, MIN_CASH, get, upgrade, boost, cashout, accrue, baseRate, cost };
+module.exports = { tap, IDLE, OFFLINE_CAP, PER_COIN, MIN_CASH, get, upgrade, boost, cashout, accrue, baseRate, cost };

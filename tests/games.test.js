@@ -203,3 +203,13 @@ test('Idle Factory: efisiensi menaikkan produksi', async () => {
   const st = await idle.upgrade(db, 'u1', 'factory', 'eff', T0);
   assert.ok(st.rate > before); assert.equal(st.eff.lv, 1);
 });
+
+test('Idle: ketukan manual dibatasi 8/detik', async () => {
+  const db = await setup();
+  await idle.get(db, 'u1', 'factory', T0, 'T');
+  let st = await idle.tap(db, 'u1', 'factory', 30, T0);
+  assert.ok(Math.abs(st.res - 30) < 0.01);                 // tabungan awal 30
+  st = await idle.tap(db, 'u1', 'factory', 30, T0 + 500);  // pulih ~4 ketukan
+  assert.ok(st.res <= 30 + 4.1 && st.res >= 33.9);
+  await assert.rejects(idle.tap(db, 'u1', 'factory', 0, T0), /tidak valid/);
+});

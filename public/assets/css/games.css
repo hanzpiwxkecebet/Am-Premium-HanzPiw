@@ -146,3 +146,6 @@ html.lite .gm-card, html.lite .gk-ov { backdrop-filter: none; }
 .gid-info span { font-size: .75rem; color: rgba(255,255,255,.6); }
 .gid-buy { min-width: 74px; padding: 9px 12px; border-radius: 10px; border: 0; background: linear-gradient(135deg, #4a7dff, #a45cff); color: #fff; font-weight: 800; cursor: pointer; }
 .gk-hud[hidden], .gk-ic[hidden] { display: none; }
+
+.gid-tap { flex: 1 1 100%; padding: 16px 8px; border-radius: 14px; border: 0; background: linear-gradient(135deg, #1fbf75, #2bc4e0); color: #04210f; font-weight: 900; font-size: 1.05rem; cursor: pointer; user-select: none; }
+.gid-tap:active { transform: scale(.97); }

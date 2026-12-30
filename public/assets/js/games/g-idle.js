@@ -15,13 +15,13 @@
     ctx.stage.appendChild(el);
     el.innerHTML = '<div class="gid-top"><div class="gid-res"><b id="gid-n">0</b><span id="gid-u"></span></div><div class="gid-rate" id="gid-r"></div></div>' +
       '<div class="gid-act" id="gid-a"></div><div class="gid-list" id="gid-l"></div>';
-    let st = null, base = 0, timer = 0, busy = false;
+    let st = null, base = 0, timer = 0, busy = false, pend = 0, flushT = 0;
     const $ = (s) => el.querySelector(s);
-    const cur = () => (st ? st.res + st.rate * (Date.now() - base) / 1000 : 0);
+    const cur = () => (st ? st.res + st.rate * (Date.now() - base) / 1000 + pend * st.tap.gain : 0);
     function apply(s) { st = s; base = Date.now(); paint(); }
     function paint() {
       $('#gid-u').textContent = st.resName;
-      let a = '';
+      let a = '<button class="gid-tap" data-act="tap"></button>';
       if (st.boost) a += '<button class="gid-btn" data-act="boost"></button>';
       if (st.eff) a += '<button class="gid-btn" data-act="eff"></button>';
       a += '<button class="gid-btn coin" data-act="cash"></button>';
@@ -35,6 +35,7 @@
       $('#gid-n').textContent = fmt(r);
       $('#gid-r').textContent = '+' + fmt(st.rate) + '/dtk' + (st.boost && st.boost.until > st.now + (Date.now() - base) ? ' \u00b7 Boost x2' : '');
       el.querySelectorAll('.gid-buy').forEach((b) => { const it = st.items.find((x) => x.id === b.dataset.item); b.textContent = fmt(it.cost); b.disabled = r < it.cost; });
+      const tp = $('[data-act=tap]'); if (tp) tp.textContent = 'Produksi Manual +' + fmt(st.tap.gain);
       const bt = $('[data-act=boost]');
       if (bt) {
         const serverNow = st.now + (Date.now() - base);
@@ -48,14 +49,21 @@
       const coins = Math.min(Math.floor(r / st.cash.per), st.cash.coinsLeft);
       c.textContent = 'Tukar ' + (coins > 0 ? '+' + coins + ' Coins' : 'Coins'); c.disabled = r < st.cash.min || st.cash.coinsLeft <= 0;
     }
+    async function flush() {
+      if (!pend) return;
+      const n = pend; pend = 0;
+      try { const r = await ctx.api('POST', '/api/games/idle/tap', { g: ctx.id, n }); const keep = pend; apply(r.data); pend = keep; }
+      catch (e) { ctx.toast(e.message || 'Gagal'); try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (x) { /* abaikan */ } }
+    }
     async function call(path, body) {
-      if (busy) return; busy = true;
+      if (busy) return; busy = true; await flush();
       try { const r = await ctx.api('POST', '/api/games/idle/' + path, Object.assign({ g: ctx.id }, body || {})); apply(r.data); return r.data; }
       catch (e) { ctx.toast(e.message || 'Gagal'); try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (x) { /* abaikan */ } }
       finally { busy = false; }
     }
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.act === 'tap') { pend++; ctx.sfx('tap'); tick(); clearTimeout(flushT); flushT = setTimeout(flush, pend >= 20 ? 0 : 450); return; }
       if (b.dataset.item) { await call('upgrade', { item: b.dataset.item }); ctx.sfx('place'); }
       else if (b.dataset.act === 'eff') { await call('upgrade', { item: 'eff' }); ctx.sfx('merge'); }
       else if (b.dataset.act === 'boost') { await call('boost'); ctx.sfx('clear'); }
