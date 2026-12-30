@@ -21,6 +21,8 @@ const GAMES = {
   'watersort': { name: 'Water Sort', orient: 'p', xp: 12, coins: 20, target: 200,  rate: 100, slack: 100,  winScore: 0 },
   'blockblast':{ name: 'Block Blast',orient: 'p', xp: 12, coins: 20, target: 2000, rate: 300, slack: 300,  winScore: 1500 },
   'bubblepop': { name: 'Bubble Pop', orient: 'p', xp: 12, coins: 20, target: 1500, rate: 400, slack: 300,  winScore: 800 },
+  'miner':     { name: 'Mining Tycoon', orient: 'p', xp: 5, coins: 150, idle: true },
+  'factory':   { name: 'Idle Factory', orient: 'p', xp: 5, coins: 150, idle: true },
   'caring':    { name: 'Caring Animals', orient: 'p', xp: 10, coins: 15, target: 150, rate: 25, slack: 20, winScore: 120 },
 };
 const MIN_SECONDS = 10;          // di bawah ini tidak ada hadiah
@@ -51,7 +53,7 @@ const ACH = [
   { id: 'play10',  name: 'Pemain Setia',    desc: 'Selesaikan 10 permainan',       coins: 50,  ok: (s) => s.played >= 10 },
   { id: 'play50',  name: 'Gamer Sejati',    desc: 'Selesaikan 50 permainan',       coins: 150, ok: (s) => s.played >= 50 },
   { id: 'win5',    name: 'Pemenang',        desc: 'Menang 5 kali',                 coins: 80,  ok: (s) => s.wins >= 5 },
-  { id: 'all4',    name: 'Serba Bisa',      desc: 'Mainkan semua game',            coins: 100, ok: (s) => Object.keys(GAMES).every((g) => s.byGame[g] && s.byGame[g].p > 0) },
+  { id: 'all4',    name: 'Serba Bisa',      desc: 'Mainkan semua game',            coins: 100, ok: (s) => Object.keys(GAMES).filter((g) => !GAMES[g].idle).every((g) => s.byGame[g] && s.byGame[g].p > 0) },
   { id: 'rich',    name: 'Kaya Coins',      desc: 'Kumpulkan 500 Coins',           coins: 0,   ok: (s) => s.coins >= 500 },
   { id: 'snake20', name: 'Ular Panjang',    desc: 'Snake skor 20',                 coins: 60,  ok: (s) => (s.byGame.snake || {}).best >= 20 },
   { id: 'bubble1000', name: 'Pemecah Gelembung', desc: 'Bubble Pop skor 1.000', coins: 80, ok: (s) => (s.byGame.bubblepop || {}).best >= 1000 },
@@ -68,7 +70,7 @@ async function config(db) {
   for (const id of Object.keys(GAMES)) {
     const g = GAMES[id], c = raw[id] || {};
     out[id] = {
-      id, name: g.name, orient: g.orient,
+      id, name: g.name, orient: g.orient, idle: !!g.idle,
       enabled: c.enabled !== false,
       xp: Math.max(0, Math.min(50, Math.floor(num(c.xp, g.xp)))),
       coins: Math.max(0, Math.min(200, Math.floor(num(c.coins, g.coins)))),
@@ -117,7 +119,7 @@ function missionList(s) {
 // ---- sesi ----
 async function start(db, uid, game, now = Date.now()) {
   const cfg = await config(db);
-  if (!GAMES[game]) throw fail(400, 'Game tidak ditemukan');
+  if (!GAMES[game] || GAMES[game].idle) throw fail(400, 'Game tidak ditemukan');
   if (!cfg[game].enabled) throw fail(403, 'Game sedang dinonaktifkan', 'disabled');
   const id = crypto.randomBytes(9).toString('hex');
   await db.ref(`gameSess/${uid}`).set({ id, g: game, t: now });
@@ -195,6 +197,9 @@ async function submit(db, uid, role, name, body, now = Date.now()) {
   };
 }
 
+async function addCoins(db, uid, n, now = Date.now()) {
+  if (n > 0) await mutateStats(db, uid, now, (s) => { s.coins += n; return { ok: true }; });
+}
 async function pushHistory(db, uid, entry) {
   const first = (await db.ref(`gameHistory/${uid}`).once('value')).val();
   await db.ref(`gameHistory/${uid}`).transaction((cur) => {
@@ -297,7 +302,7 @@ async function overview(db, uid, role, now = Date.now()) {
     db.ref('gameCount').once('value').then((x) => x.val() || {}),
   ]);
   const games = Object.values(cfg).map((c) => ({
-    id: c.id, name: c.name, orient: c.orient, enabled: c.enabled, xp: c.xp, coins: c.coins,
+    id: c.id, name: c.name, orient: c.orient, idle: c.idle, enabled: c.enabled, xp: c.xp, coins: c.coins,
     best: num((s.byGame[c.id] || {}).best), plays: num((s.byGame[c.id] || {}).p), count: num(counts[c.id]),
     left: Math.max(0, REWARDED_PLAYS - num(s.daily.plays[c.id])),
   }));
@@ -315,5 +320,5 @@ async function overview(db, uid, role, now = Date.now()) {
 
 module.exports = {
   GAMES, ITEMS, MISSIONS, ACH, MIN_SECONDS, DAY_XP_CAP, DAY_COIN_CAP, REWARDED_PLAYS, LOGIN_REWARD, dayOf,
-  config, getStats, start, submit, claimLogin, claimMission, buy, equip, saveProgress, loadProgress, clearProgress, board, overview,
+  config, getStats, addCoins, start, submit, claimLogin, claimMission, buy, equip, saveProgress, loadProgress, clearProgress, board, overview,
 };

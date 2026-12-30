@@ -165,3 +165,41 @@ test('game tahap 2 terdaftar & dihargai', async () => {
   const r = await playOnce(db, 'caring', 60, 40); assert.ok(r.xp > 0);
   const r2 = await playOnce(db, 'bubblepop', 600, 60, {}, T0 + 90000); assert.ok(r2.xp > 0);
 });
+
+const idle = require('../server/services/gamesIdle');
+test('Idle: produksi dihitung server, offline dibatasi 8 jam, beli & tukar', async () => {
+  const db = await setup();
+  let st = await idle.get(db, 'u1', 'miner', T0, 'T');
+  assert.equal(st.res, 0);
+  await assert.rejects(idle.upgrade(db, 'u1', 'miner', 'm1', T0), /belum cukup/);
+  db.ref('gameIdle/u1/miner/res').set(100);
+  st = await idle.upgrade(db, 'u1', 'miner', 'm1', T0);
+  assert.equal(st.items[0].count, 1); assert.equal(st.res, 85);
+  st = await idle.get(db, 'u1', 'miner', T0 + 20000);          // 0.5/dtk x 20 dtk
+  assert.ok(Math.abs(st.res - 95) < 0.01);
+  st = await idle.get(db, 'u1', 'miner', T0 + 20000 + 100 * 3600 * 1000);   // dibatasi 8 jam
+  assert.ok(Math.abs(st.res - (95 + 0.5 * 8 * 3600)) < 0.5);
+  // boost x2 selama 60 dtk, lalu cooldown
+  const t1 = T0 + 200 * 3600 * 1000;
+  await idle.get(db, 'u1', 'miner', t1);
+  await idle.boost(db, 'u1', 'miner', t1);
+  const a = await idle.get(db, 'u1', 'miner', t1 + 60000);
+  await assert.rejects(idle.boost(db, 'u1', 'miner', t1 + 61000), /belum siap/);
+  assert.ok(Math.abs(a.res - (await idle.get(db, 'u1', 'miner', t1 + 60000)).res) < 0.01);
+  // tukar ke Coins
+  const c = await idle.cashout(db, 'u1', 'user', 'miner', t1 + 62000);
+  assert.ok(c.paid.coins >= 1); assert.ok(c.paid.xp > 0);
+  assert.equal((await gs.getStats(db, 'u1', t1)).coins, c.paid.coins);
+  // batas harian Coins dari admin
+  db.ref('system/games/miner').set({ coins: 2, xp: 0 });
+  db.ref('gameIdle/u1/miner/res').set(100000);
+  await assert.rejects(idle.cashout(db, 'u1', 'user', 'miner', t1 + 63000), /Batas tukar/);
+  await assert.rejects(gs.start(db, 'u1', 'miner', T0), /tidak ditemukan/);
+});
+test('Idle Factory: efisiensi menaikkan produksi', async () => {
+  const db = await setup();
+  db.ref('gameIdle/u1/factory').set({ res: 1000, total: 0, t: T0, items: { f1: 2 } });
+  const before = (await idle.get(db, 'u1', 'factory', T0)).rate;
+  const st = await idle.upgrade(db, 'u1', 'factory', 'eff', T0);
+  assert.ok(st.rate > before); assert.equal(st.eff.lv, 1);
+});

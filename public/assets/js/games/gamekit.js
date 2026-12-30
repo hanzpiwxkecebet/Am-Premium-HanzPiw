@@ -1,7 +1,7 @@
 // Runtime bersama semua game: sesi ke server, HUD, jeda/ulang/keluar, layar selesai, suara, orientasi, layar penuh.
 (function () {
   const registry = {};
-  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p' } };
+  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p' }, miner: { name: 'Mining Tycoon', orient: 'p', idle: true }, factory: { name: 'Idle Factory', orient: 'p', idle: true } };
   const KEEP = { watersort: 1, caring: 1 };   // game yang simpanannya (level/hewan) tidak dihapus saat selesai
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,6 +52,15 @@
     const toast = (t) => { const e = $('#gk-toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1100); };
     const setScore = (n, label) => { $('#gk-score').textContent = Number(n).toLocaleString('id-ID'); if (label) $('#gk-lbl').textContent = label; };
 
+    if (meta.idle) {   // game idle: tanpa sesi/skor, server yang menghitung produksi
+      $('#gk-pause').hidden = true; $('#gk-fs').hidden = true; $('.gk-hud').hidden = true;
+      $('#gk-exit').onclick = () => { location.href = '/games'; };
+      $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); sfx('tap'); };
+      if (!registry[id]) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/g-idle.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+      if (!registry[id]) { stage.innerHTML = '<div class="gk-msg">Gagal memuat game</div>'; return; }
+      registry[id].create({ stage, api, toast, sfx, id });
+      return;
+    }
     try { const r = await api('GET', '/api/games/cosmetics'); eq = (r.data && r.data.eq) || {}; } catch (e) { /* skin bawaan */ }
     try { const r = await api('GET', '/api/games/overview'); const gm = (r.data.games || []).find((x) => x.id === id); best = gm ? gm.best : 0; if (gm && !gm.enabled) { root.innerHTML = '<div class="gk-msg">Game sedang dinonaktifkan</div><a class="gk-btn" href="/games">Kembali</a>'; return; } } catch (e) { /* lanjut */ }
     $('#gk-best').textContent = Number(best).toLocaleString('id-ID');

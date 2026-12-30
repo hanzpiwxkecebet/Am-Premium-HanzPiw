@@ -1,6 +1,7 @@
 // Games Center: endpoint pemain + admin dasar.
 const { getDb } = require('../config/firebase');
 const gs = require('../services/gamesService');
+const idle = require('../services/gamesIdle');
 
 const wrap = (fn) => async (req, res) => {
   try { return res.json({ success: true, data: await fn(req, getDb()) }); }
@@ -24,6 +25,11 @@ const saveGet = wrap(async (req, db) => ({ save: await gs.loadProgress(db, req.u
 const savePut = wrap((req, db) => gs.saveProgress(db, req.user.uid, String(b(req).game || ''), b(req).data));
 const saveDel = wrap((req, db) => gs.clearProgress(db, req.user.uid, String(req.query.g || '')).then(() => ({ ok: true })));
 const myCosmetics = wrap(async (req, db) => { const s = await gs.getStats(db, req.user.uid); return { eq: Object.assign({ snake: 'snk_classic', bb: 'bb_classic' }, s.eq) }; });
+
+const idleGet = wrap((req, db) => idle.get(db, req.user.uid, String(req.query.g || ''), Date.now(), req.user.name));
+const idleUp = wrap((req, db) => idle.upgrade(db, req.user.uid, String(b(req).g || ''), String(b(req).item || '')));
+const idleBoost = wrap((req, db) => idle.boost(db, req.user.uid, String(b(req).g || '')));
+const idleCash = wrap((req, db) => idle.cashout(db, req.user.uid, req.user.role, String(b(req).g || '')));
 
 // ---- admin ----
 const adminGet = wrap(async (req, db) => {
@@ -56,4 +62,4 @@ const adminReset = wrap(async (req, db) => {
   return { ok: true };
 });
 
-module.exports = { overview, start, submit, daily, claim, buy, equip, board, saveGet, savePut, saveDel, myCosmetics, adminGet, adminPut, adminReset };
+module.exports = { idleGet, idleUp, idleBoost, idleCash, overview, start, submit, daily, claim, buy, equip, board, saveGet, savePut, saveDel, myCosmetics, adminGet, adminPut, adminReset };

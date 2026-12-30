@@ -127,3 +127,22 @@ body.gk-body { margin: 0; overflow: hidden; touch-action: none; overscroll-behav
 .gca-acts button:active { transform: scale(.96); }
 
 html.lite .gm-card, html.lite .gk-ov { backdrop-filter: none; }
+
+/* Idle (Mining Tycoon / Idle Factory) */
+.gid { width: 100%; height: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px; padding: 8px 14px 14px; box-sizing: border-box; overflow-y: auto; touch-action: pan-y; }
+.gid-top { text-align: center; padding: 14px 8px 6px; }
+.gid-res b { font-size: 2.6rem; font-weight: 900; }
+.gid-res span { margin-left: 8px; color: rgba(255,255,255,.6); font-weight: 700; }
+.gid-rate { color: #6ee08a; font-weight: 800; margin-top: 2px; }
+.gid-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.gid-btn { flex: 1 1 140px; padding: 11px 8px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08); color: #fff; font-weight: 800; font-size: .82rem; cursor: pointer; }
+.gid-btn.coin { background: linear-gradient(135deg, #f5b82e, #ff8a3d); border: 0; color: #1b1200; }
+.gid-btn:disabled, .gid-buy:disabled { opacity: .4; cursor: default; }
+.gid-list { display: flex; flex-direction: column; gap: 8px; }
+.gid-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); }
+.gid-ic { font-size: 1.8rem; width: 40px; text-align: center; }
+.gid-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gid-info b { font-size: .92rem; } .gid-info em { color: rgba(255,255,255,.55); font-style: normal; }
+.gid-info span { font-size: .75rem; color: rgba(255,255,255,.6); }
+.gid-buy { min-width: 74px; padding: 9px 12px; border-radius: 10px; border: 0; background: linear-gradient(135deg, #4a7dff, #a45cff); color: #fff; font-weight: 800; cursor: pointer; }
+.gk-hud[hidden], .gk-ic[hidden] { display: none; }
