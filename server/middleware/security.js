@@ -39,7 +39,7 @@ function secureHeaders() {
         imgSrc: ["'self'", 'data:', 'https:'],
         // Backsound: URL audio bisa diganti owner ke domain mana pun (https)
         mediaSrc: ["'self'", 'https:', 'blob:', 'data:'],
-        connectSrc: ["'self'", 'https://*.firebaseio.com', 'wss://*.firebaseio.com', 'https://*.firebasedatabase.app', 'wss://*.firebasedatabase.app', 'https://*.googleapis.com', 'https://identitytoolkit.googleapis.com', 'https://*.r2.cloudflarestorage.com', 'https://catbox.moe', 'https://securetoken.googleapis.com', 'https://*.firebaseapp.com'],
+        connectSrc: ["'self'", 'https://*.firebaseio.com', 'wss://*.firebaseio.com', 'https://*.firebasedatabase.app', 'wss://*.firebasedatabase.app', 'https://*.googleapis.com', 'https://identitytoolkit.googleapis.com', 'https://*.r2.cloudflarestorage.com', 'https://catbox.moe', 'https://qu.ax', 'https://pone.rs', 'https://kappa.lol', 'https://cdn.nekohime.site', 'https://cdn.faddlaninco.dev', 'https://unggah.web.id', 'https://securetoken.googleapis.com', 'https://*.firebaseapp.com'],
         frameSrc: ["'self'", 'https://*.firebaseapp.com', 'https://accounts.google.com'],
       },
     },

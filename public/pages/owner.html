@@ -1884,19 +1884,49 @@
       if (ok) Toast.success(ok + ' lagu terupload. Jangan lupa tekan Simpan.');
     });
 
-    // ─── Host gratis (tanpa kartu): file ke Catbox, tersimpan sebagai link. Vercel tidak ikut mengirim data lagu ───
-    async function uploadToHost(file, onProgress) {
-      if (file.size > 190 * 1024 * 1024) throw new Error('Maks 190MB');
-      const fd = new FormData(); fd.append('reqtype', 'fileupload'); fd.append('fileToUpload', file, file.name);
-      const link = await new Promise((resolve, reject) => {
+    // ─── Host gratis (tanpa kartu), dicoba berurutan. Vercel tidak ikut mengirim data lagu ───
+    // Hanya host yang filenya permanen. Kalau satu host gagal (diblokir CORS / down / link tidak bisa diputar), lanjut ke host berikutnya.
+    const HOSTS = [
+      { name: 'Catbox', url: 'https://catbox.moe/user/api.php', field: 'fileToUpload', extra: { reqtype: 'fileupload' }, parse: (t) => String(t).trim() },
+      { name: 'Qu.ax', url: 'https://qu.ax/upload.php', field: 'files[]', parse: (t) => { const j = JSON.parse(t); return j && j.success && j.files && j.files[0] && j.files[0].url; } },
+      { name: 'Pone', url: 'https://pone.rs/upload.php', field: 'files[]', parse: (t) => { const j = JSON.parse(t); return j && j.success && j.files && j.files[0] && j.files[0].url; } },
+      { name: 'Kappa', url: 'https://kappa.lol/api/upload', field: 'file', parse: (t) => { const j = JSON.parse(t); return j && j.link; } },
+      { name: 'Nekohime', url: 'https://cdn.nekohime.site/upload', field: 'file', parse: (t) => { const j = JSON.parse(t); const f = j && j.files; return (f && f[0] && (f[0].url || f[0])) || (f && f.url); } },
+      { name: 'Faddlaninco', url: 'https://cdn.faddlaninco.dev/api/upload', field: 'file', parse: (t) => { const j = JSON.parse(t); return j && j.success && j.url; } },
+      { name: 'Unggah', url: 'https://unggah.web.id/api/unggah', field: 'file', parse: (t) => { const j = JSON.parse(t); return j && j.url; } },
+    ];
+    function putToHost(h, file, onProgress) {
+      const fd = new FormData();
+      Object.keys(h.extra || {}).forEach((k) => fd.append(k, h.extra[k]));
+      fd.append(h.field, file, file.name);
+      return new Promise((resolve, reject) => {
         const x = new XMLHttpRequest();
-        x.open('POST', 'https://catbox.moe/user/api.php');
+        x.open('POST', h.url); x.timeout = 180000;
         x.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(Math.round((ev.loaded / ev.total) * 100)); };
-        x.onload = () => { const t = String(x.responseText || '').trim(); (x.status === 200 && /^https:\/\//.test(t)) ? resolve(t) : reject(new Error('Host menolak: ' + (t.slice(0, 60) || x.status))); };
-        x.onerror = () => reject(new Error('Host tidak bisa dihubungi dari browser (diblokir CORS). Unggah manual lalu tempel linknya'));
+        x.onload = () => {
+          let link = null;
+          try { link = x.status >= 200 && x.status < 300 ? h.parse(x.responseText) : null; } catch (e) { link = null; }
+          (typeof link === 'string' && /^https:\/\//.test(link)) ? resolve(link) : reject(new Error('ditolak (' + x.status + ')'));
+        };
+        x.onerror = () => reject(new Error('diblokir/tidak terhubung'));
+        x.ontimeout = () => reject(new Error('terlalu lama'));
         x.send(fd);
       });
-      return { url: link, title: (file.name || 'Lagu').replace(/\.[a-z0-9]+$/i, '').replace(/[_]+/g, ' ').slice(0, 60) };
+    }
+    async function uploadToHost(file, onProgress, onHost) {
+      if (file.size > 190 * 1024 * 1024) throw new Error('Maks 190MB');
+      const tried = [];
+      for (const h of HOSTS) {
+        onHost(h.name); onProgress(0);
+        try {
+          const link = await putToHost(h, file, onProgress);
+          // Pastikan link benar-benar bisa diputar sebelum dipakai
+          const chk = (await AMApp.apiCall('POST', '/api/admin/songs/check-links', { urls: [link] }, {}, 30000)).data[0];
+          if (chk && chk.ok) return { url: link, host: h.name, title: (file.name || 'Lagu').replace(/\.[a-z0-9]+$/i, '').replace(/_+/g, ' ').slice(0, 60) };
+          tried.push(h.name + ': link tidak bisa diputar');
+        } catch (e) { tried.push(h.name + ': ' + (e.message || 'gagal')); }
+      }
+      throw new Error('Semua host gagal (' + tried.join('; ') + ')');
     }
     document.getElementById('owner-pl-host').addEventListener('click', () => document.getElementById('owner-pl-hostfile').click());
     document.getElementById('owner-pl-hostfile').addEventListener('change', async (e) => {
@@ -1909,7 +1939,8 @@
           if (!/^audio\//i.test(file.type) && !/\.(mp3|m4a|aac|ogg|wav|flac|webm)$/i.test(file.name)) { Toast.error(file.name + ': bukan file audio'); continue; }
           try {
             info.textContent = 'Mengupload ' + file.name + ' (0%)...';
-            const song = await uploadToHost(file, (p) => { info.textContent = 'Mengupload ' + file.name + ' (' + p + '%)...'; });
+            let hostName = '';
+            const song = await uploadToHost(file, (p) => { info.textContent = 'Mengupload ' + file.name + ' ke ' + hostName + ' (' + p + '%)...'; }, (n) => { hostName = n; });
             addPlaylistRow({ title: song.title, cat: '', url: song.url }); ok++;
           } catch (err) { Toast.error(file.name + ': ' + (err.message || 'gagal')); }
         }
