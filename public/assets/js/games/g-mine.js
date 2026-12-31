@@ -38,7 +38,7 @@
       const m = st.mine;
       let h = '<div class="mn-head"><div class="mn-cash"><span class="mn-coin"></span><b id="mn-n"></b><em>' + esc(st.resName) + '</em></div>' +
         '<div class="mn-chain" id="mn-chain"></div>' +
-        '<div class="mn-bar"><button class="mn-btn" data-act="boost"></button><button class="mn-btn coin" data-act="cash"></button></div>' +
+        '<div class="mn-bar"><button class="mn-btn" data-act="boost"></button><button class="mn-btn coin" data-act="cash"></button><button class="mn-btn rank" data-act="rank">Peringkat</button></div>' +
         '<div class="mn-mult">' + [1, 10, 100, 'max'].map((x) => '<button data-m="' + x + '" class="' + (x === mult ? 'on' : '') + '">' + (x === 'max' ? 'Max' : 'x' + x) + '</button>').join('') + '</div></div>';
       h += '<div class="mn-view" id="mn-view"><canvas class="mn-sf" data-mcv="surface"></canvas>';
       let idx = 0;
@@ -119,6 +119,7 @@
         if (b.dataset.up) { await call('upgrade', { k: kid(b.dataset.up), n: mult }); ctx.sfx('place'); }
         else if (b.dataset.hire) { await call('hire', { k: kid(b.dataset.hire) }); ctx.sfx('merge'); }
         else if (b.dataset.unlock) { await call('unlock', { k: Number(b.dataset.unlock) }); ctx.sfx('clear'); }
+        else if (b.dataset.act === 'rank') { ctx.board(); }
         else if (b.dataset.act === 'boost') { await call('boost', {}); ctx.sfx('clear'); }
         else if (b.dataset.act === 'cash') { const r = await call('cashout', {}); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('win'); } }
         return;

@@ -59,7 +59,22 @@
       if (!window.MineArt) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/mine-art.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = id === 'miner' ? '/assets/js/games/g-mine.js?v=1' : '/assets/js/games/g-idle.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) { stage.innerHTML = '<div class="gk-msg">Gagal memuat game</div>'; return; }
-      registry[id].create({ stage, api, toast, sfx, id });
+      const board = async () => {
+        const old = stage.querySelector('.gk-lb'); if (old) old.remove();
+        const ov = document.createElement('div'); ov.className = 'gk-ov gk-lb';
+        const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const nf = (n) => (n >= 1e15 ? n.toExponential(2) : Math.floor(n).toLocaleString('id-ID'));
+        ov.innerHTML = '<div class="gk-lbx"><div class="gk-lbh"><b>Peringkat</b><button data-x>Tutup</button></div><div class="gk-lbl">Memuat...</div></div>';
+        stage.appendChild(ov);
+        ov.addEventListener('click', (e) => { if (e.target === ov || e.target.closest('[data-x]')) ov.remove(); });
+        const box = ov.querySelector('.gk-lbl');
+        try {
+          const r = (await api('GET', '/api/games/board?cat=' + id)).data;
+          box.innerHTML = (r.rows.length ? r.rows.map((x) => '<div class="gk-lbr' + (x.me ? ' me' : '') + '"><i>' + x.rank + '</i><span>' + esc(x.name) + '</span><b>' + nf(x.score) + '</b></div>').join('') : '<div class="gk-lbe">Belum ada pemain</div>') +
+            (r.me && r.me.rank > 20 ? '<div class="gk-lbr me"><i>' + r.me.rank + '</i><span>Kamu</span><b>' + nf(r.me.score) + '</b></div>' : '');
+        } catch (e) { box.innerHTML = '<div class="gk-lbe">Gagal memuat</div>'; }
+      };
+      registry[id].create({ stage, api, toast, sfx, id, board });
       return;
     }
     try { const r = await api('GET', '/api/games/cosmetics'); eq = (r.data && r.data.eq) || {}; } catch (e) { /* skin bawaan */ }

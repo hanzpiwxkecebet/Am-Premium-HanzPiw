@@ -237,3 +237,15 @@ html.lite .gt-w.run { animation: none; }
 .mn-ftx span { font-size: .74rem; color: rgba(255,255,255,.65); } .mn-ftx em { font-style: normal; color: #6ee08a; font-weight: 800; }
 .mn-ftx u { text-decoration: none; font-size: .68rem; font-weight: 900; color: #ff8c9a; } .mn-ftx small { font-size: .64rem; color: rgba(255,255,255,.5); }
 .mn-fbt { display: flex; flex-direction: column; gap: 6px; }
+
+/* Peringkat dalam game */
+.gk-lbx { width: 100%; max-width: 360px; max-height: 80%; display: flex; flex-direction: column; background: #121a2e; border: 1px solid rgba(255,255,255,.14); border-radius: 16px; overflow: hidden; color: #fff; }
+.gk-lbh { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.1); }
+.gk-lbh button { background: rgba(255,255,255,.1); border: 0; color: #fff; border-radius: 10px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+.gk-lbl { overflow: auto; padding: 8px; }
+.gk-lbr { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 10px; font-size: .86rem; }
+.gk-lbr i { width: 26px; text-align: center; font-style: normal; font-weight: 800; color: #f5b82e; }
+.gk-lbr span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gk-lbr.me { background: rgba(245,184,46,.16); }
+.gk-lbe { text-align: center; padding: 24px; opacity: .7; }
+.gt-btn.rank, .mn-btn.rank { flex: .8; }

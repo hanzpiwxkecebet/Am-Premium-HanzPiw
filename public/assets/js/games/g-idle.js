@@ -36,7 +36,7 @@
     function render() {
       const sign = th.sign;
       let h = '<div class="gt-top"><div class="gt-cash"><b id="gt-n"></b><span>' + esc(st.resName) + '</span></div><div class="gt-rate" id="gt-r"></div>' +
-        '<div class="gt-bar"><button class="gt-btn" data-act="boost"></button><button class="gt-btn coin" data-act="cash"></button></div>' +
+        '<div class="gt-bar"><button class="gt-btn" data-act="boost"></button><button class="gt-btn coin" data-act="cash"></button><button class="gt-btn rank" data-act="rank">Peringkat</button></div>' +
         '<div class="gt-mult">' + [1, 10, 100, 'max'].map((m) => '<button data-m="' + m + '" class="' + (m === mult ? 'on' : '') + '">' + (m === 'max' ? 'Max' : 'x' + m) + '</button>').join('') + '</div></div>' +
         '<div class="gt-sign"><span>' + sign[0] + '</span><span>' + sign[1] + '</span></div>';
       if (st.mine) {
@@ -129,6 +129,7 @@
         if (b.dataset.up) { await call('upgrade', { k: kid(b.dataset.up), n: mult }); ctx.sfx('place'); }
         else if (b.dataset.hire) { await call('hire', { k: kid(b.dataset.hire) }); ctx.sfx('merge'); }
         else if (b.dataset.unlock) { await call('unlock', { k: Number(b.dataset.unlock) }); ctx.sfx('clear'); }
+        else if (b.dataset.act === 'rank') { ctx.board(); }
         else if (b.dataset.act === 'boost') { await call('boost', {}); ctx.sfx('clear'); }
         else if (b.dataset.act === 'cash') { const r = await call('cashout', {}); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('win'); } }
         return;

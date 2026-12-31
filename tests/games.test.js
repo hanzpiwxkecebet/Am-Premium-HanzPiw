@@ -246,3 +246,11 @@ test('mine-art: modul animasi termuat dan fungsi gambar tersedia', () => {
   assert.ok(unload && maxPos === 2 && loadMax >= 2.9 && seen.has('load'));
   assert.ok(typeof M.drawStation === 'function' && calls.length > 200);
 });
+
+test('peringkat idle: total produksi masuk papan miner & factory', async () => {
+  const db = new FakeDb({ gameBoard: { miner: { a: { s: 500, n: 'A', t: 0 }, b: { s: 900, n: 'B', t: 0 } }, factory: { a: { s: 70, n: 'A' } } } });
+  const r = await gs.board(db, 'miner', 'a');
+  assert.deepEqual(r.rows.map((x) => x.name), ['B', 'A']);
+  assert.equal(r.me.rank, 2);
+  assert.equal((await gs.board(db, 'factory', 'a')).rows[0].score, 70);
+});
