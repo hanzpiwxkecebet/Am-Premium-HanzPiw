@@ -204,8 +204,9 @@ html.lite .gt-w.run { animation: none; }
 .mn-cash { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .mn-coin { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3a8, #f5b82e 60%, #c98410); box-shadow: 0 0 0 2px #7a4f08 inset; }
 .mn-cash b { font-size: 2.2rem; font-weight: 900; line-height: 1; } .mn-cash em { font-style: normal; color: rgba(255,255,255,.6); font-weight: 700; }
-.mn-chain { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; margin: 6px 0 10px; font-size: .72rem; font-weight: 800; }
-.mn-chain span { padding: 3px 9px; border-radius: 99px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); } .mn-chain span.ok { color: #6ee08a; } .mn-chain span.bad { background: rgba(255,59,92,.22); color: #ff8c9a; }
+.mn-chain { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 4px; margin: 6px 0 10px; font-size: .66rem; font-weight: 800; }
+.mn-chain span { white-space: nowrap; }
+.mn-chain span { padding: 3px 7px; border-radius: 99px; background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); } .mn-chain span.ok { color: #6ee08a; } .mn-chain span.bad { background: rgba(255,59,92,.22); color: #ff8c9a; }
 .mn-chain i { font-style: normal; color: rgba(255,255,255,.4); } .mn-chain em { flex-basis: 100%; text-align: center; font-style: normal; color: #6ee08a; margin-top: 2px; }
 .mn-bar { display: flex; gap: 8px; }
 .mn-btn { flex: 1; padding: 11px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08); color: #fff; font-weight: 800; font-size: .84rem; cursor: pointer; }

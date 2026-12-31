@@ -3,7 +3,14 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function fmt(n) {
     n = Number(n) || 0;
-    for (const [v, s] of [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (n >= v) return (n / v).toFixed(n / v >= 100 ? 0 : n / v >= 10 ? 1 : 2).replace(/\.?0+$/, '') + s;
+    const U = [[1e15, 'Q'], [1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+    for (let i = 0; i < U.length; i++) {
+      if (n < U[i][0]) continue;
+      const x = n / U[i][0]; let t = x.toFixed(x >= 100 ? 0 : x >= 10 ? 1 : 2);
+      if (parseFloat(t) >= 1000 && i > 0) return '1' + U[i - 1][1];
+      if (t.indexOf('.') >= 0) t = t.replace(/0+$/, '').replace(/\.$/, '');   // hanya buang nol di belakang koma: 220 tetap 220
+      return t + U[i][1];
+    }
     return n >= 100 ? String(Math.floor(n)) : n >= 10 ? n.toFixed(1).replace(/\.0$/, '') : (n.toFixed(2).replace(/\.?0+$/, '') || '0');
   }
   const mmss = (ms) => { const s = Math.ceil(ms / 1000), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };

@@ -272,3 +272,14 @@ test('roda kabel lift: turun searah jarum jam, naik berlawanan, diam saat lift b
   }
   assert.ok(down > 5 && up > 5 && still > 5);
 });
+
+test('format angka tycoon: nol di belakang bilangan bulat tidak ikut terhapus (220M bukan 22M)', () => {
+  const fs = require('fs');
+  for (const f of ['g-mine.js', 'g-idle.js']) {
+    const src = fs.readFileSync(require('path').join(__dirname, '../public/assets/js/games', f), 'utf8');
+    const a = src.indexOf('  function fmt(n) {'), b = src.indexOf('\n  }\n', a) + 5;
+    const fmt = new Function(src.slice(a, b) + '; return fmt;')();
+    const cases = [[0, '0'], [5, '5'], [9.5, '9.5'], [10, '10'], [100, '100'], [999, '999'], [1000, '1K'], [1500, '1.5K'], [200000, '200K'], [220e6, '220M'], [150e6, '150M'], [100e6, '100M'], [27.8e6, '27.8M'], [1.67e9, '1.67B'], [4.09e9, '4.09B'], [10e9, '10B'], [187e6, '187M'], [999.7e3, '1M'], [4e12, '4T']];
+    for (const [n, e] of cases) assert.equal(fmt(n), e, f + ' ' + n);
+  }
+});
