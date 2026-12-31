@@ -1,26 +1,107 @@
 // Runtime bersama semua game: sesi ke server, HUD, jeda/ulang/keluar, layar selesai, suara, orientasi, layar penuh.
 (function () {
   const registry = {};
-  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p' }, miner: { name: 'Mining Tycoon', orient: 'p', idle: true }, factory: { name: 'Idle Factory', orient: 'p', idle: true } };
+  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p' }, miner: { name: 'Mining Tycoon', orient: 'p', idle: true, bgm: true }, factory: { name: 'Idle Factory', orient: 'p', idle: true } };
   const KEEP = { watersort: 1, caring: 1 };   // game yang simpanannya (level/hewan) tidak dihapus saat selesai
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* abaikan */ } } };
 
   // ---- suara (WebAudio, tanpa berkas) ----
-  let ac = null, soundOn = ls.get('am_game_sound') !== '0';
+  let ac = null, soundOn = ls.get('am_game_sound') !== '0', nbuf = null;
   const TONES = { move: [220, .04], merge: [440, .09], eat: [620, .07], pour: [330, .08], place: [260, .06], clear: [720, .16], over: [140, .35], win: [880, .25], tap: [300, .03] };
+  function AC() {
+    try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; }
+    return ac;
+  }
+  function tone(f, d, o) {
+    o = o || {}; const a = AC(); if (!a) return;
+    const t0 = o.t0 || a.currentTime + (o.at || 0), os = a.createOscillator(), g = a.createGain();
+    os.type = o.type || 'sine'; os.frequency.setValueAtTime(f, t0); if (o.to) os.frequency.exponentialRampToValueAtTime(o.to, t0 + d);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(o.v || 0.06, t0 + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    if (o.lp) { const fl = a.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = o.lp; os.connect(fl); fl.connect(g); } else os.connect(g);
+    g.connect(o.dest || a.destination); os.start(t0); os.stop(t0 + d + 0.03);
+  }
+  function noise(d, o) {
+    o = o || {}; const a = AC(); if (!a) return;
+    if (!nbuf) { nbuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const ch = nbuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1; }
+    const t0 = o.t0 || a.currentTime + (o.at || 0), src = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = nbuf; src.loop = true; fl.type = o.ft || 'bandpass'; fl.frequency.value = o.f || 1500;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(o.v || 0.05, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+    src.connect(fl); fl.connect(g); g.connect(o.dest || a.destination); src.start(t0, Math.random() * 0.5); src.stop(t0 + d + 0.03);
+  }
+  const rnd = (x, y) => x + Math.random() * (y - x);
+  // efek khusus Mining Tycoon
+  const FX = {
+    pick() { noise(0.06, { ft: 'highpass', f: 1800, v: 0.05 }); tone(rnd(150, 210), 0.07, { type: 'square', to: 80, v: 0.022 }); },
+    thud() { tone(95, 0.14, { to: 55, v: 0.08 }); noise(0.08, { ft: 'lowpass', f: 500, v: 0.05 }); },
+    clunk() { tone(140, 0.12, { type: 'triangle', to: 70, v: 0.08 }); noise(0.05, { f: 900, v: 0.04 }); },
+    ding() { tone(1568, 0.38, { v: 0.03 }); tone(2349, 0.26, { v: 0.012 }); },
+    ore() { noise(0.26, { f: 3200, v: 0.04 }); for (let i = 0; i < 4; i++) tone(rnd(1800, 2800), 0.05, { at: i * 0.05, v: 0.014 }); },
+    pour() { noise(0.9, { f: 2400, v: 0.035 }); for (let i = 0; i < 9; i++) tone(rnd(1500, 3000), 0.04, { at: i * 0.09, v: 0.012 }); },
+    coin() { tone(988, 0.08, { type: 'square', v: 0.028 }); tone(1319, 0.22, { type: 'square', v: 0.028, at: 0.07 }); },
+    up() { tone(392, 0.09, { type: 'triangle', v: 0.07 }); tone(523, 0.09, { type: 'triangle', v: 0.07, at: 0.08 }); tone(659, 0.18, { type: 'triangle', v: 0.07, at: 0.16 }); },
+    hire() { [330, 440, 554, 660].forEach((f, i) => tone(f, i === 3 ? 0.28 : 0.1, { type: 'triangle', v: 0.06, at: i * 0.1 })); },
+    unlock() { tone(200, 0.3, { type: 'sawtooth', to: 70, v: 0.04, lp: 700 }); noise(0.4, { ft: 'lowpass', f: 400, v: 0.07 }); tone(1046, 0.3, { v: 0.04, at: 0.28 }); },
+    boost() { tone(220, 0.55, { type: 'sawtooth', to: 880, v: 0.035, lp: 1600 }); tone(1320, 0.2, { v: 0.03, at: 0.5 }); },
+    cash() { for (let i = 0; i < 4; i++) { tone(988 + i * 120, 0.08, { type: 'square', v: 0.026, at: i * 0.07 }); tone(1319 + i * 160, 0.16, { type: 'square', v: 0.026, at: i * 0.07 + 0.05 }); } },
+  };
   function sfx(n) {
     if (!soundOn) return;
     try {
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      const t = TONES[n]; if (!t) return;
-      const o = ac.createOscillator(), g = ac.createGain();
+      if (FX[n]) { FX[n](); return; }
+      const a = AC(); const t = TONES[n]; if (!a || !t) return;
+      const o = a.createOscillator(), g = a.createGain();
       o.type = n === 'over' ? 'sawtooth' : 'sine'; o.frequency.value = t[0];
-      g.gain.setValueAtTime(0.06, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + t[1]);
-      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + t[1]);
+      g.gain.setValueAtTime(0.06, a.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + t[1]);
+      o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + t[1]);
     } catch (e) { /* abaikan */ }
   }
+  // dengung motor lift (terus-menerus selama lift bergerak)
+  let hum = null;
+  function humSet(on, rate) {
+    try {
+      if (!on || !soundOn) { if (hum && ac) hum.g.gain.setTargetAtTime(0, ac.currentTime, 0.08); return; }
+      const a = AC(); if (!a) return;
+      if (!hum) {
+        const o1 = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), lp = a.createBiquadFilter();
+        o1.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 320; g.gain.value = 0;
+        o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(a.destination); o1.start(); o2.start(); hum = { o1, o2, g };
+      }
+      hum.o1.frequency.setTargetAtTime(92 * rate, a.currentTime, 0.1); hum.o2.frequency.setTargetAtTime(46 * rate, a.currentTime, 0.1);
+      hum.g.gain.setTargetAtTime(0.022, a.currentTime, 0.12);
+    } catch (e) { /* abaikan */ }
+  }
+
+  // ---- backsound khusus game (dibuat lewat WebAudio, tanpa berkas): Am - F - C - G ----
+  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const PROG = [[45, 0], [41, 1], [48, 1], [43, 1]];   // [nada dasar, 0=minor / 1=mayor]
+  const bgm = { timer: null, out: null, step: 0, next: 0 };
+  function bgmStep(a, st, t0) {
+    const bar = Math.floor(st / 16) % 4, s16 = st % 16, big = Math.floor(st / 64) % 2, root = PROG[bar][0], tri = PROG[bar][1] ? [0, 4, 7] : [0, 3, 7], d = bgm.out;
+    if (s16 % 8 === 0) { tone(mtof(root), 0.34, { t0, type: 'triangle', v: 0.07, dest: d }); }
+    if (s16 === 6 || s16 === 14) tone(mtof(root + 12), 0.2, { t0, type: 'triangle', v: 0.04, dest: d });
+    if (s16 === 0 || s16 === 8) { tone(120, 0.12, { t0, to: 45, v: 0.09, dest: d }); }
+    if (s16 === 4 || s16 === 12) noise(0.12, { t0, ft: 'bandpass', f: 1400, v: 0.035, dest: d });
+    if (s16 % 2 === 0) noise(0.03, { t0, ft: 'highpass', f: 6500, v: s16 % 4 === 2 ? 0.02 : 0.012, dest: d });
+    if (s16 === 6 || s16 === 14) tone(1180, 0.04, { t0, type: 'square', v: 0.012, dest: d });   // ketukan beliung
+    const arp = [0, 1, 2, 1, 2, 1, 0, 1][s16 % 8]; tone(mtof(root + 24 + tri[arp]), 0.12, { t0, type: 'triangle', v: 0.028, dest: d });
+    const lead = big ? { 0: 2, 3: 1, 6: 2, 8: 0, 10: 1, 12: 2, 14: 1 } : { 0: 2, 6: 1, 12: 0 };
+    if (lead[s16] != null) tone(mtof(root + 36 + tri[lead[s16]]), 0.22, { t0, type: 'square', v: 0.016, lp: 2400, dest: d });
+  }
+  function bgmStart() {
+    const a = AC(); if (!a || bgm.timer) return;
+    bgm.out = a.createGain(); bgm.out.gain.value = 0.0001; bgm.out.gain.setTargetAtTime(0.9, a.currentTime, 0.5); bgm.out.connect(a.destination);
+    bgm.step = 0; bgm.next = a.currentTime + 0.1;
+    const SD = 60 / 104 / 4;
+    bgm.timer = setInterval(() => { try { while (bgm.next < a.currentTime + 0.3) { bgmStep(a, bgm.step++, bgm.next); bgm.next += SD; } } catch (e) { /* abaikan */ } }, 60);
+  }
+  function bgmStop() {
+    if (!bgm.timer) return; clearInterval(bgm.timer); bgm.timer = null;
+    const o = bgm.out; bgm.out = null; if (o && ac) { o.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => { try { o.disconnect(); } catch (e) { /* abaikan */ } }, 900); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { humSet(false); ac.suspend().catch(() => {}); } else ac.resume().catch(() => {}); });
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (ac && ac.state === 'suspended' && !document.hidden) ac.resume().catch(() => {}); }, { passive: true }));
 
   async function boot(id, uid) {
     const root = $('#gk'), meta = META[id];
@@ -31,6 +112,7 @@
         <button class="gk-ic" id="gk-exit" aria-label="Keluar">&#x2039;</button>
         <div class="gk-title">${esc(meta.name)}</div>
         <div class="gk-hud"><div><span id="gk-lbl">Skor</span><b id="gk-score">0</b></div><div><span>Terbaik</span><b id="gk-best">0</b></div></div>
+        <button class="gk-ic" id="gk-bgm" aria-label="Backsound" hidden></button>
         <button class="gk-ic" id="gk-snd" aria-label="Suara"></button>
         <button class="gk-ic" id="gk-fs" aria-label="Layar penuh">&#x26F6;</button>
         <button class="gk-ic" id="gk-pause" aria-label="Jeda">&#x23F8;</button>
@@ -55,7 +137,30 @@
     if (meta.idle) {   // game idle: tanpa sesi/skor, server yang menghitung produksi
       $('#gk-pause').hidden = true; $('#gk-fs').hidden = true; $('.gk-hud').hidden = true;
       $('#gk-exit').onclick = () => { location.href = '/games'; };
-      $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); sfx('tap'); };
+      $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); if (!soundOn) humSet(false); sfx('tap'); };
+      if (meta.bgm) {
+        // mode backsound: game (musik buatan sendiri) -> lagu (pemutar situs) -> mati
+        const MODES = ['game', 'song', 'off'], ICON = { game: '\u{1F3AE}', song: '\u{1F3B5}', off: '\u{1F6AB}' }, NAME = { game: 'Backsound game', song: 'Backsound lagu', off: 'Backsound mati' };
+        const prevPref = ls.get('bgm_pref'); let mode = MODES.indexOf(ls.get('am_game_bgm')) >= 0 ? ls.get('am_game_bgm') : 'game', songTouched = false;
+        const bb = $('#gk-bgm'); bb.hidden = false;
+        const paint = () => { bb.textContent = ICON[mode]; bb.title = NAME[mode]; };
+        const songStop = () => { try { if (window.Backsound && window.Backsound.isEnabled()) window.Backsound.toggle(); } catch (e) { /* abaikan */ } };
+        const songStart = async (say) => {
+          if (!window.Backsound) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/backsound.js?v=10'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+          const B = window.Backsound; if (mode !== 'song') { songStop(); return; }
+          if (!B) { toast('Lagu gagal dimuat'); return; }
+          songTouched = true; try { if (B.hideFloating) B.hideFloating(true); if (!B.isEnabled()) B.toggle(); } catch (e) { /* abaikan */ }
+          if (say) setTimeout(() => { try { const tt = B.getState().track.title; toast(tt ? 'Lagu: ' + tt : NAME.song); } catch (e) { /* abaikan */ } }, 700);
+        };
+        const apply = (say) => {
+          paint(); ls.set('am_game_bgm', mode);
+          if (mode === 'game') { songStop(); bgmStart(); } else if (mode === 'song') { bgmStop(); songStart(say); } else { bgmStop(); songStop(); }
+          if (say && mode !== 'song') toast(NAME[mode]);
+        };
+        bb.onclick = () => { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; AC(); apply(true); };
+        window.addEventListener('pagehide', () => { if (songTouched) ls.set('bgm_pref', prevPref == null ? '' : prevPref); });
+        apply(false);
+      }
       if (!window.MineArt) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/mine-art.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = id === 'miner' ? '/assets/js/games/g-mine.js?v=1' : '/assets/js/games/g-idle.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) { stage.innerHTML = '<div class="gk-msg">Gagal memuat game</div>'; return; }
@@ -74,7 +179,7 @@
             (r.me && r.me.rank > 20 ? '<div class="gk-lbr me"><i>' + r.me.rank + '</i><span>Kamu</span><b>' + nf(r.me.score) + '</b></div>' : '');
         } catch (e) { box.innerHTML = '<div class="gk-lbe">Gagal memuat</div>'; }
       };
-      registry[id].create({ stage, api, toast, sfx, id, board });
+      registry[id].create({ stage, api, toast, sfx, id, board, hum: humSet });
       return;
     }
     try { const r = await api('GET', '/api/games/cosmetics'); eq = (r.data && r.data.eq) || {}; } catch (e) { /* skin bawaan */ }

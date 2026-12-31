@@ -73,6 +73,34 @@
       stops = out;
       const lf = $('#mn-lift'); if (lf) { lf.style.width = Math.round(56 * sc) + 'px'; }
     }
+    // suara yang disinkronkan dengan animasi: lift memakai jadwal liftState yang sama dengan kanvas, penambang memakai siklus kerja yang sama
+    let sndTimer = 0, lPrev = null, lastHit = {}, lastDrop = {};
+    function soundLoop() {
+      if (!st || !window.MineArt || document.hidden || document.documentElement.classList.contains('lite')) { ctx.hum(false); return; }
+      const sp = boosting() ? 2 : 1, t = performance.now() / 1000, nR = rowsOpen(), TAU = Math.PI * 2, vh = window.innerHeight;
+      const ls = MineArt.liftState(t, nR, sp);
+      ctx.hum(ls.kind === 'move', sp === 2 ? 1.35 : 1);
+      const key = ls.kind + ':' + (ls.row == null ? '' : ls.row);
+      if (lPrev !== null && key !== lPrev) {
+        if (ls.kind === 'load') { ctx.sfx('ding'); setTimeout(() => ctx.sfx('ore'), 220); }
+        else if (ls.kind === 'unload') { ctx.sfx('clunk'); ctx.sfx('pour'); setTimeout(() => ctx.sfx('coin'), 650); }
+        else if (ls.kind === 'move' && lPrev.indexOf('move') !== 0) ctx.sfx('clunk');
+      }
+      lPrev = key;
+      let n = 0;
+      el.querySelectorAll('[data-mcv=shaft]').forEach((cv) => {
+        const k = Number(cv.dataset.k), s = st.stations.find((x) => x.k === k); if (!s || s.locked) return;
+        const sv = s.manager ? 1 : (s.cap ? storedOf(s) / s.cap : 0); if (!(s.manager || sv < 0.999)) return;
+        const r = cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > vh) return;
+        const nW = Math.max(1, Math.min(3, 1 + Math.floor(s.level / 30))), cyc = Math.max(1.8, 4.4 - s.level / 70) / sp;
+        for (let i = 0; i < nW; i++) {
+          const u = t / cyc + i / nW, ph = u % 1, id = k + ':' + i;
+          if (ph < 0.42) { const q = Math.floor(((ph / 0.42) * TAU * 3 + i - Math.PI / 2) / TAU + 1000); if (lastHit[id] !== undefined && lastHit[id] !== q && n < 2) { ctx.sfx('pick'); n++; } lastHit[id] = q; } else lastHit[id] = undefined;
+          const m = Math.floor(u);
+          if (ph >= 0.7 && ph < 0.78 && lastDrop[id] !== m) { lastDrop[id] = m; if (n < 2) { ctx.sfx('thud'); n++; } }
+        }
+      });
+    }
     function tick() {
       if (!st) return;
       const res = curRes(), ns = nowS(), m = st.mine;
@@ -116,29 +144,30 @@
       const b = e.target.closest('button');
       if (b && b.dataset.m) { mult = b.dataset.m === 'max' ? 'max' : Number(b.dataset.m); el.querySelectorAll('.mn-mult button').forEach((x) => x.classList.toggle('on', x === b)); tick(); return; }
       if (b && !b.disabled) {
-        if (b.dataset.up) { await call('upgrade', { k: kid(b.dataset.up), n: mult }); ctx.sfx('place'); }
-        else if (b.dataset.hire) { await call('hire', { k: kid(b.dataset.hire) }); ctx.sfx('merge'); }
-        else if (b.dataset.unlock) { await call('unlock', { k: Number(b.dataset.unlock) }); ctx.sfx('clear'); }
+        if (b.dataset.up) { const r = await call('upgrade', { k: kid(b.dataset.up), n: mult }); if (r) ctx.sfx('up'); }
+        else if (b.dataset.hire) { const r = await call('hire', { k: kid(b.dataset.hire) }); if (r) ctx.sfx('hire'); }
+        else if (b.dataset.unlock) { const r = await call('unlock', { k: Number(b.dataset.unlock) }); if (r) ctx.sfx('unlock'); }
         else if (b.dataset.act === 'rank') { ctx.board(); }
-        else if (b.dataset.act === 'boost') { await call('boost', {}); ctx.sfx('clear'); }
-        else if (b.dataset.act === 'cash') { const r = await call('cashout', {}); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('win'); } }
+        else if (b.dataset.act === 'boost') { const r = await call('boost', {}); if (r) ctx.sfx('boost'); }
+        else if (b.dataset.act === 'cash') { const r = await call('cashout', {}); if (r && r.paid) { ctx.toast('+' + r.paid.coins + ' Coins' + (r.paid.xp ? ' \u00b7 +' + r.paid.xp + ' XP' : '')); ctx.sfx('cash'); } }
         return;
       }
       const row = e.target.closest('.mn-row.ready');
-      if (row && !b) { await call('collect', { k: Number(row.dataset.k) }); ctx.sfx('eat'); }
+      if (row && !b) { const r = await call('collect', { k: Number(row.dataset.k) }); if (r) ctx.sfx('coin'); }
     });
     window.addEventListener('resize', layout);
     (async () => {
       try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); }
       catch (e) { el.innerHTML = '<div class="gk-msg">' + esc(e.message || 'Gagal memuat') + '</div>'; return; }
       timer = setInterval(() => { tick(); }, 200);
+      sndTimer = setInterval(soundLoop, 50);
       setInterval(layout, 1500);
       document.addEventListener('visibilitychange', async () => {
         if (document.hidden) { hidAt = Date.now(); return; }
         if (hidAt && Date.now() - hidAt > 20000) { try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (e) { /* abaikan */ } }
       });
     })();
-    return { destroy() { clearInterval(timer); if (window.MineArt) MineArt.clear(); window.removeEventListener('resize', layout); el.remove(); } };
+    return { destroy() { clearInterval(timer); clearInterval(sndTimer); ctx.hum(false); if (window.MineArt) MineArt.clear(); window.removeEventListener('resize', layout); el.remove(); } };
   }
   if (window.GameKit) window.GameKit.register('miner', { create });
 })();

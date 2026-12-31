@@ -254,3 +254,21 @@ test('peringkat idle: total produksi masuk papan miner & factory', async () => {
   assert.equal(r.me.rank, 2);
   assert.equal((await gs.board(db, 'factory', 'a')).rows[0].score, 70);
 });
+
+test('roda kabel lift: turun searah jarum jam, naik berlawanan, diam saat lift berhenti', () => {
+  global.self = global; global.document = undefined;
+  delete require.cache[require.resolve('../public/assets/js/games/mine-art.js')];
+  require('../public/assets/js/games/mine-art.js');
+  const M = global.MineArt;
+  const ang = (t) => { let a = null; const g = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'rotate' ? (r) => { if (a === null) a = r; } : () => {}), set: () => true });
+    // roda adalah rotate() pertama pada mineSurface setelah translate(31, 36)
+    let first = null; const g2 = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'translate' ? (x, y) => { first = x === 31 && y === 36; } : k === 'rotate' ? (r) => { if (first) { a = r; first = false; } } : () => {}), set: () => true });
+    M.mineSurface(g2, t, { elev: 4, ware: 50, flow: 1, boost: false, limit: null, nRows: 3 }); return a; };
+  const P = 40; let down = 0, up = 0, still = 0, prevA = null, prev = null;
+  for (let t = 0; t < P; t += 0.05) {
+    const ls = M.liftState(t, 3, 1), a = ang(t);
+    if (prev) { const dA = a - prevA, dP = ls.pos - prev.pos; if (dP > 1e-6) { assert.ok(dA > 0); down++; } else if (dP < -1e-6) { assert.ok(dA < 0); up++; } else { assert.ok(Math.abs(dA) < 1e-9); still++; } }
+    prevA = a; prev = ls;
+  }
+  assert.ok(down > 5 && up > 5 && still > 5);
+});
