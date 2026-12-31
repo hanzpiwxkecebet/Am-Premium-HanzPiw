@@ -56,6 +56,7 @@
       $('#gk-pause').hidden = true; $('#gk-fs').hidden = true; $('.gk-hud').hidden = true;
       $('#gk-exit').onclick = () => { location.href = '/games'; };
       $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); sfx('tap'); };
+      if (!window.MineArt) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/mine-art.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/g-idle.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) { stage.innerHTML = '<div class="gk-msg">Gagal memuat game</div>'; return; }
       registry[id].create({ stage, api, toast, sfx, id });

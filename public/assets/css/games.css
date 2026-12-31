@@ -188,3 +188,12 @@ html.lite .gt-w.run { animation: none; }
 .gt-mine.r0 { background: linear-gradient(#6b4630, #4a2f20); } .gt-mine.r1 { background: linear-gradient(#5e3d2b, #432a1c); } .gt-mine.r2 { background: linear-gradient(#4f4a52, #34303a); }
 .gt-mine.r3 { background: linear-gradient(#6a5524, #473817); } .gt-mine.r4 { background: linear-gradient(#274e64, #19394a); } .gt-mine.r5 { background: linear-gradient(#5a2a6a, #3c1a48); }
 .gt-mine .gt-scene { background: repeating-linear-gradient(90deg, rgba(0,0,0,.12) 0 22px, transparent 22px 44px); }
+
+.gt-cv { display: block; width: 100%; aspect-ratio: 360 / 104; }
+.gt-scene-cv { height: auto; background: none; padding: 0; }
+.gt-scene-cv .gt-lvl { z-index: 3; }
+.gt-surf .gt-cv { border-radius: 10px; margin-bottom: 6px; }
+.gt-surf { background: #1a2a3a; }
+.gt-flow { color: #fff; }
+
+.gt-fac { border-radius: 14px; }

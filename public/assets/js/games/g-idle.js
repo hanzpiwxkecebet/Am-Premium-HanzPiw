@@ -17,7 +17,7 @@
     const th = THEME[ctx.id] || THEME.miner;
     const el = document.createElement('div'); el.className = 'gt';
     ctx.stage.appendChild(el);
-    let st = null, base = 0, timer = 0, busy = false, mult = 1, hidAt = 0;
+    let st = null, base = 0, hasArt = !!window.MineArt, timer = 0, busy = false, mult = 1, hidAt = 0;
     const $ = (s) => el.querySelector(s);
     const nowS = () => st.now + (Date.now() - base);
     const boosting = () => st.boost.until > nowS();
@@ -45,14 +45,17 @@
           (m.limit === key ? '<em class="gt-lim">Penghambat</em>' : '') + (p.next ? '<small>Level ' + p.next + ' \u2192 x2</small>' : '') +
           '<div class="gt-pbtn">' + (p.manager ? '' : '<button class="gt-hire" data-hire="' + (key === 'el' ? 'e' : 'w') + '">Manajer \u00b7 ' + fmt(p.hire) + '</button>') +
           '<button class="gt-up" data-up="' + (key === 'el' ? 'e' : 'w') + '"></button></div></div>';
-        h += '<div class="gt-surf"><div class="gt-flow" id="gt-flow"></div><div class="gt-parts">' + part('el', m.elev, 'Elevator', '\u{1F3D7}\uFE0F') + part('wa', m.ware, 'Gudang', '\u{1F3E0}') + '</div></div>';
+        h += '<div class="gt-surf"><canvas class="gt-cv" data-cv="surface"></canvas><div class="gt-flow" id="gt-flow"></div><div class="gt-parts">' + part('el', m.elev, 'Elevator', '\u{1F3D7}\uFE0F') + part('wa', m.ware, 'Gudang', '\u{1F3E0}') + '</div></div>';
       }
       st.stations.forEach((s) => {
-        h += '<div class="gt-room' + (st.mine ? ' gt-mine' : '') + ' r' + s.k + (s.locked ? ' locked' : '') + '" data-k="' + s.k + '">';
+        h += '<div class="gt-room' + (st.mine ? ' gt-mine' : hasArt ? ' gt-fac' : '') + ' r' + s.k + (s.locked ? ' locked' : '') + '" data-k="' + s.k + '">';
         if (s.locked) {
           h += '<div class="gt-name">' + esc(s.name) + '</div><button class="gt-unlock" data-unlock="' + s.k + '">Buka \u00b7 <i>' + fmt(s.unlock) + '</i></button>';
         } else {
-          h += '<div class="gt-scene"><div class="gt-lvl">Level ' + s.level + '</div><div class="gt-ic">' + th.ic[s.k] + '</div>' +
+          if (st.mine || hasArt) h += '<div class="gt-scene gt-scene-cv"><div class="gt-lvl">Level ' + s.level + '</div><canvas class="gt-cv" data-cv="' + (st.mine ? 'shaft' : 'station') + '" data-k="' + s.k + '"></canvas><div class="gt-stored" data-st="' + s.k + '"></div><div class="gt-w" data-w="' + s.k + '" hidden></div></div>' +
+            '<div class="gt-info"><div class="gt-name">' + esc(s.name) + '</div><div class="gt-inc" data-inc="' + s.k + '"></div>' + (s.next ? '<div class="gt-mile">Level ' + s.next + ' \u2192 x2</div>' : '') + '</div>' +
+            '<div class="gt-btns">' + (s.manager ? '' : '<button class="gt-hire" data-hire="' + s.k + '">Manajer \u00b7 ' + fmt(s.hire) + '</button>') + '<button class="gt-up" data-up="' + s.k + '"></button></div>';
+          else h += '<div class="gt-scene"><div class="gt-lvl">Level ' + s.level + '</div><div class="gt-ic">' + th.ic[s.k] + '</div>' +
             '<div class="gt-mgr' + (s.manager ? ' on' : '') + '">\u{1F474}</div><div class="gt-w" data-w="' + s.k + '">' + th.worker + '<em>' + th.crate + '</em></div>' +
             '<div class="gt-stored" data-st="' + s.k + '"></div></div>' +
             '<div class="gt-info"><div class="gt-name">' + esc(s.name) + '</div><div class="gt-inc" data-inc="' + s.k + '"></div>' +
@@ -62,7 +65,18 @@
         }
         h += '</div>';
       });
-      el.innerHTML = h; tick();
+      el.innerHTML = h;
+      if (window.MineArt) {
+        MineArt.clear();
+        el.querySelectorAll('[data-cv=station]').forEach((cv) => { const k = Number(cv.dataset.k); MineArt.add(cv, 'station', () => { const s = st.stations.find((x) => x.k === k); const sv = s.manager ? 1 : (s.cap ? storedOf(s) / s.cap : 0); return { k, level: s.level, manager: s.manager, stored: sv, boost: boosting(), active: s.manager || sv < 0.999 }; }); });
+        const sf = el.querySelector('[data-cv=surface]');
+        if (sf) MineArt.add(sf, 'surface', () => ({ elev: st.mine.elev.level, ware: st.mine.ware.level, flow: st.rate > 0 ? 1 : 0, boost: boosting(), limit: st.mine.limit }));
+        el.querySelectorAll('[data-cv=shaft]').forEach((cv) => {
+          const k = Number(cv.dataset.k);
+          MineArt.add(cv, 'shaft', () => { const s = st.stations.find((x) => x.k === k); const sv = s.manager ? 1 : (s.cap ? storedOf(s) / s.cap : 0); return { k, level: s.level, manager: s.manager, stored: sv, boost: boosting(), active: s.manager || sv < 0.999 }; });
+        });
+      }
+      tick();
     }
     function tick() {
       if (!st) return;
@@ -131,7 +145,7 @@
         if (hidAt && Date.now() - hidAt > 20000) { try { apply((await ctx.api('GET', '/api/games/idle?g=' + ctx.id)).data); } catch (e) { /* abaikan */ } }
       });
     })();
-    return { destroy() { clearInterval(timer); el.remove(); } };
+    return { destroy() { clearInterval(timer); if (window.MineArt) MineArt.clear(); el.remove(); } };
   }
   if (window.GameKit) { window.GameKit.register('miner', { create }); window.GameKit.register('factory', { create }); }
 })();

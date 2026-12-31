@@ -228,3 +228,16 @@ test('Mining: hasil dibatasi elevator & gudang, manajer x2, bisa ditingkatkan', 
   const a = await idle.get(db, 'u1', 'miner', T0 + 1000 * 3600);
   assert.ok(a.res > st.res); assert.ok(a.res - st.res <= Math.min(a.mine.P, a.mine.E, a.mine.W) * 3600 + 1);
 });
+
+test('mine-art: modul animasi termuat dan fungsi gambar tersedia', () => {
+  global.self = global; global.document = undefined;
+  const calls = [];
+  const g = new Proxy({}, { get: (t, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : typeof k === 'string' ? (...a) => { calls.push(k); } : undefined), set: () => true });
+  delete require.cache[require.resolve('../public/assets/js/games/mine-art.js')];
+  require('../public/assets/js/games/mine-art.js');
+  const M = global.MineArt;
+  assert.ok(M && typeof M.drawShaft === 'function');
+  for (const t of [0, 0.7, 1.9, 3.3]) { M.drawShaft(g, t, { k: 3, level: 120, manager: true, stored: 0.5, boost: true, active: true }); M.drawSurface(g, t, { elev: 5, ware: 90, flow: 1, boost: false, limit: 'wa' }); }
+  for (const t of [0, 1.1, 2.7]) M.drawStation(g, t, { k: 5, level: 90, manager: true, stored: 0.7, boost: false, active: true });
+  assert.ok(typeof M.drawStation === 'function' && calls.length > 200);
+});
