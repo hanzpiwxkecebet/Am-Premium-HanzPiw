@@ -309,7 +309,8 @@
     g.fillStyle = '#4a6f82'; rr(g, 4, 18, 54, gy - 18, 3); g.fill(); g.fillStyle = '#6a97aa'; g.fillRect(4, 18, 54, 5);
     g.fillStyle = '#c4452d'; g.beginPath(); g.moveTo(0, 18); g.lineTo(62, 18); g.lineTo(54, 6); g.lineTo(8, 6); g.fill();
     g.fillStyle = '#10171f'; rr(g, 12, gy - 36, 38, 36, 4); g.fill();                              // pintu lift
-    g.save(); g.translate(31, 36); g.rotate(ls.pos * 3.4);   // searah jarum jam saat lift turun, berlawanan saat naik, diam saat lift berhenti g.strokeStyle = '#d0d8de'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.moveTo(-8, 0); g.lineTo(8, 0); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke(); g.restore();
+    // roda kabel: searah jarum jam saat lift turun, berlawanan saat naik, diam saat lift berhenti
+    g.save(); g.translate(31, 36); g.rotate(ls.pos * 3.4); g.strokeStyle = '#d0d8de'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.moveTo(-8, 0); g.lineTo(8, 0); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke(); g.restore();
     badge(g, 31, 52, 'Lv ' + o.elev); if (o.limit === 'el') { g.fillStyle = '#ff3b5c'; g.beginPath(); g.arc(54, 52, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '900 9px sans-serif'; g.textAlign = 'center'; g.fillText('!', 54, 53); g.textAlign = 'start'; }
     // pipa curah dari menara ke gerobak
     g.strokeStyle = '#6a7d8a'; g.lineWidth = 5; g.beginPath(); g.moveTo(58, 34); g.lineTo(96, 34); g.lineTo(96, 48); g.stroke();

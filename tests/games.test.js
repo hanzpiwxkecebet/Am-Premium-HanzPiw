@@ -283,3 +283,19 @@ test('format angka tycoon: nol di belakang bilangan bulat tidak ikut terhapus (2
     for (const [n, e] of cases) assert.equal(fmt(n), e, f + ' ' + n);
   }
 });
+
+test('mine-art: save/restore seimbang dan tidak ada rotate yang bocor ke gambar lain', () => {
+  global.self = global; global.document = undefined;
+  delete require.cache[require.resolve('../public/assets/js/games/mine-art.js')];
+  require('../public/assets/js/games/mine-art.js');
+  const M = global.MineArt;
+  for (const [name, fn, o] of [['mineSurface', M.mineSurface, { elev: 4, ware: 50, flow: 1, boost: true, limit: 'el', nRows: 3 }], ['mineShaft', M.mineShaft, { k: 2, idx: 1, nRows: 3, level: 60, manager: true, stored: 0.4, boost: false, active: true }], ['mineLift', M.mineLift, { sc: 1, h: 500, stops: [84, 190, 294, 398], boost: false }]]) {
+    for (const t of [0, 0.9, 2.5, 5.1, 8.3]) {
+      let depth = 0, rot = 0, min = 0;
+      const g = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'save' ? () => { depth++; } : k === 'restore' ? () => { depth--; min = Math.min(min, depth); } : k === 'rotate' ? () => { if (depth === 0) rot++; } : () => {}), set: () => true });
+      fn(g, t, o);
+      assert.equal(depth, 0, name + ' save/restore tidak seimbang pada t=' + t);
+      assert.equal(rot, 0, name + ' rotate di luar save/restore');
+    }
+  }
+});
