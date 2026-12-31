@@ -147,5 +147,5 @@
     })();
     return { destroy() { clearInterval(timer); if (window.MineArt) MineArt.clear(); el.remove(); } };
   }
-  if (window.GameKit) { window.GameKit.register('miner', { create }); window.GameKit.register('factory', { create }); }
+  if (window.GameKit) { window.GameKit.register('factory', { create }); }
 })();

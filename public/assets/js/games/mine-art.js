@@ -230,6 +230,136 @@
     }
   }
 
+
+  // ================= Tambang v2: lift menerus di sisi kiri =================
+  // Jadwal lift: turun ke lapisan terdalam, lalu naik sambil berhenti & memuat di tiap lapisan, bongkar di permukaan.
+  const liftCache = {};
+  function liftPlan(n, sp) {
+    const key = n + ':' + sp; if (liftCache[key]) return liftCache[key];
+    const TR = 0.5 / sp, DW = 0.55 / sp, UN = 1.0 / sp, DESC = (0.7 + 0.42 * n) / sp, segs = []; let at = 0;
+    segs.push({ t0: at, t1: at + DESC, from: -1, to: n - 1, kind: 'move', load0: 0 }); at += DESC;
+    let load = 0;
+    for (let r = n - 1; r >= 0; r--) {
+      if (r < n - 1) { segs.push({ t0: at, t1: at + TR, from: r + 1, to: r, kind: 'move', load0: load }); at += TR; }
+      segs.push({ t0: at, t1: at + DW, from: r, to: r, kind: 'load', row: r, load0: load }); at += DW; load++;
+    }
+    segs.push({ t0: at, t1: at + TR * 1.5, from: 0, to: -1, kind: 'move', load0: load }); at += TR * 1.5;
+    segs.push({ t0: at, t1: at + UN, from: -1, to: -1, kind: 'unload', load0: load }); at += UN;
+    return (liftCache[key] = { segs, total: at, n });
+  }
+  function liftState(t, n, sp) {
+    n = Math.max(1, n); const P = liftPlan(n, sp || 1), tt = t % P.total;
+    for (const sg of P.segs) if (tt < sg.t1) {
+      const k = clamp((tt - sg.t0) / (sg.t1 - sg.t0), 0, 1), e = sg.kind === 'move' ? ease(k) : k;
+      const pos = lerp(sg.from, sg.to, e);
+      const load = sg.kind === 'load' ? sg.load0 + k : sg.kind === 'unload' ? sg.load0 * (1 - k) : sg.load0;
+      return { pos, load, kind: sg.kind, row: sg.row, k, n, full: P.n };
+    }
+    return { pos: -1, load: 0, kind: 'move', k: 0, n };
+  }
+
+  function mineShaft(g, t, o) {
+    const L = LAYER[o.k % LAYER.length], sp = o.boost ? 2 : 1, nW = clamp(1 + Math.floor(o.level / 30), 1, 3), floorY = 88;
+    const ls = liftState(t, o.nRows || 1, sp);
+    let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, L.rock); gr.addColorStop(1, L.rock2); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    // retakan & kerikil latar
+    for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(0,0,0,.10)'; g.beginPath(); g.arc(seeded(i + o.k * 31) * W, seeded(i * 7 + o.k) * H, 1 + seeded(i) * 2.2, 0, TAU); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,.30)'; rr(g, 52, 8, 214, floorY - 6, 20); g.fill();                              // lorong
+    g.fillStyle = 'rgba(255,226,150,.12)'; g.beginPath(); g.moveTo(150, 6); g.lineTo(112, floorY); g.lineTo(190, floorY); g.fill();
+    g.fillStyle = '#8b6a43'; for (const x of [112, 178, 244]) { g.fillRect(x, 8, 5, floorY - 8); } g.fillRect(56, 8, 208, 5);
+    g.fillStyle = '#ffe9a0'; g.beginPath(); g.arc(150, 18, 3, 0, TAU); g.fill(); g.strokeStyle = '#444'; g.lineWidth = 1; g.beginPath(); g.moveTo(150, 13); g.lineTo(150, 15); g.stroke();
+    g.fillStyle = '#3a2a1e'; g.fillRect(0, floorY, W, H - floorY); g.fillStyle = '#6b4c33'; g.fillRect(52, floorY, W - 52, 3);
+    // dinding bijih
+    g.fillStyle = L.rock2; g.beginPath(); g.moveTo(266, 4); g.lineTo(W, 0); g.lineTo(W, floorY); g.lineTo(254, floorY); g.fill();
+    for (let i = 0; i < 20; i++) { const px = 272 + seeded(i + o.k * 9) * 80, py = 10 + seeded(i * 3 + o.k) * 72; g.fillStyle = L.ore; g.beginPath(); g.moveTo(px, py - 4); g.lineTo(px + 4, py); g.lineTo(px, py + 4); g.lineTo(px - 4, py); g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(px - 1, py - 2, 2, 2); }
+    // peti penampung di samping lift
+    const ore = L.ore === '#2e2a2a' ? '#6a6a6a' : L.ore, fillN = Math.round(clamp(o.stored, 0, 1) * 12);
+    crate(g, 78, floorY, fillN ? { n: fillN, c: ore } : 0);
+    // bijih berpindah dari peti ke lift saat lift memuat di lapisan ini
+    if (ls.kind === 'load' && ls.row === o.idx) for (let i = 0; i < 5; i++) { const f = clamp(ls.k * 1.4 - i * 0.12, 0, 1); if (f > 0 && f < 1) { g.fillStyle = ore; g.beginPath(); g.arc(lerp(68, 44, f), floorY - 18 - Math.sin(f * Math.PI) * 10, 2.2, 0, TAU); g.fill(); } }
+    if (o.manager) person(g, 136, floorY, { dir: -1, s: 1.05, arm: 0.15 + Math.sin(t * 1.4) * 0.12, armB: -0.2, shirt: '#7c4dff', suit: '#fff', hair: '#cfd3da', skin: '#efc3a0', pants: '#2b2f45' });
+    for (let i = 0; i < nW; i++) {
+      const cyc = Math.max(1.8, 4.4 - o.level / 70) / sp, ph = ((t / cyc) + i / nW) % 1, digX = 250 - i * 14, dropX = 100;
+      let x, pose; const common = { s: 1, helm: HELM[o.k % HELM.length], shirt: ['#e8b83a', '#e07a4a', '#5cb0ff'][i % 3], pants: '#3b4a63' };
+      if (!o.active) { x = digX; pose = { dir: 1, arm: 0.5, tool: 'pick', toolRot: 0.2 }; }
+      else if (ph < 0.42) {
+        x = digX; const sw = Math.sin((ph / 0.42) * TAU * 3 + i);
+        pose = { dir: 1, arm: 0.9 + sw * 0.9, tool: o.k >= 3 ? 'drill' : 'pick', toolRot: o.k >= 3 ? 1.1 : 0.6, moving: 0, sack: 0 };
+        const f = ((ph / 0.42) * 3 + i * 0.3) % 1;
+        for (let c = 0; c < 4; c++) { const a = -0.9 + c * 0.5, v = 22 + seeded(c + i) * 14, px = digX + 20 + Math.cos(a) * v * f, py = floorY - 14 + Math.sin(a) * v * f + 60 * f * f; g.fillStyle = c % 2 ? ore : '#a58863'; g.globalAlpha = 1 - f; g.fillRect(px, py, 2.4, 2.4); g.globalAlpha = 1; }
+      } else if (ph < 0.7) { const k = (ph - 0.42) / 0.28; x = lerp(digX, dropX, ease(k)); pose = { dir: -1, arm: -0.6, walk: t * 9 * sp, moving: 1, sack: 1 }; }
+      else if (ph < 0.78) { const k = (ph - 0.7) / 0.08; x = dropX; pose = { dir: -1, arm: -1.2 + k * 1.2, sack: 1 - k };
+        g.fillStyle = '#a9794a'; g.beginPath(); g.arc(lerp(x - 6, 78, k), floorY - 24 - Math.sin(k * Math.PI) * 14 + k * 10, 5, 0, TAU); g.fill(); }
+      else { const k = (ph - 0.78) / 0.22; x = lerp(dropX, digX, ease(k)); pose = { dir: 1, arm: 0.5, walk: t * 9 * sp, moving: 1, tool: 'pick', toolRot: 0.3, sack: 0 }; }
+      person(g, x, floorY, Object.assign(common, pose));
+    }
+  }
+
+  // Permukaan: awan, gunung, pohon, menara lift (kiri), gudang (kanan), gerobak
+  function mineSurface(g, t, o) {
+    const gy = 84, sp = o.boost ? 1.6 : 1, ls = liftState(t, o.nRows || 1, o.boost ? 2 : 1);
+    let gr = g.createLinearGradient(0, 0, 0, gy); gr.addColorStop(0, '#58b0ff'); gr.addColorStop(1, '#d6efff'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.9)'; for (let i = 0; i < 3; i++) { const cx = ((t * (4 + i * 2) + i * 130) % (W + 80)) - 40, cy = 18 + i * 14; g.beginPath(); g.arc(cx, cy, 8, 0, TAU); g.arc(cx + 10, cy - 3, 10, 0, TAU); g.arc(cx + 21, cy, 7, 0, TAU); g.fill(); }
+    g.fillStyle = '#9fc2dc'; g.beginPath(); g.moveTo(90, gy); g.lineTo(150, 34); g.lineTo(215, gy); g.fill(); g.fillStyle = '#eaf6ff'; g.beginPath(); g.moveTo(135, 50); g.lineTo(150, 34); g.lineTo(165, 50); g.lineTo(156, 46); g.lineTo(148, 52); g.fill();
+    g.fillStyle = '#b4d2e8'; g.beginPath(); g.moveTo(170, gy); g.lineTo(235, 44); g.lineTo(300, gy); g.fill();
+    for (const x of [118, 128, 214, 226, 262]) { g.fillStyle = '#2f7d3a'; g.beginPath(); g.moveTo(x, gy); g.lineTo(x + 6, gy - 20); g.lineTo(x + 12, gy); g.fill(); g.fillStyle = '#6b4a2a'; g.fillRect(x + 5, gy - 2, 2, 3); }
+    g.fillStyle = '#4fb04a'; g.fillRect(0, gy, W, 9); g.fillStyle = '#3e9a3a'; g.fillRect(0, gy, W, 2); g.fillStyle = '#7a5236'; g.fillRect(0, gy + 9, W, H - gy - 9);
+    for (let i = 0; i < 20; i++) { g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.arc(60 + seeded(i) * 300, gy + 14 + seeded(i + 40) * 8, 2, 0, TAU); g.fill(); }
+    // menara lift
+    g.fillStyle = '#4a6f82'; rr(g, 4, 18, 54, gy - 18, 3); g.fill(); g.fillStyle = '#6a97aa'; g.fillRect(4, 18, 54, 5);
+    g.fillStyle = '#c4452d'; g.beginPath(); g.moveTo(0, 18); g.lineTo(62, 18); g.lineTo(54, 6); g.lineTo(8, 6); g.fill();
+    g.fillStyle = '#10171f'; rr(g, 12, gy - 36, 38, 36, 4); g.fill();                              // pintu lift
+    g.save(); g.translate(31, 36); g.rotate(t * 1.6 * (o.boost ? 2 : 1)); g.strokeStyle = '#d0d8de'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.moveTo(-8, 0); g.lineTo(8, 0); g.moveTo(0, -8); g.lineTo(0, 8); g.stroke(); g.restore();
+    badge(g, 31, 52, 'Lv ' + o.elev); if (o.limit === 'el') { g.fillStyle = '#ff3b5c'; g.beginPath(); g.arc(54, 52, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '900 9px sans-serif'; g.textAlign = 'center'; g.fillText('!', 54, 53); g.textAlign = 'start'; }
+    // pipa curah dari menara ke gerobak
+    g.strokeStyle = '#6a7d8a'; g.lineWidth = 5; g.beginPath(); g.moveTo(58, 34); g.lineTo(96, 34); g.lineTo(96, 48); g.stroke();
+    g.fillStyle = '#c4452d'; g.beginPath(); g.moveTo(88, 48); g.lineTo(104, 48); g.lineTo(100, 54); g.lineTo(92, 54); g.fill();
+    const pouring = ls.kind === 'unload' && ls.load > 0.05;
+    if (pouring && o.flow > 0) for (let i = 0; i < 7; i++) { const f = ((t * 3.4 * sp + i / 7) % 1); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(96 + Math.sin(i * 2.1 + t * 5) * 3, 54 + f * 24, 2.1, 0, TAU); g.fill(); }
+    // gudang
+    g.fillStyle = '#4a6f82'; rr(g, 296, 18, 58, gy - 18, 3); g.fill(); g.fillStyle = '#6a97aa'; g.fillRect(296, 18, 58, 5);
+    g.fillStyle = '#c4452d'; g.beginPath(); g.moveTo(292, 18); g.lineTo(358, 18); g.lineTo(350, 6); g.lineTo(300, 6); g.fill();
+    g.fillStyle = '#10171f'; rr(g, 308, gy - 28, 34, 28, 3); g.fill(); g.fillStyle = 'rgba(255,210,63,.25)'; rr(g, 310, gy - 26, 30, 24, 3); g.fill();
+    badge(g, 325, 44, 'Lv ' + o.ware); if (o.limit === 'wa') { g.fillStyle = '#ff3b5c'; g.beginPath(); g.arc(348, 44, 6, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '900 9px sans-serif'; g.textAlign = 'center'; g.fillText('!', 348, 45); g.textAlign = 'start'; }
+    // pengangkut + gerobak
+    const nT = clamp(1 + Math.floor(o.ware / 40), 1, 3), x0 = 98, x1 = 296;
+    for (let i = 0; i < nT; i++) {
+      const c2 = 6.6 / sp, ph = ((t / c2) + i / nT) % 1; let x, loadF, dir, mv = 1;
+      if (ph < 0.12) { x = x0; loadF = ph / 0.12; dir = 1; mv = 0; }
+      else if (ph < 0.55) { const q = (ph - 0.12) / 0.43; x = lerp(x0, x1, ease(q)); loadF = 1; dir = 1; }
+      else if (ph < 0.62) { x = x1; loadF = 1 - (ph - 0.55) / 0.07; dir = 1; mv = 0; }
+      else { const q = (ph - 0.62) / 0.38; x = lerp(x1, x0, ease(q)); loadF = 0; dir = -1; }
+      cart(g, x + dir * 18, gy + 3, o.flow > 0 ? loadF : 0, '#ffd23f');
+      person(g, x, gy + 3, { dir, s: 0.95, helm: '#f08a24', shirt: '#e07a4a', moving: mv, walk: t * 8 * sp, arm: dir * 0.9, armB: dir * 0.9 });
+    }
+  }
+
+  // Lapisan lift: satu kanvas tinggi di sisi kiri; stops = posisi y (px) lantai: [permukaan, lapisan0, lapisan1, ...]
+  function mineLift(g, t, o) {
+    const sc = o.sc, n = o.stops.length - 1, ls = liftState(t, n, o.boost ? 2 : 1);
+    g.save(); g.scale(sc, sc);
+    const y = (px) => px / sc, top = y(o.stops[0]), bot = o.h / sc;
+    // poros
+    g.fillStyle = '#0f151c'; g.fillRect(10, top, 40, bot - top);
+    g.strokeStyle = '#3d4b58'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, top); g.lineTo(14, bot); g.moveTo(46, top); g.lineTo(46, bot); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; for (let yy = top; yy < bot; yy += 9) { g.beginPath(); g.moveTo(14, yy); g.lineTo(46, yy); g.stroke(); }
+    // peron & lampu tiap lapisan
+    for (let i = 1; i < o.stops.length; i++) { const fy = y(o.stops[i]); g.fillStyle = '#566472'; g.fillRect(8, fy, 44, 3); const act = ls.kind === 'load' && ls.row === i - 1; g.fillStyle = act ? '#6ee08a' : '#c8a64a'; g.beginPath(); g.arc(54, fy - 18, 2.6, 0, TAU); g.fill(); }
+    // posisi kandang (interpolasi antar peron)
+    const idx = ls.pos, a = Math.floor(idx), b = Math.min(n - 1, Math.ceil(idx)), kf = idx - a;
+    const ya = y(o.stops[a + 1]), yb = y(o.stops[b + 1]), cyb = lerp(ya, yb, a === b ? 0 : kf);   // y lantai di bawah kandang
+    // kabel
+    g.strokeStyle = '#98a4ad'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(30, y(o.stops[0]) - 46); g.lineTo(30, cyb - 30); g.stroke();
+    // kandang
+    g.fillStyle = '#f0b84a'; rr(g, 15, cyb - 29, 30, 28, 4); g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; rr(g, 18, cyb - 24, 24, 21, 2); g.fill();
+    g.strokeStyle = '#8a6420'; g.lineWidth = 1.6; rr(g, 15, cyb - 29, 30, 28, 4); g.stroke();
+    const frac = n ? ls.load / n : 0, oreN = Math.round(frac * 12);
+    g.fillStyle = '#ffd23f'; for (let i = 0; i < oreN; i++) { g.beginPath(); g.arc(21 + (i % 5) * 4.4, cyb - 5 - Math.floor(i / 5) * 4, 2.1, 0, TAU); g.fill(); }
+    person(g, 30, cyb - 3, { s: 0.55, helm: '#2bb3a3', shirt: '#e8b83a', moving: 0, arm: 0.25 + Math.sin(t * 3) * 0.1 });
+    g.fillStyle = '#f0b84a'; g.fillRect(15, cyb - 29, 30, 3);
+    g.restore();
+  }
+
   // ---- pengatur animasi: satu loop untuk semua kanvas yang terlihat ----
   const items = new Set(); let raf = 0, last = 0, still = false;
   function add(canvas, kind, getOpts) {
@@ -248,15 +378,24 @@
       if (!it.vis || !it.canvas.isConnected) return;
       const c = it.canvas, dpr = Math.min(2, window.devicePixelRatio || 1), cw = c.clientWidth;
       if (!cw) return;
+      const g = it.g, T = lite ? 0 : t;
+      if (it.kind === 'lift') {
+        const ch = c.clientHeight, pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+        if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, ch);
+        const o = it.getOpts(); o.sc = (o.mineW || cw * 360 / 56) / 360; o.h = ch;
+        try { mineLift(g, T, o); } catch (e) { /* abaikan */ } return;
+      }
       const pw = Math.round(cw * dpr), ph = Math.round(cw * (H / W) * dpr);
       if (c.width !== pw) { c.width = pw; c.height = ph; }
-      const g = it.g; g.setTransform(pw / W, 0, 0, pw / W, 0, 0);
+      g.setTransform(pw / W, 0, 0, pw / W, 0, 0);
       g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
-      try { (it.kind === 'surface' ? drawSurface : it.kind === 'station' ? drawStation : drawShaft)(g, lite ? 0 : t, it.getOpts()); } catch (e) { /* abaikan */ }
+      const fn = { surface: drawSurface, station: drawStation, mshaft: mineShaft, msurface: mineSurface }[it.kind] || drawShaft;
+      try { fn(g, T, it.getOpts()); } catch (e) { /* abaikan */ }
       g.restore();
     });
   }
   function start() { if (!raf) raf = requestAnimationFrame(frame); }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
-  root.MineArt = { W, H, add, remove, clear, stop, drawShaft, drawSurface, drawStation, person };
+  root.MineArt = { mineShaft, mineSurface, mineLift, liftState, W, H, add, remove, clear, stop, drawShaft, drawSurface, drawStation, person };
 })(typeof self !== 'undefined' ? self : this);

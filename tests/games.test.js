@@ -239,5 +239,10 @@ test('mine-art: modul animasi termuat dan fungsi gambar tersedia', () => {
   assert.ok(M && typeof M.drawShaft === 'function');
   for (const t of [0, 0.7, 1.9, 3.3]) { M.drawShaft(g, t, { k: 3, level: 120, manager: true, stored: 0.5, boost: true, active: true }); M.drawSurface(g, t, { elev: 5, ware: 90, flow: 1, boost: false, limit: 'wa' }); }
   for (const t of [0, 1.1, 2.7]) M.drawStation(g, t, { k: 5, level: 90, manager: true, stored: 0.7, boost: false, active: true });
+  for (const t of [0, 1.3, 4.2]) { M.mineShaft(g, t, { k: 2, idx: 1, nRows: 3, level: 60, manager: true, stored: 0.4, boost: false, active: true }); M.mineSurface(g, t, { elev: 4, ware: 50, flow: 1, boost: true, limit: 'el', nRows: 3 }); M.mineLift(g, t, { sc: 1, h: 500, stops: [84, 190, 294, 398], boost: false }); }
+  // jadwal lift: mulai di permukaan, turun ke lapisan terdalam, memuat di tiap lapisan, kembali ke permukaan dan membongkar
+  const seen = new Set(); let maxPos = -2, unload = false, loadMax = 0;
+  for (let t = 0; t < 40; t += 0.05) { const ls = M.liftState(t, 3, 1); seen.add(ls.kind); maxPos = Math.max(maxPos, ls.pos); loadMax = Math.max(loadMax, ls.load); if (ls.kind === 'unload') { unload = true; assert.equal(ls.pos, -1); } assert.ok(ls.pos >= -1 && ls.pos <= 2); }
+  assert.ok(unload && maxPos === 2 && loadMax >= 2.9 && seen.has('load'));
   assert.ok(typeof M.drawStation === 'function' && calls.length > 200);
 });
