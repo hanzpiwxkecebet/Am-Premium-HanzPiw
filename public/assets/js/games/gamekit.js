@@ -1,7 +1,7 @@
 // Runtime bersama semua game: sesi ke server, HUD, jeda/ulang/keluar, layar selesai, suara, orientasi, layar penuh.
 (function () {
   const registry = {};
-  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p' }, miner: { name: 'Mining Tycoon', orient: 'p', idle: true, bgm: true }, factory: { name: 'Idle Factory', orient: 'p', idle: true } };
+  const META = { '2048': { name: '2048', orient: 'p' }, snake: { name: 'Snake', orient: 'l' }, watersort: { name: 'Water Sort', orient: 'p' }, blockblast: { name: 'Block Blast', orient: 'p' }, bubblepop: { name: 'Bubble Pop', orient: 'p' }, caring: { name: 'Caring Animals', orient: 'p', bgm: true, theme: 'cozy' }, miner: { name: 'Mining Tycoon', orient: 'p', idle: true, bgm: true, theme: 'mine' }, factory: { name: 'Idle Factory', orient: 'p', idle: true } };
   const KEEP = { watersort: 1, caring: 1 };   // game yang simpanannya (level/hewan) tidak dihapus saat selesai
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,6 +44,14 @@
     hire() { [330, 440, 554, 660].forEach((f, i) => tone(f, i === 3 ? 0.28 : 0.1, { type: 'triangle', v: 0.06, at: i * 0.1 })); },
     unlock() { tone(200, 0.3, { type: 'sawtooth', to: 70, v: 0.04, lp: 700 }); noise(0.4, { ft: 'lowpass', f: 400, v: 0.07 }); tone(1046, 0.3, { v: 0.04, at: 0.28 }); },
     boost() { tone(220, 0.55, { type: 'sawtooth', to: 880, v: 0.035, lp: 1600 }); tone(1320, 0.2, { v: 0.03, at: 0.5 }); },
+    munch() { for (let i = 0; i < 3; i++) { noise(0.05, { at: i * 0.11, ft: 'bandpass', f: 1800 + i * 300, v: 0.06 }); tone(rnd(180, 240), 0.05, { at: i * 0.11, type: 'square', v: 0.014, to: 110 }); } },
+    boing() { tone(220, 0.22, { type: 'triangle', to: 620, v: 0.07 }); tone(620, 0.16, { type: 'triangle', to: 300, v: 0.05, at: 0.2 }); },
+    splash() { noise(0.55, { f: 1800, v: 0.05 }); for (let i = 0; i < 5; i++) tone(rnd(700, 1500), 0.07, { at: 0.05 + i * 0.08, v: 0.03, to: rnd(1600, 2400) }); },
+    lull() { [523, 440, 392].forEach((f, i) => tone(f, 0.5, { type: 'triangle', v: 0.045, at: i * 0.22, lp: 1500 })); },
+    happy() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.14, { type: 'triangle', v: 0.05, at: i * 0.06 })); },
+    golden() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.3, { v: 0.04, at: i * 0.07 })); noise(0.3, { ft: 'highpass', f: 6000, v: 0.02 }); },
+    sad() { tone(420, 0.4, { type: 'sine', to: 170, v: 0.07 }); },
+    combo() { tone(784, 0.07, { type: 'square', v: 0.02 }); tone(1175, 0.12, { type: 'square', v: 0.02, at: 0.06 }); },
     cash() { for (let i = 0; i < 4; i++) { tone(988 + i * 120, 0.08, { type: 'square', v: 0.026, at: i * 0.07 }); tone(1319 + i * 160, 0.16, { type: 'square', v: 0.026, at: i * 0.07 + 0.05 }); } },
   };
   function sfx(n) {
@@ -77,7 +85,19 @@
   const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
   const PROG = [[45, 0], [41, 1], [48, 1], [43, 1]];   // [nada dasar, 0=minor / 1=mayor]
   const bgm = { timer: null, out: null, step: 0, next: 0 };
+  // tema "cozy" (Caring Animals): C - Am - F - G, kotak musik + pad lembut
+  const PROG2 = [[48, 1], [45, 0], [41, 1], [43, 1]];
+  function bgmCozy(a, st, t0) {
+    const bar = Math.floor(st / 16) % 4, s16 = st % 16, big = Math.floor(st / 64) % 2, root = PROG2[bar][0], tri = PROG2[bar][1] ? [0, 4, 7] : [0, 3, 7], d = bgm.out;
+    if (s16 === 0) tri.forEach((x) => tone(mtof(root + 12 + x), 1.5, { t0, type: 'triangle', v: 0.016, lp: 1800, dest: d }));
+    if (s16 === 0 || s16 === 10) tone(mtof(root), 0.55, { t0, v: 0.06, dest: d });
+    if (s16 % 2 === 0) { const f = mtof(root + 36 + tri[[0, 1, 2, 1, 2, 1, 0, 1][(s16 / 2) % 8]]); tone(f, 0.4, { t0, v: 0.026, dest: d }); tone(f * 2, 0.18, { t0, v: 0.008, dest: d }); }
+    const lead = big ? { 0: 2, 3: 1, 6: 0, 8: 1, 12: 2, 14: 1 } : { 0: 2, 8: 1 };
+    if (lead[s16] != null) tone(mtof(root + 48 + tri[lead[s16]]), 0.5, { t0, v: 0.02, dest: d });
+    if (s16 === 4 || s16 === 12) noise(0.1, { t0, ft: 'highpass', f: 5000, v: 0.008, dest: d });
+  }
   function bgmStep(a, st, t0) {
+    if (bgm.theme === 'cozy') return bgmCozy(a, st, t0);
     const bar = Math.floor(st / 16) % 4, s16 = st % 16, big = Math.floor(st / 64) % 2, root = PROG[bar][0], tri = PROG[bar][1] ? [0, 4, 7] : [0, 3, 7], d = bgm.out;
     if (s16 % 8 === 0) { tone(mtof(root), 0.34, { t0, type: 'triangle', v: 0.07, dest: d }); }
     if (s16 === 6 || s16 === 14) tone(mtof(root + 12), 0.2, { t0, type: 'triangle', v: 0.04, dest: d });
@@ -89,11 +109,12 @@
     const lead = big ? { 0: 2, 3: 1, 6: 2, 8: 0, 10: 1, 12: 2, 14: 1 } : { 0: 2, 6: 1, 12: 0 };
     if (lead[s16] != null) tone(mtof(root + 36 + tri[lead[s16]]), 0.22, { t0, type: 'square', v: 0.016, lp: 2400, dest: d });
   }
-  function bgmStart() {
+  function bgmStart(theme) {
     const a = AC(); if (!a || bgm.timer) return;
+    bgm.theme = theme || 'mine';
     bgm.out = a.createGain(); bgm.out.gain.value = 0.0001; bgm.out.gain.setTargetAtTime(0.9, a.currentTime, 0.5); bgm.out.connect(a.destination);
     bgm.step = 0; bgm.next = a.currentTime + 0.1;
-    const SD = 60 / 104 / 4;
+    const SD = 60 / (bgm.theme === 'cozy' ? 88 : 104) / 4;
     bgm.timer = setInterval(() => { try { while (bgm.next < a.currentTime + 0.3) { bgmStep(a, bgm.step++, bgm.next); bgm.next += SD; } } catch (e) { /* abaikan */ } }, 60);
   }
   function bgmStop() {
@@ -102,6 +123,31 @@
   }
   document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) { humSet(false); ac.suspend().catch(() => {}); } else ac.resume().catch(() => {}); });
   ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (ac && ac.state === 'suspended' && !document.hidden) ac.resume().catch(() => {}); }, { passive: true }));
+
+  // tombol mode backsound: game (musik buatan sendiri, sesuai tema) -> lagu (pemutar situs) -> mati
+  function setupBgm(meta, $, toast) {
+      // mode backsound: game (musik buatan sendiri) -> lagu (pemutar situs) -> mati
+      const MODES = ['game', 'song', 'off'], ICON = { game: '\u{1F3AE}', song: '\u{1F3B5}', off: '\u{1F6AB}' }, NAME = { game: 'Backsound game', song: 'Backsound lagu', off: 'Backsound mati' };
+      const prevPref = ls.get('bgm_pref'); let mode = MODES.indexOf(ls.get('am_game_bgm')) >= 0 ? ls.get('am_game_bgm') : 'game', songTouched = false;
+      const bb = $('#gk-bgm'); bb.hidden = false;
+      const paint = () => { bb.textContent = ICON[mode]; bb.title = NAME[mode]; };
+      const songStop = () => { try { if (window.Backsound && window.Backsound.isEnabled()) window.Backsound.toggle(); } catch (e) { /* abaikan */ } };
+      const songStart = async (say) => {
+        if (!window.Backsound) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/backsound.js?v=10'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
+        const B = window.Backsound; if (mode !== 'song') { songStop(); return; }
+        if (!B) { toast('Lagu gagal dimuat'); return; }
+        songTouched = true; try { if (B.hideFloating) B.hideFloating(true); if (!B.isEnabled()) B.toggle(); } catch (e) { /* abaikan */ }
+        if (say) setTimeout(() => { try { const tt = B.getState().track.title; toast(tt ? 'Lagu: ' + tt : NAME.song); } catch (e) { /* abaikan */ } }, 700);
+      };
+      const apply = (say) => {
+        paint(); ls.set('am_game_bgm', mode);
+        if (mode === 'game') { songStop(); bgmStart(meta.theme); } else if (mode === 'song') { bgmStop(); songStart(say); } else { bgmStop(); songStop(); }
+        if (say && mode !== 'song') toast(NAME[mode]);
+      };
+      bb.onclick = () => { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; AC(); apply(true); };
+      window.addEventListener('pagehide', () => { if (songTouched) ls.set('bgm_pref', prevPref == null ? '' : prevPref); });
+      apply(false);
+  }
 
   async function boot(id, uid) {
     const root = $('#gk'), meta = META[id];
@@ -138,29 +184,7 @@
       $('#gk-pause').hidden = true; $('#gk-fs').hidden = true; $('.gk-hud').hidden = true;
       $('#gk-exit').onclick = () => { location.href = '/games'; };
       $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); if (!soundOn) humSet(false); sfx('tap'); };
-      if (meta.bgm) {
-        // mode backsound: game (musik buatan sendiri) -> lagu (pemutar situs) -> mati
-        const MODES = ['game', 'song', 'off'], ICON = { game: '\u{1F3AE}', song: '\u{1F3B5}', off: '\u{1F6AB}' }, NAME = { game: 'Backsound game', song: 'Backsound lagu', off: 'Backsound mati' };
-        const prevPref = ls.get('bgm_pref'); let mode = MODES.indexOf(ls.get('am_game_bgm')) >= 0 ? ls.get('am_game_bgm') : 'game', songTouched = false;
-        const bb = $('#gk-bgm'); bb.hidden = false;
-        const paint = () => { bb.textContent = ICON[mode]; bb.title = NAME[mode]; };
-        const songStop = () => { try { if (window.Backsound && window.Backsound.isEnabled()) window.Backsound.toggle(); } catch (e) { /* abaikan */ } };
-        const songStart = async (say) => {
-          if (!window.Backsound) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/backsound.js?v=10'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
-          const B = window.Backsound; if (mode !== 'song') { songStop(); return; }
-          if (!B) { toast('Lagu gagal dimuat'); return; }
-          songTouched = true; try { if (B.hideFloating) B.hideFloating(true); if (!B.isEnabled()) B.toggle(); } catch (e) { /* abaikan */ }
-          if (say) setTimeout(() => { try { const tt = B.getState().track.title; toast(tt ? 'Lagu: ' + tt : NAME.song); } catch (e) { /* abaikan */ } }, 700);
-        };
-        const apply = (say) => {
-          paint(); ls.set('am_game_bgm', mode);
-          if (mode === 'game') { songStop(); bgmStart(); } else if (mode === 'song') { bgmStop(); songStart(say); } else { bgmStop(); songStop(); }
-          if (say && mode !== 'song') toast(NAME[mode]);
-        };
-        bb.onclick = () => { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; AC(); apply(true); };
-        window.addEventListener('pagehide', () => { if (songTouched) ls.set('bgm_pref', prevPref == null ? '' : prevPref); });
-        apply(false);
-      }
+      if (meta.bgm) setupBgm(meta, $, toast);
       if (!window.MineArt) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/mine-art.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = id === 'miner' ? '/assets/js/games/g-mine.js?v=1' : '/assets/js/games/g-idle.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
       if (!registry[id]) { stage.innerHTML = '<div class="gk-msg">Gagal memuat game</div>'; return; }
@@ -243,6 +267,7 @@
     $('#gk-restart').onclick = () => { if (!KEEP[id]) { ls.set(saveKey, ''); api('DELETE', '/api/games/save?g=' + id).catch(() => {}); } mount(false); };
     $('#gk-leave').onclick = leave;
     $('#gk-snd').onclick = () => { soundOn = !soundOn; ls.set('am_game_sound', soundOn ? '1' : '0'); snd(); sfx('tap'); };
+    if (meta.bgm) { $('#gk-fs').hidden = true; setupBgm(meta, $, toast); }
     $('#gk-fs').onclick = async () => {
       try {
         const d = document;
@@ -260,6 +285,7 @@
     $('#gk-stay').onclick = () => { stay = true; checkRot(); };
     window.addEventListener('resize', checkRot);
 
+    if (id === 'caring' && !window.CaringArt) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/games/caring-art.js?v=1'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
     if (!registry[id]) await new Promise((ok) => { const s = document.createElement('script'); s.src = '/assets/js/games/g-' + id + '.js?v=1'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); });
     if (!registry[id]) { stage.innerHTML = '<div class="gk-msg">Gagal memuat game</div>'; return; }
     await mount(true);

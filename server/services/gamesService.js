@@ -23,7 +23,7 @@ const GAMES = {
   'bubblepop': { name: 'Bubble Pop', orient: 'p', xp: 12, coins: 20, target: 1500, rate: 400, slack: 300,  winScore: 800 },
   'miner':     { name: 'Mining Tycoon', orient: 'p', xp: 5, coins: 150, idle: true },
   'factory':   { name: 'Idle Factory', orient: 'p', xp: 5, coins: 150, idle: true },
-  'caring':    { name: 'Caring Animals', orient: 'p', xp: 10, coins: 15, target: 150, rate: 25, slack: 20, winScore: 120 },
+  'caring':    { name: 'Caring Animals', orient: 'p', xp: 10, coins: 15, target: 150, rate: 34, slack: 30, winScore: 120 },
 };
 const MIN_SECONDS = 10;          // di bawah ini tidak ada hadiah
 const DAY_XP_CAP = 150;          // XP dari game per hari

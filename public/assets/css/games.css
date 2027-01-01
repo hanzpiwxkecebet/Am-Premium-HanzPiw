@@ -108,23 +108,26 @@ body.gk-body { margin: 0; overflow: hidden; touch-action: none; overscroll-behav
 /* Bubble Pop */
 .gbp { touch-action: none; display: block; }
 /* Caring Animals */
-.gca { width: 100%; height: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; padding: 8px 14px; box-sizing: border-box; }
-.gca-pick { display: flex; gap: 10px; }
-.gca-pick button { width: 48px; height: 48px; font-size: 1.6rem; border-radius: 14px; border: 2px solid transparent; background: rgba(255,255,255,.07); cursor: pointer; }
-.gca-pick button.on { border-color: #4a9bff; background: rgba(74,155,255,.2); }
-.gca-pet { font-size: 7rem; line-height: 1; transition: transform .15s; }
-.gca-pet.happy { transform: scale(1.15) rotate(-4deg); }
-.gca-pet.shake { animation: gcash .25s; }
-@keyframes gcash { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
-.gca-info { font-weight: 700; color: rgba(255,255,255,.7); font-size: .85rem; }
-.gca-need { width: 100%; text-align: center; }
-.gca-need b { display: block; font-size: 1.5rem; margin-bottom: 8px; }
-.gca-need i { display: block; height: 8px; border-radius: 99px; background: linear-gradient(90deg, #ffa62b, #ff5b6e); width: 100%; }
-.gca-hearts { font-size: 1.5rem; letter-spacing: 4px; }
-.gca-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
-.gca-acts button { padding: 14px 6px; border-radius: 16px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.08); color: #fff; font-weight: 800; font-size: .95rem; cursor: pointer; }
-.gca-acts button span { display: block; font-size: 1.7rem; margin-bottom: 2px; }
-.gca-acts button:active { transform: scale(.96); }
+.gca { width: 100%; height: 100%; max-width: 440px; display: flex; flex-direction: column; padding: 6px 12px 10px; box-sizing: border-box; gap: 8px; }
+.gca-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gca-who { min-width: 0; display: flex; flex-direction: column; }
+.gca-name { font-size: 1.1rem; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gca-st { font-size: .74rem; font-weight: 700; color: rgba(255,255,255,.65); }
+.gca-hearts { display: flex; gap: 4px; } .gca-hearts u { text-decoration: none; font-size: 1.5rem; line-height: 1; color: #ff5b82; filter: drop-shadow(0 0 6px rgba(255,91,130,.5)); } .gca-hearts u.off { color: rgba(255,255,255,.18); filter: none; }
+.gca-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; } .gca-bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffb02e, #ff5b82); transition: width .4s; }
+.gca-cvw { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.gca-cv { display: block; border-radius: 22px; box-shadow: 0 8px 28px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.14); }
+.gca-set { display: flex; flex-direction: column; gap: 6px; }
+.gca-pick { display: flex; gap: 6px; } .gca-pick button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-radius: 12px; border: 2px solid transparent; background: rgba(255,255,255,.07); color: #fff; font-size: .66rem; font-weight: 800; cursor: pointer; }
+.gca-pick button i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.7); } .gca-pick button span { display: flex; align-items: center; gap: 2px; }
+.gca-pick button.on { border-color: #4a9bff; background: rgba(74,155,255,.2); } .gca-pick button.lk { opacity: .55; }
+.gca-cols { display: flex; gap: 10px; align-items: center; } .gca-cols button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,.4); cursor: pointer; display: flex; align-items: center; justify-content: center; color: rgba(0,0,0,.6); padding: 0; } .gca-cols button.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(74,155,255,.7); } .gca-cols button.lk { opacity: .6; }
+.gca-nm { flex: 1; min-width: 0; margin-left: auto; width: 120px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font-weight: 800; font-size: .85rem; text-align: center; }
+.gca-set .gca-cols { }
+.gca-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gca-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 64px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16); background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.06)); color: #fff; cursor: pointer; padding: 0; }
+.gca-acts button em { font-style: normal; font-weight: 800; font-size: .74rem; }
+.gca-acts button:active { transform: scale(.94); background: rgba(255,255,255,.2); }
 
 html.lite .gm-card, html.lite .gk-ov { backdrop-filter: none; }
 

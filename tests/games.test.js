@@ -299,3 +299,33 @@ test('mine-art: save/restore seimbang dan tidak ada rotate yang bocor ke gambar 
     }
   }
 });
+
+test('Caring Animals v2: koleksi hewan, warna, nama, permintaan emas, poin', () => {
+  assert.ok(CA.unlocked('cat', 0) && CA.unlocked('rabbit', 0));
+  assert.ok(!CA.unlocked('duck', 299) && CA.unlocked('duck', 300));
+  assert.ok(!CA.unlocked('hamster', 1199) && CA.unlocked('hamster', 1200));
+  assert.ok(!CA.unlocked('naga', 99999));
+  assert.ok(CA.colorUnlocked(0, 0) && !CA.colorUnlocked(1, 149) && CA.colorUnlocked(1, 150) && CA.colorUnlocked(2, 600) && !CA.colorUnlocked(3, 9999));
+  assert.equal(CA.cleanName('  <b>Bobi</b>  ', 'cat'), 'bBobi/b');
+  assert.ok(!/[<>&"'`]/.test(CA.cleanName('<script>"x"</script>', 'cat')));
+  assert.equal(CA.cleanName('', 'duck'), 'Bebek'); assert.equal(CA.cleanName('x'.repeat(40), 'cat').length, 12);
+  assert.equal(CA.isGolden(0), false); assert.equal(CA.isGolden(7), false); assert.equal(CA.isGolden(8), true); assert.equal(CA.isGolden(16), true);
+  assert.equal(CA.points(1, true), CA.points(1, false) * 3);
+  assert.equal(CA.stageIdx(0), 0); assert.equal(CA.stageIdx(300), 1); assert.equal(CA.stageIdx(4000), 3);
+  const p = CA.progress(150); assert.equal(p.idx, 0); assert.equal(p.next, 300); assert.equal(p.frac, 0.5);
+  assert.equal(CA.progress(9999).next, null);
+});
+
+test('caring-art: gambar tanpa error untuk semua hewan/pose, save/restore seimbang', () => {
+  global.self = global; global.document = undefined;
+  delete require.cache[require.resolve('../public/assets/js/games/caring-art.js')];
+  const A = require('../public/assets/js/games/caring-art.js');
+  let calls = 0;
+  for (const animal of ['cat', 'dog', 'rabbit', 'duck', 'hamster']) for (const color of [0, 1, 2]) for (const stage of [0, 3]) for (const pose of ['idle', 'happy', 'miss', 'eat', 'play', 'wash', 'sleep']) {
+    let depth = 0;
+    const g = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'save' ? () => { depth++; } : k === 'restore' ? () => { depth--; } : () => { calls++; }), set: () => true });
+    A.draw(g, 3.7, { animal, color, stage, pose, k: 0.3, need: pose === 'idle' ? 'eat' : null, frac: 0.4, golden: stage === 3, hour: stage ? 22 : 12, streak: 7, urgency: 0.8, mood: 'sad' });
+    assert.equal(depth, 0, animal + '/' + pose);
+  }
+  assert.ok(calls > 5000);
+});
