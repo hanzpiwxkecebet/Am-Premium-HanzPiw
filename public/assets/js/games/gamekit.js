@@ -127,10 +127,10 @@
   // tombol mode backsound: game (musik buatan sendiri, sesuai tema) -> lagu (pemutar situs) -> mati
   function setupBgm(meta, $, toast) {
       // mode backsound: game (musik buatan sendiri) -> lagu (pemutar situs) -> mati
-      const MODES = ['game', 'song', 'off'], ICON = { game: '\u{1F3AE}', song: '\u{1F3B5}', off: '\u{1F6AB}' }, NAME = { game: 'Backsound game', song: 'Backsound lagu', off: 'Backsound mati' };
+      const MODES = ['game', 'song', 'off'], ICON = { game: 'gamepad', song: 'note', off: 'ban' }, NAME = { game: 'Backsound game', song: 'Backsound lagu', off: 'Backsound mati' };
       const prevPref = ls.get('bgm_pref'); let mode = MODES.indexOf(ls.get('am_game_bgm')) >= 0 ? ls.get('am_game_bgm') : 'game', songTouched = false;
       const bb = $('#gk-bgm'); bb.hidden = false;
-      const paint = () => { bb.textContent = ICON[mode]; bb.title = NAME[mode]; };
+      const paint = () => { bb.innerHTML = GI.svg(ICON[mode]); bb.title = NAME[mode]; };
       const songStop = () => { try { if (window.Backsound && window.Backsound.isEnabled()) window.Backsound.toggle(); } catch (e) { /* abaikan */ } };
       const songStart = async (say) => {
         if (!window.Backsound) await new Promise((ok) => { const sc = document.createElement('script'); sc.src = '/assets/js/backsound.js?v=10'; sc.onload = ok; sc.onerror = ok; document.head.appendChild(sc); });
@@ -160,22 +160,22 @@
         <div class="gk-hud"><div><span id="gk-lbl">Skor</span><b id="gk-score">0</b></div><div><span>Terbaik</span><b id="gk-best">0</b></div></div>
         <button class="gk-ic" id="gk-bgm" aria-label="Backsound" hidden></button>
         <button class="gk-ic" id="gk-snd" aria-label="Suara"></button>
-        <button class="gk-ic" id="gk-fs" aria-label="Layar penuh">&#x26F6;</button>
-        <button class="gk-ic" id="gk-pause" aria-label="Jeda">&#x23F8;</button>
+        <button class="gk-ic" id="gk-fs" aria-label="Layar penuh">${GI.svg('expand')}</button>
+        <button class="gk-ic" id="gk-pause" aria-label="Jeda">${GI.svg('pause')}</button>
       </div>
       <div class="gk-stage" id="gk-stage"></div>
       <div class="gk-toast" id="gk-toast"></div>
       <div class="gk-ov" id="gk-pov" hidden><div class="gk-card"><h2>Jeda</h2>
         <button class="gk-btn" id="gk-resume">Lanjut</button><button class="gk-btn alt" id="gk-restart">Mulai Ulang</button><button class="gk-btn alt" id="gk-leave">Keluar</button></div></div>
       <div class="gk-ov" id="gk-oov" hidden></div>
-      <div class="gk-ov" id="gk-rot" hidden><div class="gk-card"><div class="gk-rot-ic">&#x1F4F1;</div><h2>Putar perangkat ke ${meta.orient === 'l' ? 'mendatar' : 'tegak'}</h2>
+      <div class="gk-ov" id="gk-rot" hidden><div class="gk-card"><div class="gk-rot-ic">${GI.svg('phone')}</div><h2>Putar perangkat ke ${meta.orient === 'l' ? 'mendatar' : 'tegak'}</h2>
         <button class="gk-btn alt" id="gk-stay">Tetap main</button></div></div>`;
     const stage = $('#gk-stage');
     let wsLevel = 0, paused = false, over = false, inst = null, sid = null, stay = false, best = 0, saved = null, eq = {};
     const saveKey = 'am_gs_' + uid + '_' + id;
 
     const api = (m, u, b) => AMApp.apiCall(m, u, b);
-    const snd = () => { $('#gk-snd').textContent = soundOn ? '\u{1F50A}' : '\u{1F507}'; };
+    const snd = () => { $('#gk-snd').innerHTML = GI.svg(soundOn ? 'spkon' : 'spkoff'); };
     snd();
     const toast = (t) => { const e = $('#gk-toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1100); };
     const setScore = (n, label) => { $('#gk-score').textContent = Number(n).toLocaleString('id-ID'); if (label) $('#gk-lbl').textContent = label; };

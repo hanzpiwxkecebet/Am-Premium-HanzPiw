@@ -25,9 +25,13 @@ function sanitize(list) {
   return out;
 }
 
-// Bentuk untuk klien: [{id,name,day,month}]
+// Bawaan (sebelum owner pernah menyimpan daftar): ulang tahun owner. Setelah daftar disimpan, daftar itulah yang dipakai.
+const DEFAULTS = [{ id: 'b01', name: 'Hanz', role: 'Owner', day: 7, month: 7 }];
+
+// Bentuk untuk klien: [{id,name,role,day,month}]
 function read(raw) {
-  if (!raw || typeof raw !== 'object') return [];
+  if (raw === undefined || raw === null) return DEFAULTS.map((x) => ({ ...x }));
+  if (typeof raw !== 'object') return [];
   return Object.keys(raw).sort().map((id) => {
     const x = raw[id] || {};
     const name = cleanName(x.name), day = Number(x.day), month = Number(x.month);
@@ -36,4 +40,4 @@ function read(raw) {
   }).filter(Boolean).slice(0, MAX);
 }
 
-module.exports = { sanitize, read, cleanName };
+module.exports = { sanitize, read, cleanName, DEFAULTS };

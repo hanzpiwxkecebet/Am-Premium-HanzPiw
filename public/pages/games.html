@@ -73,9 +73,10 @@
   <script src="/assets/js/auth.js"></script>
   <script src="/assets/js/utils.js"></script>
   <script src="/assets/js/nav.js"></script>
+  <script src="/assets/js/games/gicons.js?v=1"></script>
   <script src="/assets/js/topbar.js?v=7"></script>
   <script>
-    const ICON = { '2048': '\u{1F522}', snake: '\u{1F40D}', watersort: '\u{1F9EA}', blockblast: '\u{1F9F1}', bubblepop: '\u{1F52E}', miner: '\u26CF\uFE0F', factory: '\u{1F3ED}', caring: '\u{1F43E}' };
+    const ICON = { '2048': 'g2048', snake: 'snake', watersort: 'flask', blockblast: 'blocks', bubblepop: 'bubble', miner: 'pickaxe', factory: 'factory', caring: 'paw' };
     const SLOT = { snake: 'Skin Snake', bb: 'Tema Block Blast' };
     const DEFAULT_SKIN = { snake: [{ id: 'snk_classic', name: 'Klasik' }], bb: [{ id: 'bb_classic', name: 'Klasik' }] };
     const E = (s) => Utils.escapeHtml(String(s));
@@ -101,7 +102,7 @@
       document.getElementById('gm-games').innerHTML = D.games.map((g) => `
         <div class="gm-card${g.enabled ? '' : ' off'}" data-g="${g.id}">
           <span class="gm-tag">${g.idle ? 'Idle' : g.orient === 'l' ? 'Mendatar' : 'Tegak'}</span>
-          <div class="gm-ico">${ICON[g.id] || '\u{1F3AE}'}</div>
+          <div class="gm-ico">${GI.svg(ICON[g.id] || 'gamepad')}</div>
           <div class="gm-name">${E(g.name)}</div>
           ${g.idle ? '<div class="gm-meta">Idle</div><div class="gm-meta">Produksi terus berjalan</div>' : `<div class="gm-meta">Terbaik ${fmt(g.best)}</div>
           <div class="gm-meta">Hadiah ${g.left}x lagi</div>`}

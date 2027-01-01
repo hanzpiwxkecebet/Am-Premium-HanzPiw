@@ -631,7 +631,7 @@ async function getBirthdays(req, res) {
 async function putBirthdays(req, res) {
   let clean;
   try { clean = birthdaySvc.sanitize(req.body && req.body.list); } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
-  await getDb().ref('system/birthdays').set(Object.keys(clean).length ? clean : null);
+  await getDb().ref('system/birthdays').set(Object.keys(clean).length ? clean : { none: true });   // daftar kosong sengaja disimpan (bukan null) supaya bawaan tidak muncul lagi
   await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'update_birthdays', summary: `Daftar ulang tahun diperbarui (${Object.keys(clean).length} orang)` }).catch(() => {});
   return res.json({ success: true, data: birthdaySvc.read(clean) });
 }

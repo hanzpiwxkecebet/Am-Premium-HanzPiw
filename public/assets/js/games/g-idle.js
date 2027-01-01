@@ -2,8 +2,8 @@
 (function () {
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const THEME = {
-    miner: { ic: ['\u{1FAA8}', '\u{1F7E4}', '\u26D3\uFE0F', '\u{1F7E1}', '\u{1F48E}', '\u{1F52E}'], worker: '\u{1F477}', crate: '\u{1F9F1}', sign: ['Tambang', 'Pasar'] },
-    factory: { ic: ['\u{1FAB5}', '\u{1F529}', '\u{1FA9F}', '\u2699\uFE0F', '\u{1F50C}', '\u{1F680}'], worker: '\u{1F9D1}\u200D\u{1F527}', crate: '\u{1F4E6}', sign: ['Gudang', 'Pasar'] },
+    miner: { ic: ['stone', 'copper', 'chain', 'gold', 'diamond', 'orb'], worker: 'worker', crate: 'brick', sign: ['Tambang', 'Pasar'] },
+    factory: { ic: ['log', 'bolt', 'window', 'gear', 'plug', 'rocket'], worker: 'mech', crate: 'box', sign: ['Gudang', 'Pasar'] },
   };
   function fmt(n) {
     n = Number(n) || 0;
@@ -47,11 +47,11 @@
         '<div class="gt-sign"><span>' + sign[0] + '</span><span>' + sign[1] + '</span></div>';
       if (st.mine) {
         const m = st.mine, part = (key, p, name, icon) => '<div class="gt-part' + (m.limit === key ? ' warn' : '') + '" data-part="' + key + '"><div class="gt-pic">' + icon + '</div>' +
-          '<div class="gt-mgr2' + (p.manager ? ' on' : '') + '">\u{1F474}</div><b>' + name + '</b><span class="gt-plv">Level ' + p.level + '</span><span class="gt-pcap" data-pc="' + key + '"></span>' +
+          '<div class="gt-mgr2' + (p.manager ? ' on' : '') + '">' + GI.svg('boss') + '</div><b>' + name + '</b><span class="gt-plv">Level ' + p.level + '</span><span class="gt-pcap" data-pc="' + key + '"></span>' +
           (m.limit === key ? '<em class="gt-lim">Penghambat</em>' : '') + (p.next ? '<small>Level ' + p.next + ' \u2192 x2</small>' : '') +
           '<div class="gt-pbtn">' + (p.manager ? '' : '<button class="gt-hire" data-hire="' + (key === 'el' ? 'e' : 'w') + '">Manajer \u00b7 ' + fmt(p.hire) + '</button>') +
           '<button class="gt-up" data-up="' + (key === 'el' ? 'e' : 'w') + '"></button></div></div>';
-        h += '<div class="gt-surf"><canvas class="gt-cv" data-cv="surface"></canvas><div class="gt-flow" id="gt-flow"></div><div class="gt-parts">' + part('el', m.elev, 'Elevator', '\u{1F3D7}\uFE0F') + part('wa', m.ware, 'Gudang', '\u{1F3E0}') + '</div></div>';
+        h += '<div class="gt-surf"><canvas class="gt-cv" data-cv="surface"></canvas><div class="gt-flow" id="gt-flow"></div><div class="gt-parts">' + part('el', m.elev, 'Elevator', GI.svg('crane')) + part('wa', m.ware, 'Gudang', GI.svg('house')) + '</div></div>';
       }
       st.stations.forEach((s) => {
         h += '<div class="gt-room' + (st.mine ? ' gt-mine' : hasArt ? ' gt-fac' : '') + ' r' + s.k + (s.locked ? ' locked' : '') + '" data-k="' + s.k + '">';
@@ -62,7 +62,7 @@
             '<div class="gt-info"><div class="gt-name">' + esc(s.name) + '</div><div class="gt-inc" data-inc="' + s.k + '"></div>' + (s.next ? '<div class="gt-mile">Level ' + s.next + ' \u2192 x2</div>' : '') + '</div>' +
             '<div class="gt-btns">' + (s.manager ? '' : '<button class="gt-hire" data-hire="' + s.k + '">Manajer \u00b7 ' + fmt(s.hire) + '</button>') + '<button class="gt-up" data-up="' + s.k + '"></button></div>';
           else h += '<div class="gt-scene"><div class="gt-lvl">Level ' + s.level + '</div><div class="gt-ic">' + th.ic[s.k] + '</div>' +
-            '<div class="gt-mgr' + (s.manager ? ' on' : '') + '">\u{1F474}</div><div class="gt-w" data-w="' + s.k + '">' + th.worker + '<em>' + th.crate + '</em></div>' +
+            '<div class="gt-mgr' + (s.manager ? ' on' : '') + '">' + GI.svg('boss') + '</div><div class="gt-w" data-w="' + s.k + '">' + th.worker + '<em>' + th.crate + '</em></div>' +
             '<div class="gt-stored" data-st="' + s.k + '"></div></div>' +
             '<div class="gt-info"><div class="gt-name">' + esc(s.name) + '</div><div class="gt-inc" data-inc="' + s.k + '"></div>' +
             (s.next ? '<div class="gt-mile">Level ' + s.next + ' \u2192 x2</div>' : '') + '</div>' +
@@ -102,7 +102,7 @@
           const c = el.querySelector('[data-pc="' + key + '"]'); if (c) c.textContent = fmt(p.cap) + '/dtk';
           const hb = el.querySelector('[data-hire="' + ch + '"]'); if (hb) hb.disabled = res < p.hire;
           const pl = plan(p, res), ub = el.querySelector('[data-up="' + ch + '"]');
-          ub.textContent = p.maxed ? 'MAX' : '\u2B06 ' + (pl.n > 1 ? '+' + pl.n + ' \u00b7 ' : '') + fmt(pl.cost); ub.disabled = p.maxed || pl.n < 1 || res < pl.cost;
+          ub.innerHTML = p.maxed ? 'MAX' : GI.svg('up') + ' ' + (pl.n > 1 ? '+' + pl.n + ' \u00b7 ' : '') + fmt(pl.cost); ub.disabled = p.maxed || pl.n < 1 || res < pl.cost;
         });
       }
       st.stations.forEach((s) => {
@@ -116,7 +116,7 @@
         const w = room.querySelector('[data-w="' + s.k + '"]'); w.classList.toggle('run', s.manager || sv < s.cap - 0.01);
         const hb = room.querySelector('[data-hire="' + s.k + '"]'); if (hb) hb.disabled = res < s.hire;
         const p = plan(s, res), ub = room.querySelector('[data-up="' + s.k + '"]');
-        ub.textContent = s.maxed ? 'MAX' : '\u2B06 ' + (p.n > 1 ? '+' + p.n + ' \u00b7 ' : '') + fmt(p.cost);
+        ub.innerHTML = s.maxed ? 'MAX' : GI.svg('up') + ' ' + (p.n > 1 ? '+' + p.n + ' \u00b7 ' : '') + fmt(p.cost);
         ub.disabled = s.maxed || p.n < 1 || res < p.cost;
       });
     }

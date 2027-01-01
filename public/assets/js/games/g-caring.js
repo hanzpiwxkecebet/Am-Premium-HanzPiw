@@ -65,7 +65,7 @@
         $('.gca-name').textContent = pname;
         $('.gca-st').textContent = p.name + ' \u00b7 Ikatan ' + bond + (p.next ? '/' + p.next : '');
         $('.gca-bar i').style.width = Math.round(p.frac * 100) + '%';
-        $('.gca-hearts').innerHTML = '<u>\u2665</u>'.repeat(Math.max(0, hearts)) + '<u class="off">\u2665</u>'.repeat(Math.max(0, 3 - hearts));
+        $('.gca-hearts').innerHTML = '<u>' + GI.svg('heart') + '</u>'.repeat(Math.max(0, hearts)) + '<u class="off">' + GI.svg('heart') + '</u>'.repeat(Math.max(0, 3 - hearts));
         paintSet();
       }
       function newNeed() {

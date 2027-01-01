@@ -44,7 +44,7 @@
   const THEMES = {
     bb_classic: { kind: 'flat', colors: ['#ff5b6e', '#ffa62b', '#ffd93d', '#4cd964', '#2bc4e0', '#4a7dff', '#a45cff'] },
     bb_jelly: { kind: 'jelly', colors: ['#ff7aa8', '#ffb86b', '#ffe27a', '#7be09a', '#6fd8ee', '#8aa8ff', '#c79bff'] },
-    bb_fruit: { kind: 'fruit', colors: ['#ff5b6e', '#ffa62b', '#ffd93d', '#4cd964', '#9b59b6', '#ff7a9e', '#3b6df0'], emoji: ['\u{1F34E}', '\u{1F34A}', '\u{1F34B}', '\u{1F34F}', '\u{1F347}', '\u{1F353}', '\u{1FAD0}'] },
+    bb_fruit: { kind: 'fruit', colors: ['#ff5b6e', '#ffa62b', '#ffd93d', '#4cd964', '#9b59b6', '#ff7a9e', '#3b6df0'], icons: ['apple', 'orange', 'lemon', 'pear', 'grapes', 'strawberry', 'blueberry'] },
   };
 
   const game = {
@@ -64,8 +64,7 @@
       function cellDraw(x, y, size, color, idx) {
         if (th.kind === 'fruit') {
           g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 1, y + 1, size - 2, size - 2);
-          g.font = Math.floor(size * 0.78) + 'px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          g.fillText(th.emoji[idx % th.emoji.length], x + size / 2, y + size / 2 + 1); return;
+          GI.draw(g, th.icons[idx % th.icons.length], x + size / 2, y + size / 2 + 1, size * 0.9); return;
         }
         g.fillStyle = color; g.beginPath();
         const r = th.kind === 'jelly' ? size * 0.32 : 3;
@@ -139,12 +138,12 @@
       }
       cv.addEventListener('touchstart', down, { passive: false }); cv.addEventListener('touchmove', move, { passive: false }); cv.addEventListener('touchend', up);
       cv.addEventListener('mousedown', down); window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
-      window.addEventListener('resize', layout);
+      window.addEventListener('resize', layout); window.addEventListener('gi-load', draw);
       init(ctx.saved); layout();
       return {
         restart() { init(null); },
         snapshot() { return over ? null : { g: grid, s: score, p: pieces, c: combo }; },
-        destroy() { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('resize', layout); cv.remove(); },
+        destroy() { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); window.removeEventListener('resize', layout); window.removeEventListener('gi-load', draw); cv.remove(); },
       };
     },
   };

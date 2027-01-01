@@ -37,7 +37,7 @@
       return { n: n || (mult === 'max' ? 0 : 1), cost: n ? cost : s.up };
     }
     const facCard = (key, p, name, svg, ch) => '<div class="mn-fac' + (st.mine.limit === key ? ' warn' : '') + '"><div class="mn-fic">' + svg + '</div>' +
-      '<div class="mn-ftx"><b>' + name + (p.manager ? ' <i>\u2605</i>' : '') + '</b><span>Level ' + p.level + ' \u00b7 <em data-pc="' + key + '"></em></span>' +
+      '<div class="mn-ftx"><b>' + name + (p.manager ? ' <i>' + GI.svg('star') + '</i>' : '') + '</b><span>Level ' + p.level + ' \u00b7 <em data-pc="' + key + '"></em></span>' +
       (st.mine.limit === key ? '<u>Penghambat</u>' : p.next ? '<small>Level ' + p.next + ' \u2192 x2</small>' : '') + '</div>' +
       '<div class="mn-fbt">' + (p.manager ? '' : '<button class="mn-hire" data-hire="' + ch + '">Manajer \u00b7 ' + fmt(p.hire) + '</button>') + '<button class="mn-up" data-up="' + ch + '"></button></div></div>';
 
@@ -124,7 +124,7 @@
         const c = el.querySelector('[data-pc="' + key + '"]'); if (c) c.textContent = fmt(p.cap) + '/dtk';
         const hb = el.querySelector('[data-hire="' + ch + '"]'); if (hb) hb.disabled = res < p.hire;
         const pl = plan(p, res), ub = el.querySelector('[data-up="' + ch + '"]');
-        ub.textContent = p.maxed ? 'MAX' : '\u2B06 ' + (pl.n > 1 ? '+' + pl.n + ' \u00b7 ' : '') + fmt(pl.cost); ub.disabled = p.maxed || pl.n < 1 || res < pl.cost;
+        ub.innerHTML = p.maxed ? 'MAX' : GI.svg('up') + ' ' + (pl.n > 1 ? '+' + pl.n + ' \u00b7 ' : '') + fmt(pl.cost); ub.disabled = p.maxed || pl.n < 1 || res < pl.cost;
       });
       st.stations.forEach((s) => {
         const row = el.querySelector('.mn-row[data-k="' + s.k + '"]');
@@ -136,7 +136,7 @@
         row.classList.toggle('ready', !s.manager && sv >= 1);
         const hb = row.querySelector('[data-hire="' + s.k + '"]'); if (hb) hb.disabled = res < s.hire;
         const p = plan(s, res), ub = row.querySelector('[data-up="' + s.k + '"]');
-        ub.textContent = s.maxed ? 'MAX' : '\u2B06 ' + (p.n > 1 ? '+' + p.n + ' \u00b7 ' : '') + fmt(p.cost); ub.disabled = s.maxed || p.n < 1 || res < p.cost;
+        ub.innerHTML = s.maxed ? 'MAX' : GI.svg('up') + ' ' + (p.n > 1 ? '+' + p.n + ' \u00b7 ' : '') + fmt(p.cost); ub.disabled = s.maxed || p.n < 1 || res < p.cost;
       });
     }
     function apply(s) { const had = st; st = s; base = Date.now(); render(); }

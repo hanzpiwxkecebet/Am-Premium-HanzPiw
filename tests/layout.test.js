@@ -77,7 +77,9 @@ test('override owner: mati / musim tertentu mengalahkan tanggal', () => {
 test('ulang tahun: owner/Tangan Kanan mengatur daftar, data divalidasi, tampil di /status', async () => {
   const svc = require('../server/services/birthdayService');
   state.db = seed();
-  let r = mockRes(); await admin.putBirthdays({ user: { uid: 'o1', role: 'owner' }, body: { list: [{ name: '  Hanz ', role: ' Binik Owner ', day: 7, month: 7 }, { name: 'Lea', day: 29, month: 2 }] } }, r);
+  let r = mockRes(); await admin.getBirthdays({ user: { uid: 'o1', role: 'owner' } }, r);
+  assert.deepEqual(r.body.data.map((b) => [b.name, b.role, b.day, b.month]), [['Hanz', 'Owner', 7, 7]]);   // bawaan tertanam
+  r = mockRes(); await admin.putBirthdays({ user: { uid: 'o1', role: 'owner' }, body: { list: [{ name: '  Hanz ', role: ' Binik Owner ', day: 7, month: 7 }, { name: 'Lea', day: 29, month: 2 }] } }, r);
   assert.equal(r.statusCode, 200, JSON.stringify(r.body));
   r = mockRes(); await admin.getBirthdays({ user: { uid: 'o1', role: 'owner' } }, r);
   assert.deepEqual(r.body.data.map((b) => [b.name, b.role, b.day, b.month]), [['Hanz', 'Binik Owner', 7, 7], ['Lea', '', 29, 2]]);
@@ -108,4 +110,30 @@ test('ulang tahun (klien): tampil 2 hari sebelum s/d 7 hari sesudah, 29 Feb, ove
   assert.equal(L.season(d(2026, 12, 28)), 'newyear');
   store.am_season_ov = 'none'; assert.equal(L.season(d(2027, 7, 7)), '');
   store.am_season_ov = 'christmas'; assert.equal(L.season(d(2027, 7, 7)), 'christmas');
+});
+
+test('ikon game: tidak ada emoji tersisa & semua nama ikon yang dipakai tersedia', () => {
+  const root = path.join(__dirname, '../public');
+  const files = fs.readdirSync(path.join(root, 'assets/js/games')).filter((f) => f.endsWith('.js') && f !== 'gicons.js').map((f) => path.join(root, 'assets/js/games', f)).concat([path.join(root, 'pages/games.html'), path.join(root, 'pages/play.html'), path.join(root, 'assets/css/games.css')]);
+  const EMOJI = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u23E9-\u23FF\u2190-\u21FF\uFE0F\u200D]/u;
+  const ESC = /\\u\{1[0-9A-Fa-f]{4}\}|\\u(26|27|2B|23[EF])[0-9A-Fa-f]{2}|\\uFE0F|&#x(1F[0-9A-Fa-f]{3}|2[67B][0-9A-Fa-f]{2}|23[EF][0-9A-Fa-f]);/;
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    assert.ok(!EMOJI.test(src.replace(/\\u2192/g, '')), 'emoji literal di ' + path.basename(f));
+    assert.ok(!ESC.test(src), 'emoji escape di ' + path.basename(f));
+  }
+  const gi = fs.readFileSync(path.join(root, 'assets/js/games/gicons.js'), 'utf8');
+  const have = new Set([...gi.matchAll(/^\s{4}(\w+): "/gm)].map((m) => m[1]));
+  const used = new Set();
+  const grab = (f, re) => fs.readFileSync(path.join(root, f), 'utf8').replace(re, (m, a) => { used.add(a); return m; });
+  const idle = fs.readFileSync(path.join(root, 'assets/js/games/g-idle.js'), 'utf8');
+  (idle.match(/ic: \[[^\]]*\]/g) || []).forEach((m) => m.replace(/'(\w+)'/g, (x, a) => { used.add(a); return x; }));
+  (idle.match(/(worker|crate): '(\w+)'/g) || []).forEach((m) => used.add(m.split("'")[1]));
+  for (const f of files) fs.readFileSync(f, 'utf8').replace(/GI\.(?:svg|draw)\((?:g, )?'(\w+)'/g, (x, a) => { used.add(a); return x; });
+  const bb = fs.readFileSync(path.join(root, 'assets/js/games/g-blockblast.js'), 'utf8');
+  (bb.match(/icons: \[[^\]]*\]/) || [''])[0].replace(/'(\w+)'/g, (x, a) => { used.add(a); return x; });
+  fs.readFileSync(path.join(root, 'pages/games.html'), 'utf8').match(/const ICON = \{[^}]*\}/)[0].replace(/: '(\w+)'/g, (x, a) => { used.add(a); return x; });
+  fs.readFileSync(path.join(root, 'assets/js/games/gamekit.js'), 'utf8').match(/ICON = \{[^}]*\}/)[0].replace(/: '(\w+)'/g, (x, a) => { used.add(a); return x; });
+  for (const n of used) assert.ok(have.has(n), 'ikon belum ada: ' + n);
+  assert.ok(used.size >= 30, 'terlalu sedikit ikon terdeteksi: ' + used.size);
 });

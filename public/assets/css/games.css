@@ -19,7 +19,10 @@
 @media (min-width: 720px) { .gm-grid { grid-template-columns: repeat(4, 1fr); } }
 .gm-card { position: relative; padding: 14px 12px; border-radius: var(--radius-lg); border: 1px solid var(--border-glass); background: var(--gradient-card); text-align: center; cursor: pointer; overflow: hidden; }
 .gm-card.off { opacity: .45; pointer-events: none; }
-.gm-ico { font-size: 2.2rem; line-height: 1.2; }
+.gi { width: 1em; height: 1em; display: inline-block; vertical-align: -.14em; flex: none; }
+.gm-ico { font-size: 2.2rem; line-height: 1.2; } .gm-ico .gi { width: 2.4rem; height: 2.4rem; vertical-align: middle; }
+.gk-ic .gi { width: 20px; height: 20px; vertical-align: middle; } .gk-rot-ic .gi { width: 2.6rem; height: 2.6rem; }
+.gt-ic .gi, .gt-w .gi, .gt-mgr .gi, .gt-pic .gi, .gt-mgr2 .gi { width: 1em; height: 1em; } .gt-w em .gi { width: 1em; height: 1em; } .gt-up .gi, .gt-btn .gi, .mn-up .gi { width: .9em; height: .9em; } .mn-ftx b i .gi { width: .9em; height: .9em; vertical-align: -.1em; }
 .gm-name { font-weight: 800; margin: 4px 0 2px; }
 .gm-meta { font-size: .72rem; color: var(--text-muted); }
 .gm-tag { position: absolute; top: 8px; right: 8px; font-size: .62rem; font-weight: 800; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,.1); color: var(--text-secondary); }
@@ -36,7 +39,7 @@
 .gm-sub { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
 .gm-chip { flex: 0 0 auto; padding: 6px 12px; border-radius: 99px; font-size: .76rem; font-weight: 700; border: 1px solid var(--border-glass); background: var(--bg-glass); color: var(--text-secondary); cursor: pointer; }
 .gm-chip.on { border-color: var(--border-neon-blue); color: var(--text-primary); }
-.gm-ach.done .t::before { content: '\2713  '; color: var(--text-success); }
+.gm-ach.done .t::before { content: ''; display: inline-block; width: .95em; height: .95em; margin-right: .4em; vertical-align: -.12em; background: var(--text-success); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 17l7 7L26 9' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 17l7 7L26 9' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .gm-ach:not(.done) { opacity: .6; }
 .gm-adm input[type=number] { width: 70px; }
 .gm-adm label { font-size: .78rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }

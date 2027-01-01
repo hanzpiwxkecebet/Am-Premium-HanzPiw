@@ -82,7 +82,7 @@
     g.fillStyle = '#e8645c'; g.beginPath(); g.moveTo(-30, -16); g.lineTo(30, -16); g.quadraticCurveTo(26, 2, 0, 2); g.quadraticCurveTo(-26, 2, -30, -16); g.fill();
     g.fillStyle = '#ffd1ca'; ell(g, 0, -16, 30, 7); g.fill();
     if (food > 0) { g.fillStyle = '#b5762f'; for (let i = 0; i < 7; i++) { ell(g, -18 + i * 6 + (i % 2) * 2, -19 - (i % 3) * 2, 3.2, 2.4, i); g.fill(); } }
-    g.fillStyle = '#fff'; g.font = '700 9px sans-serif'; g.textAlign = 'center'; g.fillText('\u25CF', 0, -14);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -17, 2.6, 0, 6.3); g.fill();
     g.restore();
   }
   function ball(g, x, y, r, rot) {
