@@ -154,6 +154,7 @@ app.use('/api/generator', require('./routes/generator'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/redeem', require('./routes/redeem'));
 app.use('/api/games', require('./routes/games'));
+app.use('/api/channel', require('./routes/channel'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/cron', require('./routes/cron'));
 app.use('/api/chat', require('./routes/chat'));

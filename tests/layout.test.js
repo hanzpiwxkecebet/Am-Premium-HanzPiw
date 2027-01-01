@@ -114,7 +114,7 @@ test('ulang tahun (klien): tampil 2 hari sebelum s/d 7 hari sesudah, 29 Feb, ove
 
 test('ikon game: tidak ada emoji tersisa & semua nama ikon yang dipakai tersedia', () => {
   const root = path.join(__dirname, '../public');
-  const files = fs.readdirSync(path.join(root, 'assets/js/games')).filter((f) => f.endsWith('.js') && f !== 'gicons.js').map((f) => path.join(root, 'assets/js/games', f)).concat([path.join(root, 'pages/games.html'), path.join(root, 'pages/play.html'), path.join(root, 'assets/css/games.css')]);
+  const files = ['assets/js/nav.js', 'assets/js/channel-card.js', 'pages/dashboard.html'].map((f) => path.join(root, f)).concat(fs.readdirSync(path.join(root, 'assets/js/games')).filter((f) => f.endsWith('.js') && f !== 'gicons.js').map((f) => path.join(root, 'assets/js/games', f))).concat([path.join(root, 'pages/games.html'), path.join(root, 'pages/play.html'), path.join(root, 'assets/css/games.css')]);
   const EMOJI = /[\u{1F000}-\u{1FAFF}\u2600-\u27BF\u2B00-\u2BFF\u23E9-\u23FF\u2190-\u21FF\uFE0F\u200D]/u;
   const ESC = /\\u\{1[0-9A-Fa-f]{4}\}|\\u(26|27|2B|23[EF])[0-9A-Fa-f]{2}|\\uFE0F|&#x(1F[0-9A-Fa-f]{3}|2[67B][0-9A-Fa-f]{2}|23[EF][0-9A-Fa-f]);/;
   for (const f of files) {

@@ -127,12 +127,35 @@ const Nav = {
     { id: 'streak', label: 'Streak', icon: '<i class="ic ic-flame"></i>', href: '/streak' },
   ],
   SEASON_LABEL: { christmas: 'Selamat Natal', newyear: 'Tahun Baru', ramadan: 'Ramadhan Kareem', eid: 'Idulfitri', birthday: 'Ulang Tahun' },
+  _ch() { try { const c = JSON.parse(localStorage.getItem('am_ch_c') || 'null'); return c && c.d ? c.d : null; } catch (e) { return null; } },
+  async _chFetch() {
+    // status Kode Saluran (dicek paling sering tiap 5 menit): titik di tab Menu kalau ada kode yang belum diklaim
+    try {
+      let c = null; try { c = JSON.parse(localStorage.getItem('am_ch_c') || 'null'); } catch (e) { c = null; }
+      if (!c || Date.now() - c.t > 300000) {
+        if (!(window.AMApp && AMApp.apiCall) || !(window.Auth && Auth.userData)) { if ((this._cTry = (this._cTry || 0) + 1) < 10) setTimeout(() => this._chFetch(), 1500); return; }
+        const r = await AMApp.apiCall('GET', '/api/channel/today');
+        try { localStorage.setItem('am_ch_c', JSON.stringify({ t: Date.now(), d: r.data })); } catch (e) { /* abaikan */ }
+      }
+      this._chDot();
+    } catch (e) { /* abaikan */ }
+  },
+  _chDot() {
+    const d = this._ch(), on = !!(d && d.active && !d.claimed);
+    document.querySelectorAll('#bottom-nav [data-id="menu"] .nav-icon, #am-drawer .amd-t[data-ch] span').forEach((el) => {
+      let dot = el.querySelector(':scope > .amh-dot.ch'); if (!on) { if (dot) dot.remove(); return; }
+      if (!dot) { dot = document.createElement('i'); dot.className = 'amh-dot ch'; el.appendChild(dot); }
+    });
+    const b = document.querySelectorAll('.amd-user b, #am-me .ame-u b'); b.forEach((x) => { const o = x.querySelector('.chb'); if (d && d.badge) { if (!o) x.insertAdjacentHTML('beforeend', ' ' + this.BADGE_SVG); } else if (o) o.remove(); });
+  },
+  BADGE_SVG: '<svg class="chb" viewBox="0 0 32 32" width="15" height="15" aria-label="Member Saluran" style="vertical-align:-2px"><path d="M16 2.500l11 4v8.200c0 7-4.600 12-11 14.800C9.600 26.700 5 21.700 5 14.700V6.500z" fill="#25d366"/><path d="M16 2.500l11 4v8.200c0 7-4.600 12-11 14.800z" fill="#1ba64f"/><path d="M16 9l2.200 4.600 5 .7-3.700 3.500.9 5-4.400-2.500-4.400 2.500.9-5-3.700-3.500 5-.7z" fill="#fff"/></svg>',
+  CAKE_SVG: '<svg class="chb" viewBox="0 0 32 32" width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><ellipse cx="16" cy="28.800" rx="13" ry="2.200" fill="#cbd5e1"/><rect x="5" y="19" width="22" height="9" rx="2.400" fill="#ff8fc0"/><path d="M5 21.200c2.600 2.600 4.600 0 6.600 2s4-2 6-.2 4-1.800 9.400 0v-4H5z" fill="#fff4fa"/><rect x="8.500" y="11.500" width="15" height="7.500" rx="2.400" fill="#ffd24a"/><path d="M8.500 13.600c2.600 2.600 4 0 6 1.400s4-2 6-.2 2.200 0 3-.6v-2.200h-15z" fill="#fff4fa"/><rect x="15" y="6" width="2" height="5.500" rx=".8" fill="#4dd0ff"/><path d="M16 1.500c1.800 1.600 1.900 3.200 0 4.300-1.900-1.100-1.800-2.700 0-4.300z" fill="#ff9b3d"/></svg>',
   _seaText(season) {
     if (season === 'birthday') {
       const b = window.AMLayout && AMLayout.bday && (AMLayout.bday() || AMLayout.bday(null, true));   // dipaksa nyala di luar jendela: pakai orang terdekat
       if (!b) return this.SEASON_LABEL.birthday;
       if (b.diff < -2 || b.diff > 7) return 'HBD ' + b.name;
-      if (b.diff === 0) return 'HBD ' + b.name + '! 🎂';
+      if (b.diff === 0) return 'HBD ' + b.name + '!';
       if (b.diff < 0) return b.name + ' ulang tahun ' + (b.diff === -1 ? 'besok' : b.diff * -1 + ' hari lagi');
       return 'HBD ' + b.name;
     }
@@ -162,11 +185,12 @@ const Nav = {
     const tile = (i) => `<a class="amd-t${i.id === this.activeId ? ' on' : ''}" href="${i.href}"><span>${i.icon}</span><em>${i.label}</em></a>`;
     const byId = (id) => all.find((i) => i.id === id);
     let tiles = order.map(byId).filter(Boolean).map(tile).join('');
+    tiles += '<a class="amd-t" data-ch="1" href="/dashboard#saluran"><span><i class="ic ic-megaphone"></i></span><em>Saluran</em></a>';
     if (this._isStaff()) tiles += tile({ id: 'panel', label: this._role() === 'owner' ? 'Panel Owner' : 'Panel Admin', icon: '<i class="ic ic-settings"></i>', href: this._role() === 'owner' ? '/owner' : '/admin' });
     const ud = (window.Auth && Auth.userData) || {};
     const bd = document.documentElement.getAttribute('data-season') === 'birthday' && window.AMLayout && (AMLayout.bday() || AMLayout.bday(null, true));
     d.querySelector('.amd-body').innerHTML = `
-      ${bd ? `<div class="amd-bd"><span>🎂</span><div><b>${this._esc(bd.name)}</b>${bd.role ? `<small>${this._esc(bd.role)}</small>` : ''}<small>${bd.diff === 0 ? 'Hari ini ulang tahun!' : bd.diff < 0 ? 'Ulang tahun ' + (bd.diff === -1 ? 'besok' : (-bd.diff) + ' hari lagi') : 'Selamat ulang tahun!'}</small></div></div>` : ''}
+      ${bd ? `<div class="amd-bd"><span>${this.CAKE_SVG.replace('width="14" height="14"', 'width="34" height="34"')}</span><div><b>${this._esc(bd.name)}</b>${bd.role ? `<small>${this._esc(bd.role)}</small>` : ''}<small>${bd.diff < -2 || bd.diff > 7 ? 'Ulang tahun ' + bd.day + ' ' + ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][bd.month - 1] : bd.diff === 0 ? 'Hari ini ulang tahun!' : bd.diff < 0 ? 'Ulang tahun ' + (bd.diff === -1 ? 'besok' : (-bd.diff) + ' hari lagi') : 'Selamat ulang tahun!'}</small></div></div>` : ''}
       <div class="amd-user"><span class="amd-av">${this._avatarHtml()}</span><div><b>${this._esc(ud.name || 'Pengguna')}</b><small>@${this._esc(ud.username || '-')}</small></div></div>
       <div class="amd-grid">${tiles}</div>
       <div class="amd-foot">
@@ -174,7 +198,7 @@ const Nav = {
         <button type="button" data-act="classic"><i class="ic ic-layers"></i> Tampilan klasik</button>
         <button type="button" data-act="logout"><i class="ic ic-logout"></i> Keluar</button>
       </div>`;
-    d.hidden = false; requestAnimationFrame(() => d.classList.add('on'));
+    d.hidden = false; requestAnimationFrame(() => d.classList.add('on')); this._chDot();
   },
   async _annDot() {
     // titik merah di lonceng kalau ada pengumuman yang belum dibaca (dicek paling sering tiap 5 menit)
@@ -234,7 +258,7 @@ const Nav = {
             ${document.documentElement.getAttribute('data-season') ? `<button type="button" data-act="decor"><i class="ic ic-sparkles"></i> Dekorasi: ${window.AMLayout && AMLayout.decor() ? 'nyala' : 'mati'}</button>` : ''}
             <button type="button" data-act="classic"><i class="ic ic-layers"></i> Tampilan klasik</button>
             <button type="button" data-act="logout"><i class="ic ic-logout"></i> Keluar</button>`;
-          m.hidden = false;
+          m.hidden = false; this._chDot();
         } else if (a === 'theme') { try { Theme.toggle(); } catch (x) { /* abaikan */ } this.closeAll(); }
         else if (a === 'decor') { try { AMLayout.setDecor(!AMLayout.decor()); } catch (x) { /* abaikan */ } this.closeAll(); }
         else if (a === 'classic') { try { AMLayout.set('classic'); } catch (x) { /* abaikan */ } }
@@ -242,9 +266,9 @@ const Nav = {
       });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeAll(); });
       }
-      this._annDot();
+      this._annDot(); setTimeout(() => this._chFetch(), 1200);
     }
-    const sea = document.querySelector('#am-head .amh-sea'); if (sea) sea.textContent = this._seaText(season);
+    const sea = document.querySelector('#am-head .amh-sea'); if (sea) sea.innerHTML = this._esc(this._seaText(season)) + (season === 'birthday' && window.AMLayout && AMLayout.bday && (AMLayout.bday() || {}).diff === 0 ? ' ' + this.CAKE_SVG : '');
     this._hTry = 0; this._fillHead();
   },
 

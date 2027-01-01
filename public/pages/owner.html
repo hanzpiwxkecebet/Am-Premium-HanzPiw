@@ -659,6 +659,18 @@
         <button class="btn btn-primary btn-full" id="owner-layout-save"><i class="ic ic-save"></i> Simpan</button>
       </div>
 
+      <div class="glass-card" style="margin-top:12px" id="owner-chc-card">
+        <div class="section-title" style="margin-top:0">Kode Saluran</div>
+        <div class="form-group"><label class="form-label">Kode</label>
+          <div style="display:flex;gap:6px"><input type="text" class="form-input" id="owner-chc-code" placeholder="Kosong = buat otomatis" maxlength="24" style="flex:1;min-width:0;text-transform:uppercase"><button type="button" class="btn btn-secondary" id="owner-chc-copy" aria-label="Salin"><i class="ic ic-clipboard"></i></button></div></div>
+        <div style="display:flex;gap:6px"><div class="form-group" style="flex:1"><label class="form-label">Coins</label><input type="number" class="form-input" id="owner-chc-coins" min="0" max="500" value="50"></div>
+          <div class="form-group" style="flex:1"><label class="form-label">XP</label><input type="number" class="form-input" id="owner-chc-xp" min="0" max="100" value="10"></div>
+          <div class="form-group" style="flex:1"><label class="form-label">Jam</label><input type="number" class="form-input" id="owner-chc-hours" min="1" max="72" value="24"></div></div>
+        <div id="owner-chc-info" class="text-muted text-sm" style="margin-bottom:8px"></div>
+        <button class="btn btn-primary btn-full" id="owner-chc-save"><i class="ic ic-save"></i> Aktifkan</button>
+        <button class="btn btn-secondary btn-full" id="owner-chc-off" style="margin-top:8px">Nonaktifkan</button>
+      </div>
+
       <div class="glass-card" style="margin-top:12px" id="owner-bday-card">
         <div class="section-title" style="margin-top:0">Ulang Tahun</div>
         <div id="owner-bday-list"></div>
@@ -670,7 +682,7 @@
             <option value="1">Jan</option><option value="2">Feb</option><option value="3">Mar</option><option value="4">Apr</option><option value="5">Mei</option><option value="6">Jun</option><option value="7">Jul</option><option value="8">Agu</option><option value="9">Sep</option><option value="10">Okt</option><option value="11">Nov</option><option value="12">Des</option>
           </select>
         </div>
-        <button class="btn btn-secondary btn-full" id="owner-bday-add" style="margin-top:8px"><i class="ic ic-plus"></i> Tambah</button>
+        <button class="btn btn-secondary btn-full" id="owner-bday-add" style="margin-top:8px"><i class="ic ic-sparkles"></i> Tambah</button>
         <button class="btn btn-primary btn-full" id="owner-bday-save" style="margin-top:8px"><i class="ic ic-save"></i> Simpan</button>
       </div>
     </div>
@@ -1587,7 +1599,7 @@
     function loadLayoutCfg(d) {
       document.getElementById('owner-layout-def').value = d.layoutDefault === 'classic' ? 'classic' : 'v2';
       document.getElementById('owner-season').value = d.season || 'auto';
-      if (!bdayLoad.done) { bdayLoad.done = true; bdayLoad(); }
+      if (!bdayLoad.done) { bdayLoad.done = true; bdayLoad(); chcLoad(); }
     }
     // Ulang tahun (owner & Tangan Kanan)
     let bdays = [];
@@ -1623,6 +1635,25 @@
       } catch (err) { Toast.error(err.message || 'Gagal menyimpan'); }
       finally { Utils.setButtonLoading(btn, false); }
     });
+    // Kode Saluran (owner & Tangan Kanan)
+    function chcShow(d) {
+      document.getElementById('owner-chc-code').value = d.code || '';
+      if (d.code) { document.getElementById('owner-chc-coins').value = d.coins; document.getElementById('owner-chc-xp').value = d.xp; }
+      document.getElementById('owner-chc-info').textContent = d.code ? (d.active ? 'Aktif sampai ' + new Date(d.until).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' \u00b7 ' + d.claims + ' klaim' : 'Tidak aktif \u00b7 ' + d.claims + ' klaim') : '';
+    }
+    async function chcLoad() { try { chcShow((await AMApp.apiCall('GET', '/api/admin/channel-code')).data); } catch (e) { Toast.error('Kode saluran: ' + (e.message || 'gagal memuat')); } }
+    async function chcPut(body, btn, okMsg) {
+      Utils.setButtonLoading(btn);
+      try { const r = await AMApp.apiCall('PUT', '/api/admin/channel-code', body); chcShow(r.data); Toast.success(okMsg); try { localStorage.removeItem('am_ch_c'); } catch (e) { /* abaikan */ } }
+      catch (err) { Toast.error(err.message || 'Gagal menyimpan'); }
+      finally { Utils.setButtonLoading(btn, false); }
+    }
+    document.getElementById('owner-chc-save').addEventListener('click', () => {
+      const code = document.getElementById('owner-chc-code').value.trim();
+      chcPut({ code, generate: !code, coins: +document.getElementById('owner-chc-coins').value, xp: +document.getElementById('owner-chc-xp').value, hours: +document.getElementById('owner-chc-hours').value }, document.getElementById('owner-chc-save'), 'Kode saluran aktif');
+    });
+    document.getElementById('owner-chc-off').addEventListener('click', () => chcPut({ clear: true }, document.getElementById('owner-chc-off'), 'Kode saluran dinonaktifkan'));
+    document.getElementById('owner-chc-copy').addEventListener('click', async () => { const v = document.getElementById('owner-chc-code').value; if (!v) return; try { await navigator.clipboard.writeText(v); Toast.success('Disalin'); } catch (e) { Toast.error('Gagal menyalin'); } });
     document.getElementById('owner-layout-save').addEventListener('click', async () => {
       const btn = document.getElementById('owner-layout-save');
       const layoutDefault = document.getElementById('owner-layout-def').value, season = document.getElementById('owner-season').value;

@@ -2001,3 +2001,14 @@ html[data-season="birthday"] .amh-deco::after { width: 24px; height: 38px; left:
 @media (prefers-reduced-motion: reduce) { #am-fall { display: none; } .amh-deco::before, .amh-deco::after, .amh-lights::before, .amh-lights::after { animation: none !important; } }
 html.lite #am-fall, html.datasaver #am-fall { display: none; }
 .amd-body { display: flex; flex-direction: column; gap: 14px; flex: 1 0 auto; } .amd-body > * { flex: none; }
+
+/* Kode Saluran */
+.chc { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; } .chc.on { border: 1.5px solid #25d366; box-shadow: 0 0 0 3px rgba(37,211,102,.12); }
+.chc-top { display: flex; align-items: center; gap: 10px; } .chc-ic { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(37,211,102,.16); } .chc-ic .gi { width: 24px; height: 24px; }
+.chc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; } .chc-t b { font-size: .98rem; } .chc-t small { opacity: .65; font-weight: 700; font-size: .72rem; }
+.chc-badge .gi { width: 26px; height: 26px; display: block; }
+.chc-chips { display: flex; flex-wrap: wrap; gap: 6px; } .chc-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.08); font-weight: 800; font-size: .76rem; } .chc-chip .gi { width: 16px; height: 16px; } .chc-chip.hot { background: rgba(255,122,26,.18); }
+.chc-row { display: flex; gap: 8px; } .chc-in { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border-glass); background: rgba(255,255,255,.06); color: inherit; font: inherit; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; } .chc-go { flex: none; padding: 0 22px; }
+.chc-done { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #25d366; }
+.chc-open { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; } .chc-open .gi { width: 18px; height: 18px; }
+.amh-dot.ch { top: -3px; right: -4px; box-shadow: 0 0 0 2px var(--am-glass, #10131f); } #bottom-nav .nav-icon, .amd-t span { position: relative; }
