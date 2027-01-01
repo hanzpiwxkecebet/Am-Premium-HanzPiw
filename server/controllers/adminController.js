@@ -7,6 +7,7 @@ const { getTodayJakarta, clearDefaultLimitCache, getDefaultLimit } = require('..
 const { checkApiStatus } = require('../services/apiService');
 const { sanitizePlaylist, readPlaylist } = require('../services/playlistService');
 const { sanitizeTicker, readTicker } = require('../services/tickerService');
+const birthdaySvc = require('../services/birthdayService');
 const { orphanCleanupUpdates, trashUpdates } = require('./songController');
 const { lookupProviders } = require('../services/providerService');
 const { v4: uuidv4 } = require('uuid');
@@ -585,7 +586,7 @@ async function deleteAnnouncement(req, res) {
 
 // ─── SYSTEM MANAGEMENT ───────────────────────────────────────────────────────
 
-const SEASONS = ['auto', 'none', 'christmas', 'newyear', 'ramadan', 'eid'];
+const SEASONS = ['auto', 'none', 'christmas', 'newyear', 'ramadan', 'eid', 'birthday'];
 
 async function getSystemSettings(req, res) {
   const db = getDb();
@@ -620,6 +621,19 @@ async function getSystemSettings(req, res) {
       ticker: readTicker(d.ticker),
     },
   });
+}
+
+// Daftar ulang tahun (tema Ulang Tahun): hanya owner & Tangan Kanan (dijaga di route)
+async function getBirthdays(req, res) {
+  const snap = await getDb().ref('system/birthdays').once('value');
+  return res.json({ success: true, data: birthdaySvc.read(snap.val()) });
+}
+async function putBirthdays(req, res) {
+  let clean;
+  try { clean = birthdaySvc.sanitize(req.body && req.body.list); } catch (e) { return res.status(400).json({ success: false, message: e.message }); }
+  await getDb().ref('system/birthdays').set(Object.keys(clean).length ? clean : null);
+  await logAction({ actorUID: req.user.uid, actorRole: req.user.role, action: 'update_birthdays', summary: `Daftar ulang tahun diperbarui (${Object.keys(clean).length} orang)` }).catch(() => {});
+  return res.json({ success: true, data: birthdaySvc.read(clean) });
 }
 
 async function updateSystemSettings(req, res) {
@@ -963,6 +977,6 @@ module.exports = {
   createRedeemCode, getRedeemCodes, deleteRedeemCode, updateRedeemCode,
   getEmails, addEmail, deleteEmail, bulkDeleteEmails, updateEmailStatus,
   getAnnouncements, createAnnouncement, updateAnnouncement, deleteAnnouncement,
-  getSystemSettings, updateSystemSettings, getAdminStats, getAdminLogs,
+  getBirthdays, putBirthdays, getSystemSettings, updateSystemSettings, getAdminStats, getAdminLogs,
   resetGlobalStats, resetAllLimits, applyDefaultLimit,
 };

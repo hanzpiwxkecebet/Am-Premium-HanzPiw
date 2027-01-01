@@ -126,7 +126,17 @@ const Nav = {
     { id: 'leaderboard', label: 'Peringkat', icon: '<i class="ic ic-trophy"></i>', href: '/leaderboard' },
     { id: 'streak', label: 'Streak', icon: '<i class="ic ic-flame"></i>', href: '/streak' },
   ],
-  SEASON_LABEL: { christmas: 'Selamat Natal', newyear: 'Tahun Baru', ramadan: 'Ramadhan Kareem', eid: 'Idulfitri' },
+  SEASON_LABEL: { christmas: 'Selamat Natal', newyear: 'Tahun Baru', ramadan: 'Ramadhan Kareem', eid: 'Idulfitri', birthday: 'Ulang Tahun' },
+  _seaText(season) {
+    if (season === 'birthday') {
+      const b = window.AMLayout && AMLayout.bday && AMLayout.bday();
+      if (!b) return this.SEASON_LABEL.birthday;
+      if (b.diff === 0) return 'HBD ' + b.name + '! 🎂';
+      if (b.diff < 0) return b.name + ' ulang tahun ' + (b.diff === -1 ? 'besok' : b.diff * -1 + ' hari lagi');
+      return 'HBD ' + b.name;
+    }
+    return (this.SEASON_LABEL[season] || '') + (season === 'newyear' ? ' ' + (new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()) : '');
+  },
   _esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
   _role() { return (window.Auth && Auth.userData && Auth.userData.role) || ''; },
   _isStaff() { return ['owner', 'admin', 'moderator', 'manager', 'righthand'].includes(this._role()); },
@@ -231,7 +241,7 @@ const Nav = {
       }
       this._annDot();
     }
-    const sea = document.querySelector('#am-head .amh-sea'); if (sea) sea.textContent = (this.SEASON_LABEL[season] || '') + (season === 'newyear' ? ' ' + (new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()) : '');
+    const sea = document.querySelector('#am-head .amh-sea'); if (sea) sea.textContent = this._seaText(season);
     this._hTry = 0; this._fillHead();
   },
 

@@ -4,6 +4,7 @@ const { getDb } = require('../config/firebase');
 const { checkApiStatus } = require('../services/apiService');
 const { readPlaylist } = require('../services/playlistService');
 const { readTicker } = require('../services/tickerService');
+const birthdaySvc = require('../services/birthdayService');
 const { streamSong } = require('../controllers/songController');
 const extras = require('../controllers/songExtrasController');
 const { adsOf } = require('../services/adsService');
@@ -134,7 +135,8 @@ router.get('/status', async (req, res) => {
       dashboardStyle: sys.dashboardStyle === 'rgb' ? 'rgb' : 'gray',
       // Tata letak bawaan untuk semua user ('v2' = baru, 'classic') dan tema musiman ('auto' mengikuti tanggal)
       layoutDefault: sys.layoutDefault === 'classic' ? 'classic' : 'v2',
-      season: ['none', 'christmas', 'newyear', 'ramadan', 'eid'].includes(sys.season) ? sys.season : 'auto',
+      season: ['none', 'christmas', 'newyear', 'ramadan', 'eid', 'birthday'].includes(sys.season) ? sys.season : 'auto',
+      birthdays: birthdaySvc.read(sys.birthdays).map((b) => ({ n: b.name, d: b.day, m: b.month })),
       // Running text di Dashboard
       ticker: readTicker(sys.ticker),
     }

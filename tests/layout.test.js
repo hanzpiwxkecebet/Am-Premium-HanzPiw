@@ -73,3 +73,39 @@ test('override owner: mati / musim tertentu mengalahkan tanggal', () => {
   c = loadClient({ am_season_ov: 'auto' }); assert.equal(c.win.AMLayout.season(new Date(2027, 0, 1)), 'newyear');
   c = loadClient({ am_decor: '0' }); assert.equal(c.attrs['data-decor'], 'off'); assert.equal(c.win.AMLayout.decor(), false);
 });
+
+test('ulang tahun: owner/Tangan Kanan mengatur daftar, data divalidasi, tampil di /status', async () => {
+  const svc = require('../server/services/birthdayService');
+  state.db = seed();
+  let r = mockRes(); await admin.putBirthdays({ user: { uid: 'o1', role: 'owner' }, body: { list: [{ name: '  Hanz ', day: 7, month: 7 }, { name: 'Lea', day: 29, month: 2 }] } }, r);
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body));
+  r = mockRes(); await admin.getBirthdays({ user: { uid: 'o1', role: 'owner' } }, r);
+  assert.deepEqual(r.body.data.map((b) => [b.name, b.day, b.month]), [['Hanz', 7, 7], ['Lea', 29, 2]]);
+  for (const bad of [[{ name: '', day: 1, month: 1 }], [{ name: 'X', day: 31, month: 4 }], [{ name: 'X', day: 30, month: 2 }], [{ name: 'X', day: 1, month: 13 }], 'x', new Array(41).fill({ name: 'A', day: 1, month: 1 })]) {
+    r = mockRes(); await admin.putBirthdays({ user: { uid: 'o1', role: 'owner' }, body: { list: bad } }, r); assert.equal(r.statusCode, 400);
+  }
+  r = mockRes(); await admin.getBirthdays({ user: { uid: 'o1', role: 'owner' } }, r); assert.equal(r.body.data.length, 2);   // gagal = tidak mengubah
+  assert.equal(svc.cleanName('<b>Hanz</b>'), 'bHanz/b');
+  r = mockRes(); await admin.putBirthdays({ user: { uid: 'o1', role: 'owner' }, body: { list: [] } }, r); assert.equal(r.statusCode, 200);
+  r = mockRes(); await admin.getBirthdays({ user: { uid: 'o1', role: 'owner' } }, r); assert.equal(r.body.data.length, 0);
+  // hak akses di route: minimal Tangan Kanan
+  const src = fs.readFileSync(path.join(__dirname, '../server/routes/admin.js'), 'utf8');
+  assert.match(src, /'\/birthdays', verifyToken, requireMinRole\('righthand'\)/g);
+  r = mockRes(); await admin.updateSystemSettings({ user: { uid: 'o1', role: 'owner' }, body: { season: 'birthday' } }, r); assert.equal(r.statusCode, 200);
+});
+
+test('ulang tahun (klien): tampil 2 hari sebelum s/d 7 hari sesudah, 29 Feb, override', () => {
+  const store = { am_bdays: JSON.stringify([{ n: 'Hanz', d: 7, m: 7 }, { n: 'Lea', d: 29, m: 2 }, { n: 'Rio', d: 1, m: 1 }]) };
+  const L = loadClient(store).win.AMLayout;
+  const d = (y, m, day) => new Date(y, m - 1, day, 12);
+  assert.equal(L.season(d(2027, 7, 4)), '');
+  assert.equal(L.season(d(2027, 7, 5)), 'birthday'); assert.equal(L.bday(d(2027, 7, 5)).diff, -2);
+  assert.equal(L.bday(d(2027, 7, 7)).diff, 0); assert.equal(L.bday(d(2027, 7, 14)).diff, 7);
+  assert.equal(L.season(d(2027, 7, 15)), '');
+  assert.equal(L.season(d(2027, 2, 28)), 'birthday');   // 29 Feb tahun biasa dirayakan 28 Feb
+  assert.equal(L.bday(d(2028, 2, 29)).diff, 0);
+  assert.equal(L.season(d(2026, 12, 30)), 'birthday');   // jendela melintasi pergantian tahun (1 Jan), mengalahkan Tahun Baru
+  assert.equal(L.season(d(2026, 12, 28)), 'newyear');
+  store.am_season_ov = 'none'; assert.equal(L.season(d(2027, 7, 7)), '');
+  store.am_season_ov = 'christmas'; assert.equal(L.season(d(2027, 7, 7)), 'christmas');
+});

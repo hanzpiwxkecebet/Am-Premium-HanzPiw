@@ -77,6 +77,8 @@ update('/announcements/:id', ...menu('announce'), ctrl.updateAnnouncement);
 router.delete('/announcements/:id', ...menu('announce'), ctrl.deleteAnnouncement);
 
 // System settings
+router.get('/birthdays', verifyToken, requireMinRole('righthand'), ctrl.getBirthdays);
+update('/birthdays', verifyToken, requireMinRole('righthand'), ctrl.putBirthdays);
 router.get('/system', ...anyMenu('system', 'danger', 'audio', 'ops'), ctrl.getSystemSettings);
 update('/system', ...anyMenu('system', 'danger', 'audio'), ctrl.updateSystemSettings);
 
