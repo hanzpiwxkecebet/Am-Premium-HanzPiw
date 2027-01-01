@@ -585,6 +585,8 @@ async function deleteAnnouncement(req, res) {
 
 // ─── SYSTEM MANAGEMENT ───────────────────────────────────────────────────────
 
+const SEASONS = ['auto', 'none', 'christmas', 'newyear', 'ramadan', 'eid'];
+
 async function getSystemSettings(req, res) {
   const db = getDb();
   const snap = await db.ref('system').once('value');
@@ -613,6 +615,8 @@ async function getSystemSettings(req, res) {
       bgHasUpload: d.bgHasUpload === true,
       bgVersion: d.bgVersion || 0,
       dashboardStyle: d.dashboardStyle === 'rgb' ? 'rgb' : 'gray',
+      layoutDefault: d.layoutDefault === 'classic' ? 'classic' : 'v2',
+      season: SEASONS.includes(d.season) ? d.season : 'auto',
       ticker: readTicker(d.ticker),
     },
   });
@@ -621,7 +625,7 @@ async function getSystemSettings(req, res) {
 async function updateSystemSettings(req, res) {
   const actor = req.user;
   const sysOk = ['system', 'danger', 'audio'].some((id) => accessSvc.can(actor, id)); // owner, atau staf yang diberi menu itu
-  const { maintenance, maintenanceMessage, defaultDailyLimit, dailyLimit, version, welcomeMessage, apiStatus, backsoundEnabled, backsoundUrl, backsoundPlaylist, bgEnabled, bgSource, bgUrl, bgBlur, dashboardStyle, ticker } = req.body;
+  const { maintenance, maintenanceMessage, defaultDailyLimit, dailyLimit, version, welcomeMessage, apiStatus, backsoundEnabled, backsoundUrl, backsoundPlaylist, bgEnabled, bgSource, bgUrl, bgBlur, dashboardStyle, layoutDefault, season, ticker } = req.body;
   const db = getDb();
   const updates = {};
   if (maintenance !== undefined) updates['system/maintenance'] = maintenance === true || maintenance === 'true';
@@ -710,6 +714,15 @@ async function updateSystemSettings(req, res) {
       return res.status(400).json({ success: false, message: 'Tampilan dashboard tidak valid' });
     }
     updates['system/dashboardStyle'] = dashboardStyle;
+  }
+  // Tata letak bawaan (baru / klasik) dan tema musiman (otomatis / mati / pilihan): hanya owner
+  if (sysOk && layoutDefault !== undefined) {
+    if (layoutDefault !== 'v2' && layoutDefault !== 'classic') return res.status(400).json({ success: false, message: 'Tata letak tidak valid' });
+    updates['system/layoutDefault'] = layoutDefault;
+  }
+  if (sysOk && season !== undefined) {
+    if (!SEASONS.includes(season)) return res.status(400).json({ success: false, message: 'Tema musiman tidak valid' });
+    updates['system/season'] = season;
   }
   // Running text dashboard: hanya owner
   if (sysOk && ticker !== undefined) {

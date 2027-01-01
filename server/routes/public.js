@@ -132,6 +132,9 @@ router.get('/status', async (req, res) => {
       background: backgroundInfo(sys),
       // Tampilan dashboard: 'gray' (bawaan) atau 'rgb' (RGB bergerak)
       dashboardStyle: sys.dashboardStyle === 'rgb' ? 'rgb' : 'gray',
+      // Tata letak bawaan untuk semua user ('v2' = baru, 'classic') dan tema musiman ('auto' mengikuti tanggal)
+      layoutDefault: sys.layoutDefault === 'classic' ? 'classic' : 'v2',
+      season: ['none', 'christmas', 'newyear', 'ramadan', 'eid'].includes(sys.season) ? sys.season : 'auto',
       // Running text di Dashboard
       ticker: readTicker(sys.ticker),
     }

@@ -143,6 +143,14 @@
         <div><span class="settings-icon"><i class="ic ic-layers"></i></span><span class="settings-label">Sudut</span></div>
         <div class="ui-seg" id="ui-radius-seg" style="width:100%"><button type="button" data-v="sharp">Tajam</button><button type="button" data-v="medium">Sedang</button><button type="button" data-v="round">Bulat</button></div>
       </div>
+      <div class="settings-item" style="flex-wrap:wrap;gap:8px">
+        <div><span class="settings-icon"><i class="ic ic-menu"></i></span><span class="settings-label">Tata Letak</span></div>
+        <div class="ui-seg" id="ui-layout-seg" style="width:100%"><button type="button" data-v="v2">Baru</button><button type="button" data-v="classic">Klasik</button><button type="button" data-v="default">Ikuti bawaan</button></div>
+      </div>
+      <div class="settings-item" style="flex-wrap:wrap;gap:8px">
+        <div><span class="settings-icon"><i class="ic ic-sparkles"></i></span><span class="settings-label">Dekorasi Musiman</span></div>
+        <div class="ui-seg" id="ui-decor-seg" style="width:100%"><button type="button" data-v="1">Nyala</button><button type="button" data-v="0">Mati</button></div>
+      </div>
       <div class="settings-item" id="install-app-row" style="display:none;cursor:pointer" onclick="installApp()">
         <div><span class="settings-icon"><i class="ic ic-rocket"></i></span><span class="settings-label">Install Aplikasi</span></div>
         <span class="settings-arrow">›</span>
@@ -779,9 +787,15 @@
     var u = UIPrefs.get();
     document.querySelectorAll('#ui-style-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === u.style); });
     document.querySelectorAll('#ui-radius-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === u.radius); });
+    if (window.AMLayout) {
+      document.querySelectorAll('#ui-layout-seg button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === AMLayout.mine()); });
+      document.querySelectorAll('#ui-decor-seg button').forEach(function (b) { b.classList.toggle('on', (b.dataset.v === '1') === AMLayout.decor()); });
+    }
   }
   document.getElementById('ui-style-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { UIPrefs.set({ style: b.dataset.v }); sync(); } });
   document.getElementById('ui-radius-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { UIPrefs.set({ radius: b.dataset.v }); sync(); } });
+  document.getElementById('ui-layout-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && window.AMLayout) { AMLayout.set(b.dataset.v); sync(); } });
+  document.getElementById('ui-decor-seg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && window.AMLayout) { AMLayout.setDecor(b.dataset.v === '1'); sync(); } });
   sync();
 })();
 </script>

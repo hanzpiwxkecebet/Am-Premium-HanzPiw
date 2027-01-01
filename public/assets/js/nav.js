@@ -119,9 +119,127 @@ const Nav = {
     }
   },
 
+  // ───────── Tata letak baru (v2): header melayang (menu, merek, lonceng, profil) + menu bawah ringkas + laci menu ─────────
+  tabs: ['home', 'generator', 'menu', 'games', 'chat'],
+  extra: [
+    { id: 'games', label: 'Games', icon: '<i class="ic ic-gamepad"></i>', href: '/games' },
+    { id: 'leaderboard', label: 'Peringkat', icon: '<i class="ic ic-trophy"></i>', href: '/leaderboard' },
+    { id: 'streak', label: 'Streak', icon: '<i class="ic ic-flame"></i>', href: '/streak' },
+  ],
+  SEASON_LABEL: { christmas: 'Selamat Natal', newyear: 'Tahun Baru', ramadan: 'Ramadhan Kareem', eid: 'Idulfitri' },
+  _esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
+  _role() { return (window.Auth && Auth.userData && Auth.userData.role) || ''; },
+  _isStaff() { return ['owner', 'admin', 'moderator', 'manager', 'righthand'].includes(this._role()); },
+  _v2Off() {
+    ['am-head', 'am-drawer', 'am-fall', 'am-me'].forEach((id) => { const e = document.getElementById(id); if (e) e.remove(); });
+    const nav = document.getElementById('bottom-nav'); if (nav) nav.classList.remove('v2');
+  },
+  _avatarHtml() {
+    const a = this.avatar();
+    if (a && /^data:image\//.test(a)) return `<img src="${a}" alt="">`;
+    const n = (window.Auth && Auth.userData && Auth.userData.name) || '';
+    return `<b>${this._esc((n.trim()[0] || 'U').toUpperCase())}</b>`;
+  },
+  closeAll() {
+    const d = document.getElementById('am-drawer'); if (d) { d.classList.remove('on'); setTimeout(() => { d.hidden = true; }, 220); }
+    const m = document.getElementById('am-me'); if (m) m.hidden = true;
+  },
+  openDrawer() {
+    const d = document.getElementById('am-drawer'); if (!d) return;
+    const all = this.items.concat(this.extra.filter((e) => !this.items.some((i) => i.id === e.id)));
+    const order = ['home', 'generator', 'history', 'redeem', 'updates', 'chat', 'games', 'leaderboard', 'streak', 'profile'];
+    const tile = (i) => `<a class="amd-t${i.id === this.activeId ? ' on' : ''}" href="${i.href}"><span>${i.icon}</span><em>${i.label}</em></a>`;
+    const byId = (id) => all.find((i) => i.id === id);
+    let tiles = order.map(byId).filter(Boolean).map(tile).join('');
+    if (this._isStaff()) tiles += tile({ id: 'panel', label: this._role() === 'owner' ? 'Panel Owner' : 'Panel Admin', icon: '<i class="ic ic-settings"></i>', href: this._role() === 'owner' ? '/owner' : '/admin' });
+    const ud = (window.Auth && Auth.userData) || {};
+    d.querySelector('.amd-body').innerHTML = `
+      <div class="amd-user"><span class="amd-av">${this._avatarHtml()}</span><div><b>${this._esc(ud.name || 'Pengguna')}</b><small>@${this._esc(ud.username || '-')}</small></div></div>
+      <div class="amd-grid">${tiles}</div>
+      <div class="amd-foot">
+        <button type="button" data-act="theme"><i class="ic ic-${document.documentElement.getAttribute('data-theme') === 'light' ? 'moon' : 'sun'}"></i> Tema</button>
+        <button type="button" data-act="classic"><i class="ic ic-layers"></i> Tampilan klasik</button>
+        <button type="button" data-act="logout"><i class="ic ic-logout"></i> Keluar</button>
+      </div>`;
+    d.hidden = false; requestAnimationFrame(() => d.classList.add('on'));
+  },
+  async _annDot() {
+    // titik merah di lonceng kalau ada pengumuman yang belum dibaca (dicek paling sering tiap 5 menit)
+    try {
+      let c = null; try { c = JSON.parse(localStorage.getItem('am_ann_c') || 'null'); } catch (e) { c = null; }
+      if (!c || Date.now() - c.t > 300000) {
+        const r = await fetch('/api/public/announcements'); const j = await r.json();
+        c = { t: Date.now(), ids: ((j && j.data) || []).map((a) => a.id).filter(Boolean) };
+        try { localStorage.setItem('am_ann_c', JSON.stringify(c)); } catch (e) { /* abaikan */ }
+      }
+      let read = []; try { read = JSON.parse(localStorage.getItem('read_announcements') || '[]'); } catch (e) { read = []; }
+      const dot = document.querySelector('#am-head .amh-dot'); if (dot) dot.hidden = !c.ids.some((id) => !read.includes(id));
+    } catch (e) { /* abaikan */ }
+  },
+  _fillHead() {
+    const me = document.querySelector('#am-head .amh-me'); if (!me) return;
+    me.querySelector('.amh-av').innerHTML = this._avatarHtml();
+    if (!(window.Auth && Auth.userData) && (this._hTry = (this._hTry || 0) + 1) < 12) setTimeout(() => this._fillHead(), 900);   // data user belum termuat
+  },
+  renderV2(nav, activeId) {
+    const season = document.documentElement.getAttribute('data-season') || '';
+    nav.classList.add('v2');
+    nav.innerHTML = this.tabs.map((id) => {
+      if (id === 'menu') return `<button type="button" class="nav-item${this.tabs.indexOf(activeId) < 0 && activeId ? ' active' : ''}" data-id="menu"><span class="nav-icon"><i class="ic ic-menu"></i></span><span class="nav-label">Menu</span></button>`;
+      const item = this.items.concat(this.extra).find((i) => i.id === id);
+      return `<a href="${item.href}" class="nav-item ${id === activeId ? 'active' : ''}" data-id="${id}"><span class="nav-icon">${item.icon}${this._badgeHtml(item)}</span><span class="nav-label">${item.label}</span></a>`;
+    }).join('');
+    if (!document.getElementById('am-head')) {
+      const h = document.createElement('header'); h.id = 'am-head';
+      h.innerHTML = `<div class="amh-in">
+          <button type="button" class="amh-btn" data-act="menu" aria-label="Menu"><i class="ic ic-menu"></i></button>
+          <a class="amh-brand" href="/dashboard"><img src="/favicon.svg" alt=""><span><b>AM Premium</b><small class="amh-sea"></small></span></a>
+          <a class="amh-btn amh-bell" href="/updates" aria-label="Pengumuman"><i class="ic ic-bell"></i><i class="amh-dot" hidden></i></a>
+          <button type="button" class="amh-me" data-act="me" aria-label="Akun"><span class="amh-av"></span><i class="amh-car">▾</i></button>
+        </div><div class="amh-lights"></div><div class="amh-deco"></div>`;
+      document.body.insertBefore(h, document.body.firstChild);
+      const fall = document.createElement('div'); fall.id = 'am-fall'; fall.innerHTML = '<i></i><i></i>'; document.body.appendChild(fall);
+      const me = document.createElement('div'); me.id = 'am-me'; me.hidden = true; document.body.appendChild(me);
+      const dr = document.createElement('div'); dr.id = 'am-drawer'; dr.hidden = true;
+      dr.innerHTML = '<div class="amd-bg" data-act="close"></div><aside class="amd-panel"><div class="amd-top"><b>Menu</b><button type="button" class="amh-btn" data-act="close" aria-label="Tutup"><i class="ic ic-x"></i></button></div><div class="amd-body"></div></aside>';
+      document.body.appendChild(dr);
+      if (!this._lst) { this._lst = true;
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('#am-head [data-act], #am-me [data-act], #am-drawer [data-act]'), nv = e.target.closest('#bottom-nav [data-id="menu"]');
+        if (nv) { e.preventDefault(); this.openDrawer(); return; }
+        if (!b) { if (!e.target.closest('#am-me')) { const m = document.getElementById('am-me'); if (m) m.hidden = true; } return; }
+        const a = b.dataset.act;
+        if (a === 'menu') this.openDrawer();
+        else if (a === 'close') this.closeAll();
+        else if (a === 'me') {
+          const m = document.getElementById('am-me'); e.stopPropagation();
+          if (!m.hidden) { m.hidden = true; return; }
+          const ud = (window.Auth && Auth.userData) || {};
+          m.innerHTML = `<div class="ame-u"><b>${this._esc(ud.name || 'Pengguna')}</b><small>@${this._esc(ud.username || '-')}</small></div>
+            <a href="/profile"><i class="ic ic-user"></i> Profil</a>
+            <button type="button" data-act="theme"><i class="ic ic-${document.documentElement.getAttribute('data-theme') === 'light' ? 'moon' : 'sun'}"></i> Tema ${document.documentElement.getAttribute('data-theme') === 'light' ? 'terang' : 'gelap'}</button>
+            ${document.documentElement.getAttribute('data-season') ? `<button type="button" data-act="decor"><i class="ic ic-sparkles"></i> Dekorasi: ${window.AMLayout && AMLayout.decor() ? 'nyala' : 'mati'}</button>` : ''}
+            <button type="button" data-act="classic"><i class="ic ic-layers"></i> Tampilan klasik</button>
+            <button type="button" data-act="logout"><i class="ic ic-logout"></i> Keluar</button>`;
+          m.hidden = false;
+        } else if (a === 'theme') { try { Theme.toggle(); } catch (x) { /* abaikan */ } this.closeAll(); }
+        else if (a === 'decor') { try { AMLayout.setDecor(!AMLayout.decor()); } catch (x) { /* abaikan */ } this.closeAll(); }
+        else if (a === 'classic') { try { AMLayout.set('classic'); } catch (x) { /* abaikan */ } }
+        else if (a === 'logout') { this.closeAll(); Promise.resolve(window.Auth && Auth.logout()).catch(() => {}).then(() => { window.location.href = '/login'; }); }
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeAll(); });
+      }
+      this._annDot();
+    }
+    const sea = document.querySelector('#am-head .amh-sea'); if (sea) sea.textContent = (this.SEASON_LABEL[season] || '') + (season === 'newyear' ? ' ' + (new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()) : '');
+    this._hTry = 0; this._fillHead();
+  },
+
   render(activeId) {
     const nav = document.getElementById('bottom-nav');
     if (!nav) return;
+    if (document.documentElement.getAttribute('data-layout') === 'v2') { this._shown = this.avatar(); return this.renderV2(nav, activeId); }
+    this._v2Off();
     this._shown = this.avatar();
     nav.innerHTML = this.items.map(item => `
       <a href="${item.href}" class="nav-item ${item.id === activeId ? 'active' : ''}" data-id="${item.id}">

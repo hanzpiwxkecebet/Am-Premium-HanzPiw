@@ -34,7 +34,9 @@
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (timer) clearTimeout(timer);
-        var s = j && j.data && j.data.dashboardStyle;
+        var d = j && j.data;
+        if (d && (d.layoutDefault || d.season)) { lsSet(LD, d.layoutDefault === 'classic' ? 'classic' : 'v2'); lsSet(SO, d.season || 'auto'); applyLayout(); if (window.Nav && Nav.activeId != null && Nav.render) { try { Nav.render(Nav.activeId); } catch (e) { /* abaikan */ } } }
+        var s = d && d.dashboardStyle;
         if (!s) return;
         s = clean(s);
         lsSet(KEY, s);
@@ -43,6 +45,49 @@
       })
       .catch(function () { if (timer) clearTimeout(timer); });
   }
+
+  // ---- Tata letak (baru / klasik) & tema musiman (tahun baru, natal, ramadhan, idulfitri) ----
+  // Pilihan user ('am_layout') menang; kalau belum memilih, ikut bawaan owner (default: baru). User lama otomatis ikut bawaan.
+  var LK = 'am_layout', LD = 'am_layout_def', SO = 'am_season_ov', DK = 'am_decor';
+  var SEASONS = ['christmas', 'newyear', 'ramadan', 'eid'];
+  var RAMADAN = { 2026: [[2, 18], [3, 19]], 2027: [[2, 8], [3, 9]], 2028: [[1, 28], [2, 26]], 2029: [[1, 16], [2, 14]], 2030: [[1, 5], [2, 3]] };   // cadangan kalau Intl tanpa kalender Hijriah
+  function layout() { var u = lsGet(LK); if (u === 'v2' || u === 'classic') return u; return lsGet(LD) === 'classic' ? 'classic' : 'v2'; }
+  function hijri(d) {
+    try {
+      var m = 0, dd = 0;
+      new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { month: 'numeric', day: 'numeric' }).formatToParts(d).forEach(function (x) { if (x.type === 'month') m = +x.value; if (x.type === 'day') dd = +x.value; });
+      return m ? [m, dd] : null;
+    } catch (e) { return null; }
+  }
+  function seasonAuto(d) {
+    var m = d.getMonth() + 1, day = d.getDate();
+    if (m === 12 && day >= 20 && day <= 25) return 'christmas';
+    if ((m === 12 && day >= 26) || (m === 1 && day <= 5)) return 'newyear';
+    var h = hijri(d);
+    if (h) {
+      if (h[0] === 9 || (h[0] === 8 && h[1] >= 28)) return 'ramadan';   // mulai 2 hari sebelum 1 Ramadhan
+      if (h[0] === 10 && h[1] <= 4) return 'eid';
+      return '';
+    }
+    var r = RAMADAN[d.getFullYear()]; if (!r) return '';
+    var t = new Date(d.getFullYear(), m - 1, day).getTime(), a = new Date(d.getFullYear(), r[0][0] - 1, r[0][1]).getTime(), b = new Date(d.getFullYear(), r[1][0] - 1, r[1][1]).getTime(), D = 864e5;
+    if (t >= a - 2 * D && t <= b) return 'ramadan';
+    if (t > b && t <= b + 4 * D) return 'eid';
+    return '';
+  }
+  function season(d) {
+    var o = lsGet(SO);
+    if (o === 'none') return '';
+    if (SEASONS.indexOf(o) >= 0) return o;
+    return seasonAuto(d || new Date());
+  }
+  function applyLayout() {
+    var l = layout(), s = season(), dec = lsGet(DK) === '0' ? 'off' : 'on';
+    function put(doc) { try { var e = doc.documentElement; e.setAttribute('data-layout', l); e.setAttribute('data-season', s); e.setAttribute('data-decor', dec); } catch (x) { /* abaikan */ } }
+    put(document);
+    if (window.top !== window) { try { put(window.top.document); } catch (e) { /* beda origin */ } }
+  }
+  applyLayout();
 
   // 1) Terapkan cache SEKARANG (sebelum halaman tampil)
   apply(lsGet(KEY));
@@ -53,4 +98,13 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go, { once: true }); else go();
 
   window.DashStyle = { refresh: refresh, apply: apply, current: function () { return clean(lsGet(KEY)); } };
+  // Dipakai menu (ganti tata letak, dekorasi musiman) dan panel owner
+  window.AMLayout = {
+    apply: function () { applyLayout(); if (window.Nav && Nav.activeId != null && Nav.render) Nav.render(Nav.activeId); },
+    get: layout, season: season, seasonAuto: seasonAuto,
+    set: function (v) { if (v === 'v2' || v === 'classic') lsSet(LK, v); else { try { localStorage.removeItem(LK); } catch (e) { /* abaikan */ } } this.apply(); },
+    mine: function () { var u = lsGet(LK); return u === 'v2' || u === 'classic' ? u : 'default'; },
+    setDecor: function (on) { lsSet(DK, on ? '1' : '0'); this.apply(); },
+    decor: function () { return lsGet(DK) !== '0'; }
+  };
 })();
