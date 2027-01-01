@@ -78,7 +78,7 @@
     return '';
   }
   // Ulang tahun terdekat dalam jendela tampil: { name, diff } (diff negatif = belum, 0 = hari H), atau null
-  function bday(d) {
+  function bday(d, any) {
     var list; try { list = JSON.parse(lsGet(BD) || '[]'); } catch (e) { list = []; }
     if (!Array.isArray(list) || !list.length) return null;
     d = d || new Date();
@@ -89,7 +89,7 @@
         var dd = b.d, mm = b.m;
         if (mm === 2 && dd === 29 && !(y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0))) dd = 28;   // lahir 29 Feb: tahun biasa dirayakan 28 Feb
         var diff = Math.round((t - new Date(y, mm - 1, dd).getTime()) / D);
-        if (diff >= -B_BEFORE && diff <= B_AFTER && (!best || Math.abs(diff) < Math.abs(best.diff))) best = { name: String(b.n), diff: diff };
+        if ((any || (diff >= -B_BEFORE && diff <= B_AFTER)) && (!best || Math.abs(diff) < Math.abs(best.diff))) best = { name: String(b.n), role: String(b.r || ''), diff: diff };
       }
     });
     return best;

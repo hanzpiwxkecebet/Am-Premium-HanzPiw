@@ -129,8 +129,9 @@ const Nav = {
   SEASON_LABEL: { christmas: 'Selamat Natal', newyear: 'Tahun Baru', ramadan: 'Ramadhan Kareem', eid: 'Idulfitri', birthday: 'Ulang Tahun' },
   _seaText(season) {
     if (season === 'birthday') {
-      const b = window.AMLayout && AMLayout.bday && AMLayout.bday();
+      const b = window.AMLayout && AMLayout.bday && (AMLayout.bday() || AMLayout.bday(null, true));   // dipaksa nyala di luar jendela: pakai orang terdekat
       if (!b) return this.SEASON_LABEL.birthday;
+      if (b.diff < -2 || b.diff > 7) return 'HBD ' + b.name;
       if (b.diff === 0) return 'HBD ' + b.name + '! 🎂';
       if (b.diff < 0) return b.name + ' ulang tahun ' + (b.diff === -1 ? 'besok' : b.diff * -1 + ' hari lagi');
       return 'HBD ' + b.name;
@@ -163,7 +164,9 @@ const Nav = {
     let tiles = order.map(byId).filter(Boolean).map(tile).join('');
     if (this._isStaff()) tiles += tile({ id: 'panel', label: this._role() === 'owner' ? 'Panel Owner' : 'Panel Admin', icon: '<i class="ic ic-settings"></i>', href: this._role() === 'owner' ? '/owner' : '/admin' });
     const ud = (window.Auth && Auth.userData) || {};
+    const bd = document.documentElement.getAttribute('data-season') === 'birthday' && window.AMLayout && (AMLayout.bday() || AMLayout.bday(null, true));
     d.querySelector('.amd-body').innerHTML = `
+      ${bd ? `<div class="amd-bd"><span>🎂</span><div><b>${this._esc(bd.name)}</b>${bd.role ? `<small>${this._esc(bd.role)}</small>` : ''}<small>${bd.diff === 0 ? 'Hari ini ulang tahun!' : bd.diff < 0 ? 'Ulang tahun ' + (bd.diff === -1 ? 'besok' : (-bd.diff) + ' hari lagi') : 'Selamat ulang tahun!'}</small></div></div>` : ''}
       <div class="amd-user"><span class="amd-av">${this._avatarHtml()}</span><div><b>${this._esc(ud.name || 'Pengguna')}</b><small>@${this._esc(ud.username || '-')}</small></div></div>
       <div class="amd-grid">${tiles}</div>
       <div class="amd-foot">
