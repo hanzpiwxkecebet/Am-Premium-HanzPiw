@@ -659,7 +659,7 @@
         <button class="btn btn-primary btn-full" id="owner-layout-save"><i class="ic ic-save"></i> Simpan</button>
       </div>
 
-      <div class="glass-card" style="margin-top:12px" id="owner-bday-card" hidden>
+      <div class="glass-card" style="margin-top:12px" id="owner-bday-card">
         <div class="section-title" style="margin-top:0">Ulang Tahun</div>
         <div id="owner-bday-list"></div>
         <div style="display:flex;gap:6px;margin-top:8px">
@@ -1586,6 +1586,7 @@
     function loadLayoutCfg(d) {
       document.getElementById('owner-layout-def').value = d.layoutDefault === 'classic' ? 'classic' : 'v2';
       document.getElementById('owner-season').value = d.season || 'auto';
+      if (!bdayLoad.done) { bdayLoad.done = true; bdayLoad(); }
     }
     // Ulang tahun (owner & Tangan Kanan)
     let bdays = [];
@@ -1598,8 +1599,7 @@
       try {
         const r = await AMApp.apiCall('GET', '/api/admin/birthdays');
         bdays = (r && r.data) || []; bdayDraw();
-        document.getElementById('owner-bday-card').hidden = false;
-      } catch (e) { /* tidak berhak / gagal: kartu tetap tersembunyi */ }
+      } catch (e) { Toast.error('Ulang tahun: ' + (e.message || 'gagal memuat')); }
     }
     document.getElementById('owner-bday-list').addEventListener('click', (e) => { const b = e.target.closest('[data-bdel]'); if (b) { bdays.splice(+b.dataset.bdel, 1); bdayDraw(); } });
     document.getElementById('owner-bday-add').addEventListener('click', () => {
@@ -1621,7 +1621,6 @@
       } catch (err) { Toast.error(err.message || 'Gagal menyimpan'); }
       finally { Utils.setButtonLoading(btn, false); }
     });
-    bdayLoad();
     document.getElementById('owner-layout-save').addEventListener('click', async () => {
       const btn = document.getElementById('owner-layout-save');
       const layoutDefault = document.getElementById('owner-layout-def').value, season = document.getElementById('owner-season').value;
